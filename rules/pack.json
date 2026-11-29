@@ -1,5 +1,5 @@
 {
-  "version": 41,
+  "version": 42,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -510,6 +510,14 @@
       "type": "REFUND",
       "cardType": "CREDIT",
       "pattern": "بطاقة إئتمانية:\\s*إسترداد مبلغ\\s+بطاقة:\\s*\\S+\\s+رقم:\\s*{CARD}\\s+من:\\s*{MERCHANT}\\s+مبلغ:\\s*{CUR}\\s*{AMOUNT}\\s+رصيد:\\s*{ANYCUR}\\s*[\\d,.]+\\s+في:\\s*{DATETIME}"
+    },
+    {
+      "bank": "Wallet",
+      "id": "wallet-card-payment-fab-credit-20261129",
+      "kind": "TRANSACTION",
+      "type": "PURCHASE",
+      "cardType": "CREDIT",
+      "pattern": "^\\s*{MERCHANT}\\.\\s*{CUR}\\s*{AMOUNT}\\s+with\\s+FAB\\s+[^.]{0,40}?Credit Card\\s+{CARD}\\s*$"
     }
   ],
   "ignore": [
@@ -760,6 +768,14 @@
     {
       "label": "Notice: Tabby payment awaits confirm",
       "pattern": "To complete your Tabby Card payment at [^\\n]{1,80}?\\s+for\\s+[A-Za-z]{3}\\s*[\\d,.]+,\\s*confirm it in the Tabby app"
+    },
+    {
+      "label": "Notice: e& cash rewards expire tomorrow",
+      "pattern": "in cash rewards will expire tomorrow\\.\\s*Use them today via your\\s[^.]{1,20}?\\sapp\\."
+    },
+    {
+      "label": "Notice: Mashreq low limit (Arabic)",
+      "pattern": "الحد الائتماني المتاح على[^.]{1,60}?من المشرق أقل من\\s*\\d{1,2}\\s*%"
     }
   ],
   "categories": [
@@ -1078,6 +1094,16 @@
         "cardType": "ACCOUNT",
         "direction": "OUT",
         "pattern": "{CUR}\\s*{AMOUNT}\\s+toll paid from\\s+IDFC FIRST Bank Tag\\s+{CARD}\\s+for vehicle no\\.?\\s*\\S+\\s+at\\s+{MERCHANT}\\s+on\\s+{DATETIME}\\.?(?:\\s+Avbl\\.?\\s*Bal\\.?:?\\s*(?:{ANYCUR}|Rs\\.?)\\s*{AVAIL})?"
+      },
+      {
+        "bank": "Dubai Islamic Bank",
+        "id": "dib-drawn-own-transfer-20261129",
+        "kind": "TRANSACTION",
+        "type": "TRANSFER_OUT",
+        "cardType": "ACCOUNT",
+        "direction": "OUT",
+        "fixedMerchant": "Own account transfer",
+        "pattern": "{CUR}\\s*{AMOUNT}\\s+has been drawn from A/C No\\.\\s+{ACCT}\\s+as\\s+OWN ACCOUNT TRA?NSFER\\.\\s+Available balance"
       }
     ]
   }
