@@ -1,5 +1,5 @@
 {
-  "version": 42,
+  "version": 43,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -518,6 +518,15 @@
       "type": "PURCHASE",
       "cardType": "CREDIT",
       "pattern": "^\\s*{MERCHANT}\\.\\s*{CUR}\\s*{AMOUNT}\\s+with\\s+FAB\\s+[^.]{0,40}?Credit Card\\s+{CARD}\\s*$"
+    },
+    {
+      "bank": "NBF",
+      "id": "nbf-aani-credit-20261130",
+      "kind": "TRANSACTION",
+      "type": "TRANSFER_IN",
+      "cardType": "ACCOUNT",
+      "fixedMerchant": "Aani transfer received",
+      "pattern": "^\\s*Aani Transfer Credit to\\s+{CARD}\\s+{CUR}\\s*{AMOUNT}\\.\\s*Your current balance is\\s+[\\d,.]+\\.?\\s*$"
     }
   ],
   "ignore": [
@@ -776,6 +785,14 @@
     {
       "label": "Notice: Mashreq low limit (Arabic)",
       "pattern": "الحد الائتماني المتاح على[^.]{1,60}?من المشرق أقل من\\s*\\d{1,2}\\s*%"
+    },
+    {
+      "label": "Notice: Tabby bill available to pay",
+      "pattern": "bill for\\s+[A-Za-z]{3}\\s*[\\d,.]+\\s+is now available to pay\\.\\s*You can pay this in full or split it into smaller payments"
+    },
+    {
+      "label": "Notice: EI refund initiated, pending",
+      "pattern": "Refund Initiated\\s+Amount:\\s*[A-Za-z]{3}\\s*[\\d,.]+\\s+At:[^\\n]{1,80}?Will be processed once validation has been completed"
     }
   ],
   "categories": [
