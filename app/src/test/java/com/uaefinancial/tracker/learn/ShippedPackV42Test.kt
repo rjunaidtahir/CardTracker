@@ -149,6 +149,6 @@ class ShippedPackV42Test {
         assertIs<RulesPack.Outcome.Ok>(out, (out as? RulesPack.Outcome.Rejected)?.reason)
         assertTrue(out.pack.version >= 42)
         assertTrue(out.pack.ignore.size >= 64)
-        assertTrue(out.pack.rules.any { it.id == "wallet-card-payment-fab-credit-20261129" })
+        assertTrue(out.pack.rules.any { it.rule.id == "wallet-card-payment-fab-credit-20261129" })
     }
 }
