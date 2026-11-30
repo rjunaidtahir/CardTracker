@@ -525,7 +525,8 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
             if (before.isEmpty()) continue
             val nt = ids.flatMap { newTxns[it].orEmpty() }; val ns = ids.flatMap { newStmts[it].orEmpty() }
             val after = linesOf(nt, ns)
-            if (!ReadingGuard.isMaterial(before, after)) continue
+            // Nothing differs any more: a card held by an earlier re-read is stale (for example the rules file now applies it).
+            if (!ReadingGuard.isMaterial(before, after)) { for (id in ids) dao.clearReadings(id); continue }
             // 2.8 `applyKeyChangeFor` (spec 9): for a listed bank, a re-read that moves the same money to another card or
             // account key is applied; the old card's history and your settings for it move to the new key.
             val firstBank = ids.minOrNull()?.let { byId[it] }?.bank?.trim()?.lowercase()
@@ -535,6 +536,7 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
                     for ((o, n) in pairs.distinct()) if (o != n) moveCardKey(o, n)
                     val shown = byId[ids.minOrNull()!!]?.bank?.trim() ?: firstBank
                     keyChangesByBank[shown] = (keyChangesByBank[shown] ?: 0) + 1
+                    for (id in ids) dao.clearReadings(id)   // the change is applied: a card held earlier for it is no longer needed
                     continue
                 }
             }
