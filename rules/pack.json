@@ -527,6 +527,51 @@
       "cardType": "ACCOUNT",
       "fixedMerchant": "Aani transfer received",
       "pattern": "^\\s*Aani Transfer Credit to\\s+{CARD}\\s+{CUR}\\s*{AMOUNT}\\.\\s*Your current balance is\\s+[\\d,.]+\\.?\\s*$"
+    },
+    {
+      "bank": "Sharjah Islamic Bank",
+      "id": "sib-within-uae-transfer-20261130",
+      "kind": "TRANSACTION",
+      "type": "TRANSFER_OUT",
+      "cardType": "ACCOUNT",
+      "fixedMerchant": "Funds transfer",
+      "pattern": "A/C\\s+{CARD}\\s+Within UAE Funds Transfer\\s+{CUR}\\s*{AMOUNT}\\.?(?:\\s+Available Balance is\\s+{ANYCUR}\\s*\\+?{AVAIL})?"
+    },
+    {
+      "bank": "FAB",
+      "id": "fab-wallet-topup-20261130",
+      "kind": "TRANSACTION",
+      "type": "TRANSFER_OUT",
+      "cardType": "ACCOUNT",
+      "accountNotNamed": true,
+      "pattern": "Your top-up of\\s+{CUR}\\s*{AMOUNT}\\s+to\\s+{MERCHANT}\\s+was successful\\.?"
+    },
+    {
+      "bank": "Tabby",
+      "id": "tabby-cash-added-account-20261130",
+      "kind": "TRANSACTION",
+      "type": "PURCHASE",
+      "cardType": "ACCOUNT",
+      "accountNotNamed": true,
+      "pattern": "You added\\s+{CUR}\\s*{AMOUNT}\\s+to your\\s+{MERCHANT}\\s+account\\.\\s*Your Tabby Cash available balance is now"
+    },
+    {
+      "bank": "Wallet",
+      "id": "wallet-notification-debit-no-card-20261130",
+      "kind": "TRANSACTION",
+      "type": "PURCHASE",
+      "cardType": "ACCOUNT",
+      "accountNotNamed": true,
+      "pattern": "^\\s*[^.]{1,40}\\s(?:Debit Mastercard|Titanium MC)\\.\\s*{MERCHANT}\\s+{CUR}\\s*{AMOUNT}(?:\\s+[\\d,.]+)?\\s*$"
+    },
+    {
+      "bank": "Wallet",
+      "id": "wallet-notification-credit-no-card-20261130",
+      "kind": "TRANSACTION",
+      "type": "PURCHASE",
+      "cardType": "ACCOUNT",
+      "accountNotNamed": true,
+      "pattern": "^\\s*[^.]{1,40}\\sFAMILY CREDIT\\.\\s*{MERCHANT}\\s+{CUR}\\s*{AMOUNT}(?:\\s+[\\d,.]+)?\\s*$"
     }
   ],
   "ignore": [
@@ -793,6 +838,150 @@
     {
       "label": "Notice: EI refund initiated, pending",
       "pattern": "Refund Initiated\\s+Amount:\\s*[A-Za-z]{3}\\s*[\\d,.]+\\s+At:[^\\n]{1,80}?Will be processed once validation has been completed"
+    },
+    {
+      "label": "Advert: ADCB Express Loan pre-approved",
+      "pattern": "pre-\\w{1,20} for an Express Loan of up to"
+    },
+    {
+      "label": "Advert: ADCB split card due into plans",
+      "pattern": "Split your credit card due of\\s+[A-Z]{3}\\s*[\\d,.]+\\s+into manageable monthly payment plans"
+    },
+    {
+      "label": "Advert: gold rewards top spenders",
+      "pattern": "rewards await at .{1,40}! The top \\d+ spenders will win"
+    },
+    {
+      "label": "Notice: credit later, deposit failure",
+      "pattern": "will be credited to your account/card\\s+\\S{1,12}\\s+against deposit failure case"
+    },
+    {
+      "label": "Advert: Ajman sovereign retail invest",
+      "pattern": "Invest in the .{1,30}Sovereign Retail"
+    },
+    {
+      "label": "Notice: Axis card application fees",
+      "pattern": "Thank you for applying for Axis .{1,40}Credit Card\\. Joining fee"
+    },
+    {
+      "label": "Notice: CBD Cash on Card request",
+      "pattern": "Your Cash on Card request Ref\\. No\\. \\S{1,30} of\\s+[A-Z]{3}\\s*[\\d,.]+\\s+for card ending\\s+\\S{1,8}\\s+has been received"
+    },
+    {
+      "label": "Notice: CBD payment request received",
+      "pattern": "request Ref\\. No\\. \\S{1,30} for the transaction of\\s+[A-Z]{3}\\s*[\\d,.]+\\s+for card ending\\s+\\S{1,8}\\s+has been received"
+    },
+    {
+      "label": "Notice: DIB transaction initiated",
+      "pattern": "transaction Ref # \\S{1,30} for\\s+[A-Z]{3}\\s*[\\d,.]+\\s+initiated on\\b"
+    },
+    {
+      "label": "Notice: DIB finance pre-closed",
+      "pattern": "has been pre-closed as per your instruction\\. Outstanding amount"
+    },
+    {
+      "label": "Reminder: EI card payment overdue",
+      "pattern": "your EIB credit card payment is \\d+ month\\(s\\) overdue"
+    },
+    {
+      "label": "Advert: ENBD Toyota showrooms",
+      "pattern": "Book from .{1,40} at .{1,40} Motor showrooms across UAE"
+    },
+    {
+      "label": "Advert: ENBD FX cashback chance",
+      "pattern": "Make an FX transaction equivalent to\\s+[A-Z]{3}\\s*[\\d,.]+\\s+for a chance to win"
+    },
+    {
+      "label": "Advert: ENBD Plus Points shopping",
+      "pattern": "(?:shop your festive gifts on|head to) .{1,40} (?:&|and) (?:get|enjoy) up to \\d+% Plus Points"
+    },
+    {
+      "label": "Advert: ENBD loans and vouchers",
+      "pattern": "Summer Splash offers on all Loans at low interest rates"
+    },
+    {
+      "label": "Advert: ENBD refer a friend",
+      "pattern": "Emirates NBD main refer karain"
+    },
+    {
+      "label": "Advert: ENBD school fees winners",
+      "pattern": "Be one of \\d+ winners to get up to\\s+[A-Z]{3}\\s*[\\d,.]+\\s+back when you pay school fees"
+    },
+    {
+      "label": "Advert: ENBD Holiday Factory",
+      "pattern": "Holiday Factory starting from"
+    },
+    {
+      "label": "Advert: FAB credit card approved",
+      "pattern": "Good news on your FAB credit card.{1,5}got\\s+[A-Z]{3}\\s*[\\d,.]+\\s+approved, with full credit limit coming"
+    },
+    {
+      "label": "Notice: FAB continue with card",
+      "pattern": "Thank you for choosing to continue with your FAB credit card"
+    },
+    {
+      "label": "Notice: Kotak forex limit enabled",
+      "pattern": "transaction (?:is )?enabled on Forex card\\s+\\S{1,8}\\.\\s*Per day transaction limit"
+    },
+    {
+      "label": "Notice: Kotak app activated",
+      "pattern": "Kotak Bank App is activated for CRN"
+    },
+    {
+      "label": "Notice: transfer request received",
+      "pattern": "Fund transfer request received\\. We received your request to transfer"
+    },
+    {
+      "label": "Advert: QuickRemit rate to India",
+      "pattern": "rate to India is\\s+[A-Z]{3}\\s*[\\d,.]+\\s*=\\s*[A-Z]{3}\\s*[\\d,.]+\\. Send money home through QuickRemit"
+    },
+    {
+      "label": "Notice: Mashreq approve transaction",
+      "pattern": "Review and approve transaction\\.\\s+[A-Z]{3}\\s*[\\d,.]+\\s+on your card"
+    },
+    {
+      "label": "Advert: Neo win in 3 ways",
+      "pattern": "Win\\s+[A-Z]{3}\\s*[\\d,.]+\\s+in 3 ways! Shop, Send money home"
+    },
+    {
+      "label": "Advert: SIB next millionaire",
+      "pattern": "Save\\s+[A-Z]{3}\\s*[\\d,.]+\\s+with SIB and you could be our next millionaire"
+    },
+    {
+      "label": "Advert: Tabby bills cashback",
+      "pattern": "Pay your bills on Tabby and .{1,30}back on your"
+    },
+    {
+      "label": "Notice: Tabby account overdue legal",
+      "pattern": "Tabby account is still overdue by\\s+[A-Z]{3}\\s*[\\d,.]+"
+    },
+    {
+      "label": "Advert: Tabby Visa raffle",
+      "pattern": "with your Tabby Visa Card for a chance to win"
+    },
+    {
+      "label": "Advert: Tabby Global Transfer cashback",
+      "pattern": "cashback when you send\\s+[A-Z]{3}\\s*[\\d,.]+\\+ to .{1,30}as your first Global Transfer"
+    },
+    {
+      "label": "Notice: Tabby+ cashback earned",
+      "pattern": "You.ve earned\\s+[A-Z]{3}\\s*[\\d,.]+\\s+cashback with Tabby\\+ this month"
+    },
+    {
+      "label": "Notice: Tabby order confirmed",
+      "pattern": "order of\\s+[A-Z]{3}\\s*[\\d,.]+\\s+from .{1,60} is confirmed\\. Track (?:your upcoming )?payments"
+    },
+    {
+      "label": "Reminder: Tabby bill is due",
+      "pattern": "bill for\\s+[A-Z]{3}\\s*[\\d,.]+\\s+is due\\. You can pay this in full or split"
+    },
+    {
+      "label": "Advert: Samsung Pay code offer",
+      "pattern": "Use code \\w+ and check out with Samsung Pay"
+    },
+    {
+      "label": "Notice: Wio daily transfer limit",
+      "pattern": "Your daily transaction limit for local & international transfers is now"
     }
   ],
   "categories": [
