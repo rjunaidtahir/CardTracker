@@ -12,7 +12,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /**
- * 30 Nov 2026. Pack v46 (owner-requested clean-up of every shape still stuck on 2.8/e8 phones): 35 narrow ignores and 5 reading rules.
+ * 30 Nov 2026. Pack v46 (owner-requested clean-up of every shape still stuck on 2.8/e8 phones): 36 narrow ignores and 3 reading rules.
  * Wordings come from loose-masked reports with sample values. The same shapes were replayed through the old and the new pack over every
  * distinct shape in the report sheet (4,011): none of the shapes that were read or hidden changed.
  */
@@ -88,20 +88,7 @@ class ShippedPackV46Test {
     private val reads = listOf(
         Triple("FAB", "Your top-up of AED 125.50 to SAMPLE& SAMPLE wallet beneficiary, SAMPLE was successful.", "pack:fab-wallet-topup-20261130"),
         Triple("Sharjah Islamic Bank", "A/C 1234567890123 Within UAE Funds Transfer AED 125.50. Available Balance is AED +3.30.", "pack:sib-within-uae-transfer-20261130"),
-        Triple("Wallet", "SAMPLE Debit Mastercard. NEW DELMA SUPERMARKET AED 125.50", "pack:wallet-notification-debit-no-card-20261130"),
-        Triple("Wallet", "SAMPLE Titanium MC. Grand Dr Ismail Pol AED 125.50", "pack:wallet-notification-debit-no-card-20261130"),
-        Triple("Wallet", "SAMPLE Debit Mastercard. SAMPLE AED 125.50", "pack:wallet-notification-debit-no-card-20261130"),
-        Triple("Wallet", "U BY SAMPLE VISA FAMILY CREDIT. SAMPLE AED 125.50 307.30", "pack:wallet-notification-credit-no-card-20261130"),
-        Triple("Wallet", "U BY SAMPLE VISA FAMILY CREDIT. BAIT SAMPLE AED 125.50", "pack:wallet-notification-credit-no-card-20261130"),
-        Triple("Wallet", "U BY SAMPLE VISA FAMILY CREDIT. MOHAMED GABER GENTS S AED 125.50", "pack:wallet-notification-credit-no-card-20261130"),
-        Triple("Wallet", "U BY SAMPLE VISA FAMILY CREDIT. SAMPLE AED 125.50", "pack:wallet-notification-credit-no-card-20261130"),
-        Triple("Wallet", "SAMPLE Debit Mastercard. SAMPLE REST AED 125.50", "pack:wallet-notification-debit-no-card-20261130"),
         Triple("Tabby", "You added AED 125.50 to your Etisalat account. Your Tabby Cash available balance is now AED 125.50", "pack:tabby-cash-added-account-20261130"),
-        Triple("Wallet", "SAMPLE Debit Mastercard. SAMPLE HEALTHCARE AED 125.50", "pack:wallet-notification-debit-no-card-20261130"),
-        Triple("Wallet", "SAMPLE Debit Mastercard. Dubai Refreshment AED 125.50", "pack:wallet-notification-debit-no-card-20261130"),
-        Triple("Wallet", "SAMPLE Debit Mastercard. EMARAT 3074 BRIDGE SAMPLE AED 125.50", "pack:wallet-notification-debit-no-card-20261130"),
-        Triple("Wallet", "SAMPLE Debit Mastercard. FOOD N DRINK RESTAURAN AED 125.50", "pack:wallet-notification-debit-no-card-20261130"),
-        Triple("Wallet", "SAMPLE Debit Mastercard. Ziina *love joy AED 125.50", "pack:wallet-notification-debit-no-card-20261130"),
     )
 
     @Test fun everyNewRuleReadsItsShapeWithAmountAndMerchant() {

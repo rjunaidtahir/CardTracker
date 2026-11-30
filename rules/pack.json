@@ -30,7 +30,9 @@
       "Bank of Baroda",
       "SAB",
       "Pakistan bank 8810/8812/9225",
-      "Deem"
+      "Deem",
+      "Wallet",
+      "Tabby"
     ]
   },
   "banks": [
@@ -554,24 +556,6 @@
       "cardType": "ACCOUNT",
       "accountNotNamed": true,
       "pattern": "You added\\s+{CUR}\\s*{AMOUNT}\\s+to your\\s+{MERCHANT}\\s+account\\.\\s*Your Tabby Cash available balance is now"
-    },
-    {
-      "bank": "Wallet",
-      "id": "wallet-notification-debit-no-card-20261130",
-      "kind": "TRANSACTION",
-      "type": "PURCHASE",
-      "cardType": "ACCOUNT",
-      "accountNotNamed": true,
-      "pattern": "^\\s*[^.]{1,40}\\s(?:Debit Mastercard|Titanium MC)\\.\\s*{MERCHANT}\\s+{CUR}\\s*{AMOUNT}(?:\\s+[\\d,.]+)?\\s*$"
-    },
-    {
-      "bank": "Wallet",
-      "id": "wallet-notification-credit-no-card-20261130",
-      "kind": "TRANSACTION",
-      "type": "PURCHASE",
-      "cardType": "ACCOUNT",
-      "accountNotNamed": true,
-      "pattern": "^\\s*[^.]{1,40}\\sFAMILY CREDIT\\.\\s*{MERCHANT}\\s+{CUR}\\s*{AMOUNT}(?:\\s+[\\d,.]+)?\\s*$"
     }
   ],
   "ignore": [
