@@ -25,7 +25,7 @@ class ScratchRunTest {
         )
         val sb = StringBuilder()
         for ((b, s) in t) { val r = SmsParser.parseAsBank(b, s, 1_795_000_000_000L, z)
-          sb.append("\nRES|$b|${s.take(60)}|" + (if (r is ParseResult.Transaction) "TXN ${r.ruleId} ${r.txn.type} ${r.txn.amount} ${r.txn.merchant} card=${r.txn.cardLast4 ?: ""}" else r.toString().take(80))) }
+          sb.append(" ;; RES|$b|${s.take(60)}|" + (if (r is ParseResult.Transaction) "TXN ${r.ruleId} ${r.txn.type} ${r.txn.amount} ${r.txn.merchant} card=${r.txn.cardLast4 ?: ""}" else r.toString().take(80))) }
             kotlin.test.assertTrue(false, sb.toString())
     }
 }
