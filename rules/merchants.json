@@ -1,5 +1,5 @@
 {
-  "lastTimestamp": "11/27/2026 9:13:49",
+  "lastTimestamp": "11/30/2026 9:39:35",
   "examples": [
     {
       "name": "SUNRISE CITY SPMKT OUD",
@@ -748,6 +748,70 @@
     {
       "name": "AMBULATORY HEALTH SERV",
       "category": "Health"
+    },
+    {
+      "name": "SHJ ELEC WATER AUTH",
+      "category": "Utilities & bills"
+    },
+    {
+      "name": "J798 PRIMARK",
+      "category": "Shopping"
+    },
+    {
+      "name": "RASASI PERFUMES",
+      "category": "Shopping"
+    },
+    {
+      "name": "THE CHILDRENS PLACE",
+      "category": "Shopping"
+    },
+    {
+      "name": "CHILDRENS CITY DUBAI",
+      "category": "Shopping"
+    },
+    {
+      "name": "JOY ALUKKAS JEWELLER",
+      "category": "Shopping"
+    },
+    {
+      "name": "MYPROTEIN INTERNET GBR",
+      "category": "Shopping"
+    },
+    {
+      "name": "AMBER AL MADINA HYPERM",
+      "category": "Groceries"
+    },
+    {
+      "name": "SHARJAH CO OP KHOR",
+      "category": "Groceries"
+    },
+    {
+      "name": "AL BAIK SERV QUEST RES AJ MAN",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "SANGEETHA REST BR 4",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "MAKE MY TRIP IND PVT LTD",
+      "category": "Travel"
+    },
+    {
+      "name": "IRCTC EXECUTIVE",
+      "category": "Travel"
+    },
+    {
+      "name": "GULF INDIAN HIGH SCHOO",
+      "category": "Education"
+    },
+    {
+      "name": "AGA KHAN EARLY LEARNI",
+      "category": "Education"
+    },
+    {
+      "name": "FAITH HEALTHCARE GROUP",
+      "category": "Health"
     }
   ],
   "skipped": [
@@ -848,6 +912,15 @@
     "ROAD & TRANSPORT AUTHO",
     "NATIONAL DRINKING WATE",
     "STC BAHRAIN",
-    "ZIINA"
+    "ZIINA",
+    "ABU DHABI AIRPORTS COM",
+    "ROAD & TRA DUBAI METR",
+    "LOOTAH GAS P J LLC",
+    "UAE LOTTERY",
+    "SERV QUEST REST BR OF",
+    "GRAND OPTICS LLC",
+    "GETFIT.AE* GETFIT.AE",
+    "ALJARAH CAR WASH LLC",
+    "CCA*VFS GCC LLC"
   ]
 }

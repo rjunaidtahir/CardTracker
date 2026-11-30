@@ -1,5 +1,5 @@
 {
-  "version": 46,
+  "version": 47,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -1000,7 +1000,9 @@
         "TROLLEYS",
         "SPRMKT",
         "CHOITRAM",
-        "EXPRESS BLUE"
+        "EXPRESS BLUE",
+        "AMBER AL MADINA",
+        "SHARJAH CO OP"
       ]
     },
     {
@@ -1055,7 +1057,9 @@
         "HUNGERSTATION",
         "WAGAMAMA",
         "RAISING CANES",
-        "MISTER BAKER"
+        "MISTER BAKER",
+        "AL BAIK",
+        "SANGEETHA"
       ]
     },
     {
@@ -1112,7 +1116,13 @@
         "UNDER ARMOUR",
         "MALABAR GOLD",
         "HENNES AND MAURITZ",
-        "BOOK CORNER"
+        "BOOK CORNER",
+        "PRIMARK",
+        "RASASI",
+        "CHILDRENS PLACE",
+        "CHILDRENS CITY",
+        "JOY ALUKKAS",
+        "MYPROTEIN"
       ]
     },
     {
@@ -1132,7 +1142,9 @@
         "BOOKING.C",
         "FLYNAS",
         "MYHOLIDAYS",
-        "AIR ARAB"
+        "AIR ARAB",
+        "MAKE MY TRIP",
+        "IRCTC"
       ]
     },
     {
@@ -1158,7 +1170,9 @@
       "category": "Education",
       "words": [
         "LIWA COLLEGE",
-        "ABU DHABI UNIVERS"
+        "ABU DHABI UNIVERS",
+        "GULF INDIAN HIGH",
+        "AGA KHAN"
       ]
     },
     {
@@ -1178,7 +1192,8 @@
         "E& TELECOM",
         "BSNL",
         "AJMAN SEWERAGE",
-        "E& DIGITAL"
+        "E& DIGITAL",
+        "SHJ ELEC"
       ]
     },
     {
@@ -1208,7 +1223,8 @@
         "ACIBADEM",
         "AMAVITA",
         "APOTHEKE",
-        "AMBULATORY HEALTH"
+        "AMBULATORY HEALTH",
+        "FAITH HEALTHCARE"
       ]
     }
   ],
