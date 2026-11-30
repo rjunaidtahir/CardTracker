@@ -1,5 +1,5 @@
 {
-  "version": 47,
+  "version": 48,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -1311,6 +1311,16 @@
         "direction": "OUT",
         "fixedMerchant": "Own account transfer",
         "pattern": "{CUR}\\s*{AMOUNT}\\s+has been drawn from A/C No\\.\\s+{ACCT}\\s+as\\s+OWN ACCOUNT TRA?NSFER\\.\\s+Available balance"
+      },
+      {
+        "bank": "Dubai Islamic Bank",
+        "id": "dib-drawn-liability-payment-20261130",
+        "kind": "TRANSACTION",
+        "type": "PURCHASE",
+        "cardType": "ACCOUNT",
+        "direction": "OUT",
+        "fixedMerchant": "Liability payment",
+        "pattern": "{CUR}\\s*{AMOUNT}\\s+has been drawn from A/C No\\.\\s+{ACCT}\\s+as\\s+PYMT OF CUST LIAB UNDER LS\\.\\s+Available balance"
       }
     ],
     "readingPolicy": {
