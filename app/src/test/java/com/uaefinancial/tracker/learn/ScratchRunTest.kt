@@ -23,7 +23,9 @@ class ScratchRunTest {
           "RAKBANK" to "Hello. AED 120.00 to ETISALAT /DU for consumer number 123456789 from 123456 has been processed. Your available balance is AED .",
           "Punjab National Bank" to "Thanks for depositing an amount of Rs 1,000.00 against your Loan Ac 1234. Register for e-statement,if not done.-PNB",
         )
+        val sb = StringBuilder()
         for ((b, s) in t) { val r = SmsParser.parseAsBank(b, s, 1_795_000_000_000L, z)
-          println("RES|$b|${s.take(60)}|" + (if (r is ParseResult.Transaction) "TXN ${r.ruleId} ${r.txn.type} ${r.txn.amount} ${r.txn.merchant} card=${r.txn.cardLast4 ?: ""}" else r.toString().take(80))) }
+          sb.append("\nRES|$b|${s.take(60)}|" + (if (r is ParseResult.Transaction) "TXN ${r.ruleId} ${r.txn.type} ${r.txn.amount} ${r.txn.merchant} card=${r.txn.cardLast4 ?: ""}" else r.toString().take(80))) }
+            kotlin.test.assertTrue(false, sb.toString())
     }
 }
