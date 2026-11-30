@@ -1,5 +1,5 @@
 {
-  "version": 43,
+  "version": 44,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -1043,7 +1043,8 @@
     "levers": {
       "wordingBanks": true,
       "curAbbrev": true,
-      "acctToken": true
+      "acctToken": true,
+      "keyChange": true
     },
     "rules": [
       {
@@ -1122,6 +1123,11 @@
         "fixedMerchant": "Own account transfer",
         "pattern": "{CUR}\\s*{AMOUNT}\\s+has been drawn from A/C No\\.\\s+{ACCT}\\s+as\\s+OWN ACCOUNT TRA?NSFER\\.\\s+Available balance"
       }
-    ]
+    ],
+    "readingPolicy": {
+      "applyKeyChangeFor": [
+        "Wio"
+      ]
+    }
   }
 }
