@@ -43,7 +43,7 @@ class ShippedPackV49Test {
                 assertIs<ParseResult.Transaction>(r, "got $r")
                 assertEquals("pack:enbd-arabic-card-purchase-20261130", r.ruleId)
                 assertEquals(TxnType.PURCHASE, r.txn.type)
-                assertEquals(0, r.txn.amount.compareTo(amt.replace(",", "").toBigDecimal()))
+                assertEquals(amt.replace(",", ""), r.txn.amount.toPlainString())
                 assertEquals("AED", r.txn.currency)
                 assertEquals("1234", r.txn.cardLast4)
                 assertTrue(r.txn.merchant.orEmpty().contains(shop.substringBefore(",").substringBefore(" ").take(3), ignoreCase = true), "merchant ${r.txn.merchant}")
