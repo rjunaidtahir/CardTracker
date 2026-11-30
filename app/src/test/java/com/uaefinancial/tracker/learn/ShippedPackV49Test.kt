@@ -43,7 +43,7 @@ class ShippedPackV49Test {
     @Test fun accountDebitsAreRead() {
         val cases = listOf(
             Triple("Emirates NBD", "Dear Customer, the cheque number 307418 for AED 125.50 has been cleared from account 123-12345-30 on 29-Nov-2026 10:15.Available Balance AED 1,000.00", "pack:enbd-cheque-cleared-20261130"),
-            Triple("ADIB", "Dear Customer, Cheque no. 307418 for AED 125.50 was cleared from your a/c 12345678. An", "pack:adib-cheque-from-account-20261130"),
+            Triple("ADIB", "Dear Customer, Cheque no. 307418 for AED 125.50 was paid from your a/c 12345678. An", "pack:adib-cheque-from-account-20261130"),
             Triple("HSBC", "From HSBC: 29-Nov-2026 Online Money Transfer from 307418***-AED 125.50 3,307.30- Your available balance is AED 2,000.00", "pack:hsbc-online-transfer-20261130"),
         )
         for ((bank, body, id) in cases) {
