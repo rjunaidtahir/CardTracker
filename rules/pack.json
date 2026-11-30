@@ -877,7 +877,7 @@
     },
     {
       "label": "Advert: ENBD Plus Points shopping",
-      "pattern": "(?:shop your festive gifts on|head to) .{1,40} (?:&|and) (?:get|enjoy) up to \\d+% Plus Points"
+      "pattern": "(?:shop your festive gifts on|head to) .{1,40} (?:&|and) (?:get|enjoy) (?:up to )?\\d+% Plus Points"
     },
     {
       "label": "Advert: ENBD loans and vouchers",
@@ -897,7 +897,7 @@
     },
     {
       "label": "Advert: FAB credit card approved",
-      "pattern": "Good news on your FAB credit card.{1,5}got\\s+[A-Z]{3}\\s*[\\d,.]+\\s+approved, with full credit limit coming"
+      "pattern": "Good news on your FAB credit card.{1,12}got\\s+[A-Z]{3}\\s*[\\d,.]+\\s+approved, with full credit limit coming"
     },
     {
       "label": "Notice: FAB continue with card",

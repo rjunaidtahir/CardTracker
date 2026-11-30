@@ -12,9 +12,9 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /**
- * 30 Nov 2026. Pack v46 (owner-requested clean-up of every shape still stuck on 2.8/e8 phones): 36 narrow ignores and 3 reading rules.
- * Wordings come from loose-masked reports with sample values. The same shapes were replayed through the old and the new pack over every
- * distinct shape in the report sheet (4,011): none of the shapes that were read or hidden changed.
+ * 30 Nov 2026. Pack v46 (owner-requested clean-up of every shape still stuck on 2.8/e8 phones): narrow ignores and 3 reading rules.
+ * Wordings come from loose-masked reports with sample values. Every distinct shape in the report sheet (4,011) was replayed through the
+ * old and the new pack: none of the shapes that were read or hidden before changed.
  */
 class ShippedPackV46Test {
     private val file = listOf(File("../rules/pack.json"), File("rules/pack.json")).first { it.exists() }
@@ -32,12 +32,14 @@ class ShippedPackV46Test {
 
     private fun read(bank: String, body: String) = SmsParser.parseAsBank(bank, body, received, zone)
 
+
     private val hidden = listOf(
         Triple("Mashreq", "Fund transfer request received. We received your request to transfer AED 125.50 (SAMPLE charges).", "Notice: transfer request received"),
         Triple("CBD", "Your Cash on Card request Ref. No. SAMPLE30741852963 of AED 125.50 for card ending 1234 has been received and your SAMPLE EMI will be AED 125.50. SAMPLE fee of AED 125.50 will be charged on your card within 3 SAMPLE Please SAMPLE balance on your card to SAMPLE limit charges.", "Notice: CBD Cash on Card request"),
         Triple("Wio", "Your daily transaction limit for local & international transfers is now AED 125.50. If you SAMPLE request this, call Wio Care at 307418529.", "Notice: Wio daily transfer limit"),
         Triple("ADCB", "Dear Customer, An amount of AED 125.50 will be credited to your account/card 307418 against deposit failure case ref no. 3074185. Please note that bank reserves the right to reverse this transaction subject to funds verification.", "Notice: credit later, deposit failure"),
         Triple("Mashreq Neo", "Wow! Win AED 125.50 in 3 ways! Shop, Send money home, Transfer Salary, Buy Millionaire Certificates or Insurance & Refer Friends! www.example.com", "Advert: Neo win in 3 ways"),
+        Triple("FAB", "Good news on your FAB credit card! Youve got AED 125.50 approved, with full credit limit coming after final checks. Lets get you started on FAB Mobile. www.example.com", "Advert: FAB credit card approved"),
         Triple("Tabby", "Order of AED 125.50 from SAMPLE & SAMPLE is confirmed. Track your upcoming payments with the Tabby app: www.example.com", "Notice: Tabby order confirmed"),
         Triple("Tabby", "Order of AED 125.50 from SAMPLE is confirmed. Track your upcoming payments with the Tabby app: www.example.com", "Notice: Tabby order confirmed"),
         Triple("Tabby", "Pay your bills on Tabby and SAMPLE AED 125.50 back on your SAMPLE. Activate your SAMPLE and pay by 29-Nov-2026 www.example.com", "Advert: Tabby bills cashback"),
@@ -66,6 +68,7 @@ class ShippedPackV46Test {
         Triple("Mashreq", "SAMPLE rate to India is AED 125.50 = AED 125.50. Send money home through QuickRemit. Rate subject to change. Visit www.example.com to know more.", "Advert: QuickRemit rate to India"),
         Triple("Emirates NBD", "This Eid, shop your festive gifts on www.example.com & get up to 3% Plus Points up to AED 125.50 on flights, hotels, electronics, adventures and much more!", "Advert: ENBD Plus Points shopping"),
         Triple("Emirates NBD", "Summer Splash offers on all Loans at low interest rates. Win Amazon vouchers up to AED 125.50. Over 307 winners. To know more, visit www.example.com", "Advert: ENBD loans and vouchers"),
+        Triple("Emirates NBD", "This coming Eid, celebrate and head to www.example.com and enjoy 3% Plus Points up to AED 125.50 on flights, hotels, entertainment, and electronics till 29-Nov-2026", "Advert: ENBD Plus Points shopping"),
         Triple("Emirates NBD", "Apne doston ko Emirates NBD main refer karain and get a chance to win AED 125.50 vouchers monthly and an iPhone 30. Visit www.example.com for details", "Advert: ENBD refer a friend"),
         Triple("Emirates NBD", "Be one of 30 winners to get up to AED 125.50 back when you pay school fees with an Emirates NBD Card. Avail 3% Installment on Credit Cards. www.example.com", "Advert: ENBD school fees winners"),
         Triple("Emirates NBD", "Book your dream holiday with Holiday Factory starting from AED 125.50* exclusively using your Emirates NBD Card. Valid till 30st of 29-Nov-2026.", "Advert: ENBD Holiday Factory"),
