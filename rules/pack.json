@@ -1,5 +1,5 @@
 {
-  "version": 48,
+  "version": 49,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -1321,6 +1321,15 @@
         "direction": "OUT",
         "fixedMerchant": "Liability payment",
         "pattern": "{CUR}\\s*{AMOUNT}\\s+has been drawn from A/C No\\.\\s+{ACCT}\\s+as\\s+PYMT OF CUST LIAB UNDER LS\\.\\s+Available balance"
+      },
+      {
+        "bank": "Emirates NBD",
+        "id": "enbd-arabic-card-purchase-20261130",
+        "kind": "TRANSACTION",
+        "type": "PURCHASE",
+        "cardType": "CREDIT",
+        "direction": "OUT",
+        "pattern": "تمت\\s+عملية\\s+شراء\\s+في\\s+{CUR}\\s*{AMOUNT}\\s+{MERCHANT}\\s+على\\s+البطاقة\\s+{CARD}\\s+الائتمان\\s+المتوفر\\s+{ANYCUR}\\s*{AVAIL}"
       }
     ],
     "readingPolicy": {
