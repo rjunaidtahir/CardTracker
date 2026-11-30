@@ -530,7 +530,7 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
             // 2.8 `applyKeyChangeFor` (spec 9): for a listed bank, a re-read that moves the same money to another card or
             // account key is applied; the old card's history and your settings for it move to the new key.
             val firstBank = ids.minOrNull()?.let { byId[it] }?.bank?.trim()?.lowercase()
-            if (firstBank != null && firstBank in com.uaefinancial.tracker.parser.ReadingPolicy.keyChangeBanks) {
+            if (firstBank != null && (firstBank in com.uaefinancial.tracker.parser.ReadingPolicy.keyChangeBanks || ReadingGuard.allBanksUnknown(before))) {
                 val pairs = ReadingGuard.keyChanges(before, after)
                 if (pairs != null) {
                     for ((o, n) in pairs.distinct()) if (o != n) moveCardKey(o, n)
@@ -543,7 +543,8 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
             // Same money, only date/time or merchant text differs: keep what you have, silently, no review card.
             val firstSms = ids.minOrNull()?.let { byId[it] }
             val applyNewForBank = firstSms?.bank?.trim()?.lowercase()?.let { it in com.uaefinancial.tracker.parser.ReadingPolicy.softNewBanks } == true
-            val silent = !applyNewForBank && ReadingGuard.keepOldSilently(before, after)
+            // A re-read that finds nothing any more keeps the reading you have, without a review card (nothing is lost).
+            val silent = (!applyNewForBank && ReadingGuard.keepOldSilently(before, after)) || after.isEmpty()
             // The accuracy check is told about every change the re-read wanted to make (masked shape + which fields only).
             firstSms?.let { sm ->
                 val ch = ReadingGuard.changedFields(before, after).joinToString(",").replace(" ", "-").take(60)

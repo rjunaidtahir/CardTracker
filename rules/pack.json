@@ -1,5 +1,5 @@
 {
-  "version": 45,
+  "version": 46,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -1133,7 +1133,8 @@
         "Emirates Islamic",
         "FAB",
         "Tabby",
-        "ICICI Bank"
+        "ICICI Bank",
+        "Kotak Mahindra Bank"
       ]
     }
   }

@@ -58,13 +58,21 @@ object ReadingGuard {
      */
     fun keyChanges(before: List<Line>, after: List<Line>): List<Pair<String, String>>? {
         if (before.isEmpty() || before.size != after.size) return null
-        fun money(l: Line) = listOf(l.kind, l.type, l.direction, l.amountMinor, l.currency, l.bank).joinToString("|")
+        // The bank is a money field, except that "Other" (bank not known yet) becoming a named bank is an improvement of the label.
+        fun money(l: Line) = listOf(l.kind, l.type, l.direction, l.amountMinor, l.currency).joinToString("|")
         val b = before.sortedWith(compareBy({ money(it) }, { it.timestamp }))
         val a = after.sortedWith(compareBy({ money(it) }, { it.timestamp }))
         if (b.map { money(it) } != a.map { money(it) }) return null
+        if (!b.zip(a).all { (x, y) -> x.bank == y.bank || isUnknownBank(x.bank) && !isUnknownBank(y.bank) }) return null
         val pairs = b.zip(a).filter { (x, y) -> x.cardKey != y.cardKey || x.last4 != y.last4 }.map { (x, y) -> x.cardKey to y.cardKey }
         return pairs.takeIf { it.isNotEmpty() && it.all { (o, n) -> o.isNotBlank() && n.isNotBlank() } }
     }
+
+    /** The bank was not known when the message was first read ("Other" or empty). */
+    fun isUnknownBank(bank: String?): Boolean = bank.isNullOrBlank() || bank.trim().equals("Other", ignoreCase = true)
+
+    /** True when every reading in [before] had no known bank: a re-read that names the bank is always applied. */
+    fun allBanksUnknown(before: List<Line>): Boolean = before.isNotEmpty() && before.all { isUnknownBank(it.bank) }
 
     /** Names of the fields that differ (first reading of each side), for the review card. */
     fun changedFields(before: List<Line>, after: List<Line>): List<String> {
