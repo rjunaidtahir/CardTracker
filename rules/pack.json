@@ -1,5 +1,5 @@
 {
-  "version": 44,
+  "version": 45,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -1126,7 +1126,14 @@
     ],
     "readingPolicy": {
       "applyKeyChangeFor": [
-        "Wio"
+        "Wio",
+        "ADCB",
+        "Emirates NBD",
+        "CBD",
+        "Emirates Islamic",
+        "FAB",
+        "Tabby",
+        "ICICI Bank"
       ]
     }
   }

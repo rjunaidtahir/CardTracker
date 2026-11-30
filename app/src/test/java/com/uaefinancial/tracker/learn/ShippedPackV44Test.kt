@@ -31,8 +31,8 @@ class ShippedPackV44Test {
     }
     @AfterTest fun reset() { RulesPack.apply(null) }
 
-    @Test fun onlyWioIsListed() {
-        assertEquals(setOf("wio"), ReadingPolicy.keyChangeBanks)
+    @Test fun keyChangeBanksAreListed() {
+        assertEquals(setOf("wio", "adcb", "emirates nbd", "cbd", "emirates islamic", "fab", "tabby", "icici bank"), ReadingPolicy.keyChangeBanks)
     }
 
     private val before = Line("TXN", "TRANSFER_IN", 3_375, "AED", 1_795_000_000_000, "Wio", "Wio ·????", "", "Interest")
