@@ -93,8 +93,10 @@ class ShippedPackV42Test {
         assertEquals("wallet-card-payment-personal-20261123", (read("Wallet", "CELLAR LLC. AED 45.50 with Wio Personal 1234") as ParseResult.Transaction).ruleId.removePrefix("pack:"))
         // no card digits: not read by the new rule
         assertTrue(read("Wallet", "CELLAR LLC. AED 45.50 with FAB Platinum Cashback Credit Card") !is ParseResult.Transaction)
-        // a card name without digits or direction (other Wallet notices) stays in Needs review
-        assertTrue(read("Wallet", "Mashreq Debit Mastercard. Dubai Refreshment AED 12.00") !is ParseResult.Transaction)
+        // 30 Nov 2026 (owner order: clear every stuck shape): a card name without digits is now read as a purchase on the unnamed Wallet account (v46)
+        val noDigits = read("Wallet", "Mashreq Debit Mastercard. Dubai Refreshment AED 12.00")
+        assertTrue(noDigits is ParseResult.Transaction && noDigits.ruleId.removePrefix("pack:") == "wallet-notification-debit-no-card-20261130", "got $noDigits")
+        assertTrue((noDigits as ParseResult.Transaction).txn.cardLast4 == null)
         // a refund stays a refund
         val refund = read("Wallet", "Refund CELLAR LLC. AED 45.50 credited with FAB Platinum Cashback Credit Card 1234 now available")
         assertTrue(refund is ParseResult.Transaction && refund.txn.type == TxnType.REFUND, "got $refund")
