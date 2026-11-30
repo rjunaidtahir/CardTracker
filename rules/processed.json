@@ -1,12 +1,12 @@
 {
-  "lastTimestamp": "2026-11-30T02:58:48",
+  "lastTimestamp": "2026-11-30T19:17:17",
   "lastRun": {
-    "timestamp": "2026-11-30T11:44:37Z",
-    "packVersion": 48,
+    "timestamp": "2026-11-30T15:41:00Z",
+    "packVersion": 49,
     "newRules": 1,
     "newIgnores": 0,
     "newWords": 0,
     "sendMore": 0,
-    "commit": "526c2dd737d99be7901e20ecd9aad48747940959"
+    "commit": "14d9336dbe1d4e402c91a748139b6d9e2124469d"
   }
 }
