@@ -1,5 +1,5 @@
 {
-  "version": 50,
+  "version": 51,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -986,6 +986,10 @@
     {
       "label": "Notice: ADCB cheque returned",
       "pattern": "Your cheque number \\d+ for [A-Z]{3}\\s*[\\d,.]+ has been returned"
+    },
+    {
+      "label": "Notice: HDFC AutoPay reminder",
+      "pattern": "AutoPay Reminder:\\s*[A-Za-z.]{2,4}\\s*[\\d,.]+ will be deducted from HDFC Bank A/c \\w+ on \\d{1,2}/[A-Za-z]{3}/\\d{4} for Credit Card \\w+ bill"
     }
   ],
   "categories": [
