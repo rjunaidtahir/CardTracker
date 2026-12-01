@@ -19,7 +19,19 @@ def shot(name):
     with open(f, "wb") as fh:
         fh.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
 
+def dismiss_system_dialog():
+    """A slow CI emulator sometimes shows 'Pixel Launcher isn't responding' over the app; tap Wait so the walk can go on."""
+    adb("shell", "uiautomator", "dump", "/sdcard/d.xml")
+    x = adb("exec-out", "cat", "/sdcard/d.xml")
+    if "isn't responding" in x or "isn&apos;t responding" in x:
+        m = re.search(r'text="Wait"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x)
+        if m:
+            a, b, c, d = map(int, m.groups())
+            adb("shell", "input", "tap", str((a + c) // 2), str((b + d) // 2))
+            time.sleep(1)
+
 def nodes():
+    dismiss_system_dialog()
     for _ in range(3):
         adb("shell", "uiautomator", "dump", "/sdcard/u.xml")
         xml = adb("exec-out", "cat", "/sdcard/u.xml")
@@ -70,6 +82,7 @@ def scroll_to(text, tries=8):
 adb("shell", "pm", "grant", PKG, "android.permission.READ_SMS")
 adb("shell", "pm", "grant", PKG, "android.permission.RECEIVE_SMS")
 adb("shell", "pm", "grant", PKG, "android.permission.POST_NOTIFICATIONS")
+adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
 adb("logcat", "-c")
 adb("shell", "am", "start", "-n", ACT)
 time.sleep(5)
