@@ -1,5 +1,5 @@
 {
-  "version": 52,
+  "version": 53,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -556,6 +556,24 @@
       "cardType": "ACCOUNT",
       "accountNotNamed": true,
       "pattern": "You added\\s+{CUR}\\s*{AMOUNT}\\s+to your\\s+{MERCHANT}\\s+account\\.\\s*Your Tabby Cash available balance is now"
+    },
+    {
+      "bank": "ICICI Bank",
+      "id": "icici-card-refund-credited-20261201",
+      "kind": "TRANSACTION",
+      "type": "REFUND",
+      "cardType": "CREDIT",
+      "pattern": "{MERCHANT}\\s+refund of\\s+{CUR}\\s*{AMOUNT}\\s+credited to ICICI Bank Credit Card\\s+{CARD}\\s+on\\s+{DATETIME}\\.\\s*Revised total due"
+    },
+    {
+      "bank": "Wio",
+      "id": "wio-subscription-fee-processed-20261201",
+      "kind": "TRANSACTION",
+      "type": "PURCHASE",
+      "cardType": "ACCOUNT",
+      "accountNotNamed": true,
+      "fixedMerchant": "Wio subscription fee",
+      "pattern": "Success\\.\\s*Your\\s+{CUR}\\s*{AMOUNT}\\s+subscription fee for\\s+\\w+\\s+has been processed\\."
     }
   ],
   "ignore": [
@@ -990,6 +1008,26 @@
     {
       "label": "Notice: HDFC AutoPay reminder",
       "pattern": "AutoPay Reminder:\\s*[A-Za-z.]{2,4}\\s*[\\d,.]+ will be deducted from HDFC Bank A/c \\w+ on \\d{1,2}/[A-Za-z]{3}/\\d{4} for Credit Card \\w+ bill"
+    },
+    {
+      "label": "Notice: HDFC AutoPay reminder 2",
+      "pattern": "AutoPay Reminder!\\s*Your Credit Card \\w+ bill Amt:\\s*[A-Za-z.]{2,4}\\s*[\\d,.]+\\s+Will be deducted from HDFC Bank A/c \\w+\\s+On \\d{1,2}/[A-Za-z]{3}/\\d{4}\\s+Ignore if paid"
+    },
+    {
+      "label": "Request: UPI collect (PhonePe style)",
+      "pattern": "has requested money from you on .{1,60}?\\.\\s*[A-Za-z.]{2,4}\\s*[\\d,.]+ will be debited from your account on approving the request"
+    },
+    {
+      "label": "Request: UPI collect (Google Pay)",
+      "pattern": "has requested money (?:through|from you on) Google[ -]?[Pp]ay\\.\\s*On approv(?:al|ing the request),\\s*[A-Za-z.]{2,4}\\s*[\\d,.]+ will be debited from your"
+    },
+    {
+      "label": "Notice: Flipkart refund processed",
+      "pattern": "Refund Processed:\\s*Refund of\\s+[A-Za-z.]{2,4}\\s*[\\d,.]+\\s+for your\\s.{1,100}?\\sorder of\\s.{1,120}?is successfully processed to\\s.{1,40}?card\\s+\\w+\\s+and will be credited by\\s"
+    },
+    {
+      "label": "Advert: Airtel Axis credit card",
+      "pattern": "(?:Airtel Axis Bank Credit Card is waiting for|Credit Card with cashback up to\\s.{1,40}?is waiting for you! Enjoy credit limit up to)"
     }
   ],
   "categories": [
