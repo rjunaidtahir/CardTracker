@@ -564,16 +564,6 @@
       "type": "REFUND",
       "cardType": "CREDIT",
       "pattern": "{MERCHANT}\\s+refund of\\s+{CUR}\\s*{AMOUNT}\\s+credited to ICICI Bank Credit Card\\s+{CARD}\\s+on\\s+{DATETIME}\\.\\s*Revised total due"
-    },
-    {
-      "bank": "Wio",
-      "id": "wio-subscription-fee-processed-20261201",
-      "kind": "TRANSACTION",
-      "type": "PURCHASE",
-      "cardType": "ACCOUNT",
-      "accountNotNamed": true,
-      "fixedMerchant": "Wio subscription fee",
-      "pattern": "Success\\.\\s*Your\\s+{CUR}\\s*{AMOUNT}\\s+subscription fee for\\s+\\w+\\s+has been processed\\."
     }
   ],
   "ignore": [
@@ -1457,6 +1447,17 @@
         "direction": "OUT",
         "fixedMerchant": "Online money transfer",
         "pattern": "Online Money Transfer from\\s+{ACCT}-{CUR}\\s*{AMOUNT}\\s+[\\d,]+\\.\\d{2}-\\s+Your available balance is\\s+{ANYCUR}\\s*{AVAIL}"
+      },
+      {
+        "bank": "Wio",
+        "id": "wio-subscription-fee-processed-20261201",
+        "kind": "TRANSACTION",
+        "type": "PURCHASE",
+        "cardType": "ACCOUNT",
+        "accountNotNamed": true,
+        "fixedMerchant": "Wio subscription fee",
+        "pattern": "Success\\.\\s*Your\\s+{CUR}\\s*{AMOUNT}\\s+subscription fee for\\s+\\w+\\s+has been processed\\.",
+        "direction": "OUT"
       }
     ],
     "readingPolicy": {
