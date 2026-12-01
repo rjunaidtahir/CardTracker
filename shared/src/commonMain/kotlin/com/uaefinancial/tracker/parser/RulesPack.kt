@@ -60,6 +60,7 @@ object RulesPack {
     private const val MAX_ASK = 100
     private const val MAX_NOTIF_BANKS = 100
     private const val MAX_LEARNED_EXEMPT = 50
+    private const val MAX_HELD_POLICY = 50
 
     /** What a 2.6 / 2.7 phone accepts (its own limits): the legacy part of every file must stay inside them. */
     object Legacy {
@@ -90,7 +91,9 @@ object RulesPack {
         const val HSBC_LIVE_PLUS_NAMES = "hsbcLivePlusNames"
         /** Default ON: false stops the 2.8 extra report keys (sid, pv, st, fr, ...) and new report kinds. */
         const val REPORT_EXTRAS = "reportExtras"
-        val all = setOf(WORDING_BANKS, PAIRS, KEY_CHANGE, UNLESS, ACCT_TOKEN, CUR_ABBREV, PHRASES, NOT_MONEY, CROSS_SOURCE_MERGE,
+        /** 2.9: `ext.readingPolicy.heldPolicy` (apply or keep a held re-read by bank and changed fields). Default OFF. */
+        const val HELD_POLICY = "heldPolicy"
+        val all = setOf(HELD_POLICY, WORDING_BANKS, PAIRS, KEY_CHANGE, UNLESS, ACCT_TOKEN, CUR_ABBREV, PHRASES, NOT_MONEY, CROSS_SOURCE_MERGE,
             NOTIFICATION_BANKS, DIRECTION_FROM_BALANCE, NEEDS_TWIN, LEARNED_EXEMPT, ASK, STMT_NAMES_FLAG, HSBC_LIVE_PLUS_NAMES, REPORT_EXTRAS)
         /** Levers that are ON unless the file sets them false. */
         val defaultOn = setOf(HSBC_LIVE_PLUS_NAMES, STMT_NAMES_FLAG, REPORT_EXTRAS)
@@ -128,7 +131,10 @@ object RulesPack {
         val ask: List<Ask> = emptyList(),
         val applyKeyChangeFor: Set<String> = emptySet(),
         val learnedExempt: List<String> = emptyList(),
+        val heldPolicy: List<HeldAction> = emptyList(),
     )
+    /** 2.9: what to do with a held re-read whose changed fields are all in [changes] (never a money field): "apply" or "keep". */
+    data class HeldAction(val bank: String, val changes: Set<String>, val action: String)
     data class Pack(
         val version: Int, val banks: List<GlobalBanks.DirBank>, val rules: List<PackRule>,
         val ignore: List<IgnoreRule> = emptyList(), val words: Words = Words(),
@@ -454,7 +460,17 @@ object RulesPack {
         val exList = (e["learnedExempt"] ?: emptyList<Any?>()) as? List<*> ?: bad("bad learnedExempt")
         if (exList.size > MAX_LEARNED_EXEMPT) bad("too many learnedExempt")
         val learnedExempt = exList.map { x -> (x as? String ?: bad("bad learnedExempt")).also { safeRegex(it, "learnedExempt", 8, 300, canaryCheck = false) } }
-        return Ext(Levers(levers), safeMode, rules, ignore, words, wordingBanks, banks, notificationBanks, ask, keyChange, learnedExempt)
+        val hpRaw = ((e["readingPolicy"] as? Map<*, *>)?.get("heldPolicy") ?: emptyList<Any?>()) as? List<*> ?: bad("bad heldPolicy")
+        if (hpRaw.size > MAX_HELD_POLICY) bad("too many heldPolicy entries")
+        val heldPolicy = hpRaw.map { x ->
+            val m = x as? Map<*, *> ?: bad("bad heldPolicy entry")
+            val bank = (m["bank"] as? String)?.trim()?.lowercase()?.takeIf { it == "*" || it in known } ?: bad("heldPolicy: unknown bank")
+            val ch = (m["changes"] as? List<*> ?: bad("heldPolicy: no changes")).map { c -> (c as? String)?.takeIf { it in ReadingPolicy.softFields } ?: bad("heldPolicy: bad change $c") }.toSet()
+            if (ch.isEmpty()) bad("heldPolicy: empty changes")
+            val action = (m["action"] as? String)?.takeIf { it == "apply" || it == "keep" } ?: bad("heldPolicy: bad action")
+            HeldAction(bank, ch, action)
+        }
+        return Ext(Levers(levers), safeMode, rules, ignore, words, wordingBanks, banks, notificationBanks, ask, keyChange, learnedExempt, heldPolicy)
     }
 
     private const val MAX_CATEGORY_GROUPS = 40
@@ -588,6 +604,7 @@ object RulesPack {
             SmsParser.setLearnedExempt(emptyList())
             ReadingPolicy.softNewBanks = emptySet()
             ReadingPolicy.keyChangeBanks = emptySet()
+            ReadingPolicy.heldActions = emptyList()
             SmartParser.setExtraWords(emptyList(), emptyList(), emptyList())
             ask = emptyList(); notificationBanks = emptyList()
             SmsParser.setAggregatorBanks(emptySet())
@@ -616,6 +633,7 @@ object RulesPack {
         SmsParser.setLearnedExempt(if (lv.on(Lever.LEARNED_EXEMPT)) ext?.learnedExempt.orEmpty() else emptyList())
         ReadingPolicy.softNewBanks = pack?.softNew.orEmpty()
         ReadingPolicy.keyChangeBanks = if (lv.on(Lever.KEY_CHANGE)) ext?.applyKeyChangeFor.orEmpty() else emptySet()
+        ReadingPolicy.heldActions = if (lv.on(Lever.HELD_POLICY)) ext?.heldPolicy.orEmpty() else emptyList()
         val ew = ext?.words
         SmartParser.setExtraWords(
             pack?.words?.debit.orEmpty() + (if (lv.on(Lever.PHRASES)) ew?.debit.orEmpty() else emptyList()),
@@ -638,4 +656,20 @@ object ReadingPolicy {
     /** 2.8 (`ext.readingPolicy.applyKeyChangeFor`, lever keyChange): banks whose re-reads that change ONLY the card key / last four are applied. */
     @kotlin.concurrent.Volatile
     var keyChangeBanks: Set<String> = emptySet()
+
+    /** 2.9 (`ext.readingPolicy.heldPolicy`, lever heldPolicy): what to do with a held re-read, by bank and changed fields. */
+    @kotlin.concurrent.Volatile
+    var heldActions: List<RulesPack.HeldAction> = emptyList()
+
+    /** The only fields a heldPolicy entry may name: card, bank label, date/time, merchant. Never amount, currency, direction, type or kind. */
+    val softFields = setOf("card-or-account", "card-digits", "bank", "date-and-time", "merchant")
+
+    /**
+     * "apply" or "keep" when an entry covers a held re-read of [bankLower] whose changed fields are exactly [fields]
+     * (hyphenated, as `ReadingGuard.changedFields` names them); null when none does or a money field changed.
+     */
+    fun heldAction(bankLower: String, fields: Set<String>): String? {
+        if (fields.isEmpty() || !softFields.containsAll(fields)) return null
+        return heldActions.firstOrNull { (it.bank == "*" || it.bank == bankLower) && it.changes.containsAll(fields) }?.action
+    }
 }

@@ -105,6 +105,32 @@ class LeverSelfTest {
         assertTrue(ReadingPolicy.keyChangeBanks.isEmpty())
     }
 
+    @Test fun leverHeldPolicy() {
+        val hp = "\"readingPolicy\":{\"heldPolicy\":[{\"bank\":\"Wio\",\"changes\":[\"card-or-account\",\"card-digits\"],\"action\":\"apply\"},{\"bank\":\"*\",\"changes\":[\"merchant\"],\"action\":\"keep\"}]}"
+        apply(file(ext = levers("heldPolicy") + "," + hp))
+        assertEquals("apply", ReadingPolicy.heldAction("wio", setOf("card-or-account")))
+        assertEquals("apply", ReadingPolicy.heldAction("wio", setOf("card-or-account", "card-digits")))
+        // a money field in the change set never matches, whatever the file says
+        assertEquals(null, ReadingPolicy.heldAction("wio", setOf("card-or-account", "amount")))
+        assertEquals(null, ReadingPolicy.heldAction("wio", setOf("direction")))
+        // another bank is not covered by the Wio entry; the "*" entry covers merchant-only changes for everyone
+        assertEquals(null, ReadingPolicy.heldAction("adcb", setOf("card-or-account")))
+        assertEquals("keep", ReadingPolicy.heldAction("adcb", setOf("merchant")))
+        assertEquals(null, ReadingPolicy.heldAction("wio", emptySet()))
+        // the same file without the lever does nothing (2.8 behaviour)
+        apply(file(ext = hp))
+        assertTrue(ReadingPolicy.heldActions.isEmpty()); assertEquals(null, ReadingPolicy.heldAction("wio", setOf("card-or-account")))
+    }
+
+    @Test fun heldPolicyCannotNameMoneyFields() {
+        for (bad in listOf("amount", "currency", "direction", "type", "kind", "reading-removed")) {
+            val hp = "\"readingPolicy\":{\"heldPolicy\":[{\"bank\":\"*\",\"changes\":[\"$bad\"],\"action\":\"apply\"}]}"
+            val out = RulesPack.parse(file(ext = levers("heldPolicy") + "," + hp), currentVersion = 4)
+            assertIs<RulesPack.Outcome.Ok>(out)
+            assertTrue(out.pack.extRejected != null, "heldPolicy naming $bad must be rejected")
+        }
+    }
+
     @Test fun leverAsk() {
         val ext = "\"ask\":[{\"bank\":\"Sharjah Islamic Bank\",\"fields\":[\"layout\",\"wholeAmount\"],\"until\":40}]"
         apply(file(ext = levers("ask") + ",$ext"))

@@ -518,6 +518,8 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
             t.pairedSmsId?.let { parent.putIfAbsent(it, it); union(owner, it) }
         }
         val byId = all.associateBy { it.id }
+        // 2.9: the review list is rebuilt on every re-read. A card is only kept when this pass holds the message again.
+        val heldAgain = HashSet<Long>()
         val groups = (oldTxns.keys + oldStmts.keys + newTxns.keys + newStmts.keys).filter { it in byId }.groupBy { find(it) }
         for ((_, ids) in groups) {
             val ot = ids.flatMap { oldTxns[it].orEmpty() }; val os = ids.flatMap { oldStmts[it].orEmpty() }
@@ -540,11 +542,24 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
                     continue
                 }
             }
+            // 2.9 `ext.readingPolicy.heldPolicy`: the rules file says what to do with a held re-read whose changed fields are
+            // only card, bank label, date/time or merchant. Money fields never match. "apply" takes the new reading, "keep" keeps yours.
+            val policyFields = ReadingGuard.changedFields(before, after).map { it.replace(' ', '-') }.toSet()
+            val policy = if (after.isNotEmpty() && firstBank != null) com.uaefinancial.tracker.parser.ReadingPolicy.heldAction(firstBank, policyFields) else null
+            if (policy == "apply") {
+                val pairs = ReadingGuard.keyChanges(before, after)
+                if (pairs != null) {
+                    for ((o, n) in pairs.distinct()) if (o != n) moveCardKey(o, n)
+                    for (id in ids) dao.clearReadings(id)
+                    continue
+                }
+                if (ReadingGuard.isSoftOnly(before, after)) { for (id in ids) dao.clearReadings(id); continue }
+            }
             // Same money, only date/time or merchant text differs: keep what you have, silently, no review card.
             val firstSms = ids.minOrNull()?.let { byId[it] }
             val applyNewForBank = firstSms?.bank?.trim()?.lowercase()?.let { it in com.uaefinancial.tracker.parser.ReadingPolicy.softNewBanks } == true
             // A re-read that finds nothing any more keeps the reading you have, without a review card (nothing is lost).
-            val silent = (!applyNewForBank && ReadingGuard.keepOldSilently(before, after)) || after.isEmpty()
+            val silent = (!applyNewForBank && ReadingGuard.keepOldSilently(before, after)) || after.isEmpty() || policy == "keep"
             // The accuracy check is told about every change the re-read wanted to make (masked shape + which fields only).
             firstSms?.let { sm ->
                 val ch = ReadingGuard.changedFields(before, after).joinToString(",").replace(" ", "-").take(60)
@@ -566,6 +581,7 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
             }
             val first = ids.minOrNull() ?: continue
             if (silent) continue
+            heldAgain += first
             dao.insertReading(
                 SmsReadingEntity(
                     smsId = first, engineVersion = SmsParser.ENGINE_VERSION, createdAt = now,
@@ -574,6 +590,8 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
                 ),
             )
         }
+        // 2.9: a card from an earlier re-read that this pass did not hold again is stale (applied, now equal, hidden, or removed).
+        for (h in dao.heldReadingsNow()) if (h.smsId !in heldAgain) dao.clearReadings(h.smsId)
     }
 
     /** Key changes applied during the current re-read, by bank (reported as `event:key-change` once it ends). */
