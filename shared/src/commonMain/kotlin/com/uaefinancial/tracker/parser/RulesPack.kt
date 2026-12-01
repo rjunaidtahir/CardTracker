@@ -93,7 +93,9 @@ object RulesPack {
         const val REPORT_EXTRAS = "reportExtras"
         /** 2.9: `ext.readingPolicy.heldPolicy` (apply or keep a held re-read by bank and changed fields). Default OFF. */
         const val HELD_POLICY = "heldPolicy"
-        val all = setOf(HELD_POLICY, WORDING_BANKS, PAIRS, KEY_CHANGE, UNLESS, ACCT_TOKEN, CUR_ABBREV, PHRASES, NOT_MONEY, CROSS_SOURCE_MERGE,
+        /** 2.9: ext statement rules with `noDue` (a statement notice with no due date). Default OFF. */
+        const val STATEMENT_NO_DUE = "statementNoDue"
+        val all = setOf(HELD_POLICY, STATEMENT_NO_DUE, WORDING_BANKS, PAIRS, KEY_CHANGE, UNLESS, ACCT_TOKEN, CUR_ABBREV, PHRASES, NOT_MONEY, CROSS_SOURCE_MERGE,
             NOTIFICATION_BANKS, DIRECTION_FROM_BALANCE, NEEDS_TWIN, LEARNED_EXEMPT, ASK, STMT_NAMES_FLAG, HSBC_LIVE_PLUS_NAMES, REPORT_EXTRAS)
         /** Levers that are ON unless the file sets them false. */
         val defaultOn = setOf(HSBC_LIVE_PLUS_NAMES, STMT_NAMES_FLAG, REPORT_EXTRAS)
@@ -257,6 +259,7 @@ object RulesPack {
                 }
                 val pair = if (m["pairGroup"] == null) null else cleanText(m["pairGroup"], 40) ?: bad("rule $id: bad pairGroup")
                 val direction = when (val d = m["direction"]) { null -> null; "IN", "OUT" -> d as String; else -> bad("rule $id: bad direction") }
+                if (bool("noDue") && kind != RuleKind.STATEMENT) bad("rule $id: noDue is for statement rules")
                 if (kind == RuleKind.STATEMENT && (pair != null || bool("needsTwin"))) bad("rule $id: a statement rule cannot pair")
                 rule = rule.copy(
                     accountNotNamed = bool("accountNotNamed"),
@@ -265,6 +268,7 @@ object RulesPack {
                     pairWindowMinutes = int("pairWindowMinutes", 1..1440, 180),
                     directionFromBalance = bool("directionFromBalance"),
                     needsTwin = bool("needsTwin"),
+                    noDue = bool("noDue"),
                     twinWindowMinutes = int("twinWindowMinutes", 1..10080, 1440),
                     checkUntilPaired = bool("checkUntilPaired"),
                     direction = direction,
@@ -617,6 +621,7 @@ object RulesPack {
             // is off (read as written it could guess a direction or count an unattached transfer).
             .filter { !it.rule.directionFromBalance || lv.on(Lever.DIRECTION_FROM_BALANCE) }
             .filter { !it.rule.needsTwin || lv.on(Lever.NEEDS_TWIN) }
+            .filter { !it.rule.noDue || lv.on(Lever.STATEMENT_NO_DUE) }
         SmsParser.setPackRules(
             pack?.rules.orEmpty().groupBy({ it.bank.trim().lowercase() }, { it.rule }),
             extRules.groupBy({ it.bank.trim().lowercase() }, { it.rule }),

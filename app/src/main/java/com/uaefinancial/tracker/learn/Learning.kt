@@ -160,16 +160,22 @@ object Learning {
         var sentKind = if (more) "unread-more/" + reason(r.shape) else if (kind == "unread") "unread/" + reason(r.shape) else kind
         val hash = hash("$label|${r.shape}" + if (kind.startsWith("choice:") || kind.startsWith("held:") || kind.startsWith("softchange:")) "|$kind" else if (more) "|more${prefs.packVersion}" else "")
         if (prefs.shapeQueue.any { it.startsWith("$hash$US") }) return false
+        // 2.9: a card that is still held after a newer rules file is reported again (once per rules version, at most MAX_RESENDS times),
+        // so the review can see what is still stuck. The kind keeps its "held:" prefix; the extra key `again` counts the resend.
+        val heldAgain = kind.startsWith("held:")
+        var againN = 0
         if (hash in prefs.sentShapeHashes) {
-            if (!again) return false
+            if (!again && !heldAgain) return false
             val st = prefs.resendState
             val old = st.firstOrNull { it.startsWith("$hash:") }?.split(':')
             val n = old?.getOrNull(1)?.toIntOrNull() ?: 0
             if (n >= MAX_RESENDS || old?.getOrNull(2)?.toIntOrNull() == prefs.packVersion) return false
             prefs.resendState = st.filterNot { it.startsWith("$hash:") } + "$hash:${n + 1}:${prefs.packVersion}"
-            sentKind = "unread-again/${n + 1}/" + reason(r.shape)
+            if (heldAgain) againN = n + 1 else sentKind = "unread-again/${n + 1}/" + reason(r.shape)
         }
-        sentKind = com.uaefinancial.tracker.core.ReportFields.append(sentKind, extrasFor(prefs, sender, bank, body, kind, hash, asked, extra))
+        sentKind = com.uaefinancial.tracker.core.ReportFields.append(
+            sentKind, extrasFor(prefs, sender, bank, body, kind, hash, asked, extra) + (if (againN > 0) listOf("again" to againN.toString()) else emptyList()),
+        )
         prefs.shapeQueue = prefs.shapeQueue + listOf(listOf(hash, label, country, sentKind, r.shape).joinToString(US.toString()))
         schedule(context)
         return true

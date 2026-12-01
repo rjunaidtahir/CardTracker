@@ -551,7 +551,7 @@ object SmsParser {
             try {
                 return when (rule.kind) {
                     RuleKind.TRANSACTION -> ParseResult.Transaction(buildTxn(cb.bank, rule, m, receivedAt, zone), rule.id)
-                    RuleKind.STATEMENT -> ParseResult.Statement(buildStatement(cb.bank, rule, m), rule.id)
+                    RuleKind.STATEMENT -> ParseResult.Statement(buildStatement(cb.bank, rule, m, receivedAt, zone), rule.id)
                 }
             } catch (e: Exception) {
                 errors += "${rule.id}: ${e.message}"
@@ -577,7 +577,7 @@ object SmsParser {
                             if (rule.fromExt) sanityProblem(rule, m.value, t)?.let { error("$SANITY_MARK$it") }
                             ParseResult.Transaction(t, rule.id)
                         }
-                        RuleKind.STATEMENT -> ParseResult.Statement(buildStatement(cb.bank, rule, m), rule.id)
+                        RuleKind.STATEMENT -> ParseResult.Statement(buildStatement(cb.bank, rule, m, receivedAt, zone), rule.id)
                     }
                 } catch (e: Exception) {
                     errors += "${rule.id}: ${e.message}"
@@ -681,7 +681,7 @@ object SmsParser {
                         else WordingRead(cb.bank.name, ParseResult.Transaction(t, rule.id), "T|${t.amount.toPlainString()}|${t.currency}|${t.type}|${t.cardLast4}")
                     }
                     RuleKind.STATEMENT -> {
-                        val st = buildStatement(cb.bank, rule, m)
+                        val st = buildStatement(cb.bank, rule, m, receivedAt, zone)
                         WordingRead(cb.bank.name, ParseResult.Statement(st, rule.id), "S|${st.statementBalance.toPlainString()}|${st.currency}|${st.dueDate}|${st.cardLast4}")
                     }
                 }
@@ -766,7 +766,20 @@ object SmsParser {
         else -> rule.cardType
     }
 
-    private fun buildStatement(bank: Bank, rule: Rule, m: MatchResult): ParsedStatement {
+    private fun buildStatement(bank: Bank, rule: Rule, m: MatchResult, receivedAt: Long, zone: Int): ParsedStatement {
+        if (rule.noDue) {
+            // A notice with no due date: nothing is due. Stored with a zero balance and the day it arrived, so it leaves Needs review.
+            return ParsedStatement(
+                bank = bank.name,
+                cardLast4 = m.g("card") ?: m.g("acct")?.let { accountKey(it) },
+                cardType = cardTypeOf(rule, m),
+                statementBalance = parseAmount("0"),
+                minimumDue = null,
+                currency = normalizeCurrency(m.g("currency")),
+                dueDate = CalendarDate.fromEpochMillis(receivedAt, zone),
+                statementDate = null,
+            )
+        }
         val dueText = m.g("due") ?: error("no due date")
         return ParsedStatement(
             bank = bank.name,

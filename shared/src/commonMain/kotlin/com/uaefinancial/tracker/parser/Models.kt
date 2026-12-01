@@ -44,6 +44,11 @@ data class Rule(
     val pairWindowMinutes: Int = 180,
     /** 2.8 (`ext.rules`): the direction may be proven from the account's balance before and after (see DirectionFromBalance). Never guessed. */
     val directionFromBalance: Boolean = false,
+    /**
+     * 2.9 (`ext.rules`, STATEMENT only, lever statementNoDue): a statement notice that carries no due date ("credit balance ... Min Due ...").
+     * It is stored as a statement with nothing due, dated the day it arrived (the app already shows a zero balance as "nothing due").
+     */
+    val noDue: Boolean = false,
     /** 2.8 (`ext.rules`): the message only counts when it merges with a matching transfer-out message ([twinWindowMinutes]); otherwise it waits in Needs review. */
     val needsTwin: Boolean = false,
     val twinWindowMinutes: Int = 1440,

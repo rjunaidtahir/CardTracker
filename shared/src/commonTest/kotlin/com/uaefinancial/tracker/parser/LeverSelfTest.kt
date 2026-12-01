@@ -131,6 +131,24 @@ class LeverSelfTest {
         }
     }
 
+    @Test fun leverStatementNoDue() {
+        val r = rule("RAKBANK", "rak-credit-nodue", """Your\s+\w+\s+Statement for\s+{CARD}\s+is\s+[^.]{1,40}?\s+has a credit balance of\s+{CUR}\s*{TOTAL}\s+with Min Due\s+{ANYCUR}\s*{MIN}""", cardType = "CREDIT", kind = "STATEMENT", extra = ",\"noDue\":true")
+        val body = "Your CC Statement for 123456xxxx3074 is generated; CC has a credit balance of AED 125.50 with Min Due AED 0.00"
+        apply(file(ext = levers("statementNoDue") + ",\"rules\":[$r]"))
+        val st = read("RAKBANK", body)
+        assertIs<ParseResult.Statement>(st, "$st")
+        assertEquals("3074", st.statement.cardLast4); assertEquals("0", st.statement.statementBalance.toPlainString())
+        // dated the day it arrived (nothing due)
+        assertEquals(com.uaefinancial.tracker.core.CalendarDate.fromEpochMillis(P28.AT, P28.ZONE), st.statement.dueDate)
+        // without the lever the rule is left out and the message is not read as a statement
+        apply(file(ext = "\"rules\":[$r]"))
+        assertFalse(read("RAKBANK", body) is ParseResult.Statement)
+        // a noDue flag on a transaction rule is refused
+        val bad = rule("RAKBANK", "x-bad", """{CUR} {AMOUNT} debited""", extra = ",\"noDue\":true")
+        val out = RulesPack.parse(file(ext = levers("statementNoDue") + ",\"rules\":[$bad]"), currentVersion = 4)
+        assertIs<RulesPack.Outcome.Ok>(out); assertTrue(out.pack.extRejected != null)
+    }
+
     @Test fun leverAsk() {
         val ext = "\"ask\":[{\"bank\":\"Sharjah Islamic Bank\",\"fields\":[\"layout\",\"wholeAmount\"],\"until\":40}]"
         apply(file(ext = levers("ask") + ",$ext"))
