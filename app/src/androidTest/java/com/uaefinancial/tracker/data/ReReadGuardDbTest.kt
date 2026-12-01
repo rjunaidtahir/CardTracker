@@ -84,8 +84,9 @@ class ReReadGuardDbTest {
         assertEquals(before, txns().single()); assertEquals(0, held().size)
     }
     @Test fun a_message_the_new_reader_cannot_read_keeps_its_transaction() {
+        // 30 Nov: a re-read that finds nothing keeps the reading you have, silently (no review card: nothing is lost, nothing to decide).
         val before = baseline(); setBody(smsId(), "Hello, balance enquiry received."); reread()
-        assertEquals(before, txns().single()); assertEquals(1, held().size)
+        assertEquals(before, txns().single()); assertEquals(0, held().size)
     }
     @Test fun an_unchanged_message_is_not_held_and_reread_twice_is_identical() {
         baseline()

@@ -172,6 +172,9 @@ object Learning {
             if (n >= MAX_RESENDS || old?.getOrNull(2)?.toIntOrNull() == prefs.packVersion) return false
             prefs.resendState = st.filterNot { it.startsWith("$hash:") } + "$hash:${n + 1}:${prefs.packVersion}"
             if (heldAgain) againN = n + 1 else sentKind = "unread-again/${n + 1}/" + reason(r.shape)
+        } else if (heldAgain) {
+            // First report of this held card: remember the rules version it was sent with, so it is not sent again before the next one.
+            prefs.resendState = prefs.resendState.filterNot { it.startsWith("$hash:") } + "$hash:0:${prefs.packVersion}"
         }
         sentKind = com.uaefinancial.tracker.core.ReportFields.append(
             sentKind, extrasFor(prefs, sender, bank, body, kind, hash, asked, extra) + (if (againN > 0) listOf("again" to againN.toString()) else emptyList()),
