@@ -289,6 +289,16 @@ fun MoreScreen(
                     "The app also downloads a signed list of banks and reading rules (data only) about once a day, so it can read new bank formats without an update.",
                     style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(top = 8.dp),
                 )
+                val rulesVersion by vm.rulesVersion.collectAsStateWithLifecycle()
+                val rulesChecked by vm.rulesCheckedAt.collectAsStateWithLifecycle()
+                val unread by vm.failedSms.collectAsStateWithLifecycle()
+                val held by vm.heldReadings.collectAsStateWithLifecycle()
+                val checkedText = if (rulesChecked > 0) java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(rulesChecked)) else "not yet"
+                Text(
+                    "Reading rules: version $rulesVersion · last checked $checkedText · Needs review: ${unread.size} not read, ${held.size} on hold",
+                    style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(top = 8.dp),
+                )
+                androidx.compose.material3.OutlinedButton(onClick = { vm.checkRulesNow() }, modifier = Modifier.padding(top = 6.dp)) { Text("Check for new rules now") }
             }
         }
         // ---- backup

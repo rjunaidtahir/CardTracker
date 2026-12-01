@@ -1071,6 +1071,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     suspend fun rawSms(smsId: Long): String? = dao.smsBody(smsId)
 
+    /** The reading rules version this phone has (shown in Settings), refreshed after a check. */
+    val rulesVersion = kotlinx.coroutines.flow.MutableStateFlow(prefs.packVersion)
+    val rulesCheckedAt = kotlinx.coroutines.flow.MutableStateFlow(prefs.lastPackCheck)
+
+    /** "Check for new rules now": looks for a newer signed rules file right away (it re-reads stored messages when one is found). */
+    fun checkRulesNow() = viewModelScope.launch {
+        val before = prefs.packVersion
+        val previousCheck = prefs.lastPackCheck
+        prefs.lastPackCheck = 0L
+        runCatching { com.uaefinancial.tracker.learn.RulesUpdater.checkIfDue(ctApp, prefs) }
+        val reached = prefs.lastPackCheck != 0L
+        if (!reached) prefs.lastPackCheck = previousCheck
+        rulesVersion.value = prefs.packVersion
+        rulesCheckedAt.value = prefs.lastPackCheck
+        message.value = if (!reached) "Couldn't reach the rules list. Try again when you're online."
+            else if (prefs.packVersion != before) "Reading rules updated to version ${prefs.packVersion}."
+            else "Reading rules are up to date (version ${prefs.packVersion})."
+        refreshWidget()
+    }
+
     fun reparseAll() = viewModelScope.launch {
         val c = repo.reparseAll()
         runCatching { repo.autoFillCardDays() }
