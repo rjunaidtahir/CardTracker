@@ -1,5 +1,5 @@
 {
-  "lastTimestamp": "11/30/2026 9:39:35",
+  "lastTimestamp": "12/1/2026 9:31:02",
   "examples": [
     {
       "name": "SUNRISE CITY SPMKT OUD",
@@ -812,6 +812,106 @@
     {
       "name": "FAITH HEALTHCARE GROUP",
       "category": "Health"
+    },
+    {
+      "name": "MUMBAI MASTI JUICE DUBAI",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "HAAGEN DAZS DUBAI",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "SHAWERMAN",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "CHUTNEY STORIES REST",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "RAHMATH CALICUT REST DUBAI",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "D578-CHEESECAKE DFC-AS",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "HOUSEOFTEA-NOOR BANIYA",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "ALSHAYA-PF CHANG-D03",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "OPERATION FALAFEL 5 DUBAI",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "DENTACARE CENTRE-AUH",
+      "category": "Health"
+    },
+    {
+      "name": "BOOM HEALTH L.L,AE",
+      "category": "Health"
+    },
+    {
+      "name": "N M C SPECIALTY HOSP",
+      "category": "Health"
+    },
+    {
+      "name": "FABY LAND ENTERTAIN",
+      "category": "Entertainment"
+    },
+    {
+      "name": "COCA COLA ARENA",
+      "category": "Entertainment"
+    },
+    {
+      "name": "CLEARTRIP MEA FZ LLC DUBAI",
+      "category": "Travel"
+    },
+    {
+      "name": "RADISSON BLU ALN",
+      "category": "Travel"
+    },
+    {
+      "name": "HAMPTON BY HILTON",
+      "category": "Travel"
+    },
+    {
+      "name": "RITZ CARLTON",
+      "category": "Travel"
+    },
+    {
+      "name": "AIRASIA-AK-FLIGHT-MYR",
+      "category": "Travel"
+    },
+    {
+      "name": "ALAIN COOP SOCIETY BR1 ABU DHABI",
+      "category": "Groceries"
+    },
+    {
+      "name": "FRESHTOHOME FOODS DWC",
+      "category": "Groceries"
+    },
+    {
+      "name": "CITY FARMS HYPER MARKE",
+      "category": "Groceries"
+    },
+    {
+      "name": "RALPH LAUREN INC",
+      "category": "Shopping"
+    },
+    {
+      "name": "MONTBLANC DUBAI",
+      "category": "Shopping"
+    },
+    {
+      "name": "LOVISA FASHION ACCESOR DUBAI",
+      "category": "Shopping"
     }
   ],
   "skipped": [
@@ -921,6 +1021,20 @@
     "GRAND OPTICS LLC",
     "GETFIT.AE* GETFIT.AE",
     "ALJARAH CAR WASH LLC",
-    "CCA*VFS GCC LLC"
+    "CCA*VFS GCC LLC",
+    "PATCHI",
+    "KATRINA SWEET CONFECTIO",
+    "AL JABER OPTICAL CENTE",
+    "SANA OPTICALS",
+    "KARAKCCINO PRIM",
+    "LOFFEILA CHOCOLATES",
+    "ZOYA UMRAN DESSERTS",
+    "MAGIC CHEF REST",
+    "HOUSE OF TEA",
+    "PUMA",
+    "LIME*RIDE",
+    "BENS COOKIES",
+    "HUMBLE CRUMBLE",
+    "DISTRICT 73 GAMING"
   ]
 }

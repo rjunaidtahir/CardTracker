@@ -1,5 +1,5 @@
 {
-  "version": 51,
+  "version": 52,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -1026,7 +1026,10 @@
         "CHOITRAM",
         "EXPRESS BLUE",
         "AMBER AL MADINA",
-        "SHARJAH CO OP"
+        "SHARJAH CO OP",
+        "ALAIN COOP",
+        "FRESHTOHOME",
+        "CITY FARMS"
       ]
     },
     {
@@ -1083,7 +1086,16 @@
         "RAISING CANES",
         "MISTER BAKER",
         "AL BAIK",
-        "SANGEETHA"
+        "SANGEETHA",
+        "MUMBAI MASTI JUICE",
+        "HAAGEN DAZS",
+        "SHAWERMAN",
+        "CHUTNEY STORIES",
+        "RAHMATH CALICUT",
+        "CHEESECAKE",
+        "HOUSEOFTEA",
+        "PF CHANG",
+        "OPERATION FALAFEL"
       ]
     },
     {
@@ -1146,7 +1158,10 @@
         "CHILDRENS PLACE",
         "CHILDRENS CITY",
         "JOY ALUKKAS",
-        "MYPROTEIN"
+        "MYPROTEIN",
+        "RALPH LAUREN",
+        "MONTBLANC",
+        "LOVISA"
       ]
     },
     {
@@ -1168,7 +1183,12 @@
         "MYHOLIDAYS",
         "AIR ARAB",
         "MAKE MY TRIP",
-        "IRCTC"
+        "IRCTC",
+        "CLEARTRIP",
+        "RADISSON",
+        "HAMPTON BY HILTON",
+        "RITZ CARLTON",
+        "AIRASIA"
       ]
     },
     {
@@ -1228,7 +1248,9 @@
         "KIDS AMUSEMENT",
         "THEME PARK",
         "THEATRE",
-        "MAJID AL FUTTAIM CINEM"
+        "MAJID AL FUTTAIM CINEM",
+        "FABY LAND",
+        "COCA COLA ARENA"
       ]
     },
     {
@@ -1248,7 +1270,10 @@
         "AMAVITA",
         "APOTHEKE",
         "AMBULATORY HEALTH",
-        "FAITH HEALTHCARE"
+        "FAITH HEALTHCARE",
+        "DENTACARE",
+        "BOOM HEALTH",
+        "N M C SPECIALTY"
       ]
     }
   ],
