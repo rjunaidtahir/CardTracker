@@ -1,5 +1,5 @@
 {
-  "version": 54,
+  "version": 55,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -1079,7 +1079,11 @@
         "SHARJAH CO OP",
         "ALAIN COOP",
         "FRESHTOHOME",
-        "CITY FARMS"
+        "CITY FARMS",
+        "BAQAL",
+        "FOODSTUF",
+        "SUPER MA",
+        "COOP SOCI"
       ]
     },
     {
@@ -1145,7 +1149,14 @@
         "CHEESECAKE",
         "HOUSEOFTEA",
         "PF CHANG",
-        "OPERATION FALAFEL"
+        "OPERATION FALAFEL",
+        "REST",
+        "CATERING",
+        "CAFTER",
+        "DONER",
+        "KITOPI",
+        "JUICE",
+        "BISTRO"
       ]
     },
     {
@@ -1211,7 +1222,15 @@
         "MYPROTEIN",
         "RALPH LAUREN",
         "MONTBLANC",
-        "LOVISA"
+        "LOVISA",
+        "LRIL",
+        "ZARA",
+        "UNIQLO",
+        "BATH&BODY",
+        "THE BODY SHOP",
+        "JASHANMAL",
+        "NYKAA",
+        "PERFUME"
       ]
     },
     {
@@ -1238,7 +1257,8 @@
         "RADISSON",
         "HAMPTON BY HILTON",
         "RITZ CARLTON",
-        "AIRASIA"
+        "AIRASIA",
+        "WIZZ AIR"
       ]
     },
     {
@@ -1273,7 +1293,8 @@
       "category": "Insurance",
       "words": [
         "ROYAL AND SUN",
-        "TOKIO MARINE"
+        "TOKIO MARINE",
+        "ADNIC"
       ]
     },
     {
@@ -1300,7 +1321,8 @@
         "THEATRE",
         "MAJID AL FUTTAIM CINEM",
         "FABY LAND",
-        "COCA COLA ARENA"
+        "COCA COLA ARENA",
+        "MAGICPLANET"
       ]
     },
     {
@@ -1323,7 +1345,10 @@
         "FAITH HEALTHCARE",
         "DENTACARE",
         "BOOM HEALTH",
-        "N M C SPECIALTY"
+        "N M C SPECIALTY",
+        "APTEK",
+        "TIBB MERKEZI",
+        "MED CEN"
       ]
     }
   ],

@@ -1,5 +1,5 @@
 {
-  "lastTimestamp": "12/1/2026 9:31:02",
+  "lastTimestamp": "12/2/2026 10:21:28",
   "examples": [
     {
       "name": "SUNRISE CITY SPMKT OUD",
@@ -912,6 +912,106 @@
     {
       "name": "LOVISA FASHION ACCESOR DUBAI",
       "category": "Shopping"
+    },
+    {
+      "name": "AL NIHAR REST",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "ADNH CATERING LLC",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "CHOICE TEA CAFTERIA SO",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "BIR IKI DONER",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "KITOPI CATERING DUBAI",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "MUMBAI MASTI JUICE",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "THE PLAZA BISTRO RESTA",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "MUHAMMED SHAMMAS BAQAL",
+      "category": "Groceries"
+    },
+    {
+      "name": "PREGO FOODSTUFF TRADIN",
+      "category": "Groceries"
+    },
+    {
+      "name": "NOOR BANIYAS SUPER MA",
+      "category": "Groceries"
+    },
+    {
+      "name": "ARMED FORCES COOP SOCI",
+      "category": "Groceries"
+    },
+    {
+      "name": "LRIL SPLASH ABU DHABI",
+      "category": "Shopping"
+    },
+    {
+      "name": "ZARA UNITED ARAB EMIRA",
+      "category": "Shopping"
+    },
+    {
+      "name": "UNIQLO",
+      "category": "Shopping"
+    },
+    {
+      "name": "D615-BATH&BODY ALSHAYA",
+      "category": "Shopping"
+    },
+    {
+      "name": "THE BODY SHOP DUBAI",
+      "category": "Shopping"
+    },
+    {
+      "name": "JASHANMAL NATIONAL CO",
+      "category": "Shopping"
+    },
+    {
+      "name": "PAY NYKAA E RETAIL PRI FOR AED",
+      "category": "Shopping"
+    },
+    {
+      "name": "CARE PERFUMES",
+      "category": "Shopping"
+    },
+    {
+      "name": "ZEYTUN APTEK",
+      "category": "Health"
+    },
+    {
+      "name": "OZEL TIBB MERKEZI",
+      "category": "Health"
+    },
+    {
+      "name": "N.M.C MED CEN SHJ.BR 4 FOR AED",
+      "category": "Health"
+    },
+    {
+      "name": "ADNIC",
+      "category": "Insurance"
+    },
+    {
+      "name": "WIZZ AIR",
+      "category": "Travel"
+    },
+    {
+      "name": "MAGICPLANET",
+      "category": "Entertainment"
     }
   ],
   "skipped": [
@@ -1035,6 +1135,25 @@
     "LIME*RIDE",
     "BENS COOKIES",
     "HUMBLE CRUMBLE",
-    "DISTRICT 73 GAMING"
+    "DISTRICT 73 GAMING",
+    "AL ADIL TRADING CO LLC",
+    "M.H. ALSHAYA CO.",
+    "HYATT REGENCY",
+    "HILTON MUSCAT AL BANDA",
+    "KTMB - BANK NEGARA",
+    "ALDO",
+    "SPAR",
+    "SADAF SUPER STORE BR",
+    "ARIA SPORTSCAPE ACADEM",
+    "PLATINUMLIST.NET",
+    "GENTING",
+    "EMIRATES TRANSPORT",
+    "ISPARK GENEL MUDURLUK",
+    "VEGETA",
+    "AL FUTTAIM TRADING",
+    "FOREVER 21 YAS,AE",
+    "PRIORITY PASS",
+    "QLUB*BUFFALO WILD WI",
+    "TFGM"
   ]
 }
