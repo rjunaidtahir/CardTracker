@@ -1,5 +1,5 @@
 {
-  "version": 53,
+  "version": 54,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -564,6 +564,24 @@
       "type": "REFUND",
       "cardType": "CREDIT",
       "pattern": "{MERCHANT}\\s+refund of\\s+{CUR}\\s*{AMOUNT}\\s+credited to ICICI Bank Credit Card\\s+{CARD}\\s+on\\s+{DATETIME}\\.\\s*Revised total due"
+    },
+    {
+      "bank": "Mashreq",
+      "id": "mashreq-cashback-credited-amount-first-20261202",
+      "kind": "TRANSACTION",
+      "type": "REFUND",
+      "cardType": "CREDIT",
+      "fixedMerchant": "Cashback",
+      "pattern": "{CUR}\\s*{AMOUNT}\\s+cashback is credited to your credit card ending(?: with)?\\s+{CARD}\\s+for\\s+[A-Za-z]{3,9}['’]?\\d{2,4}\\s+e-commerce spends"
+    },
+    {
+      "bank": "Sharjah Islamic Bank",
+      "id": "sib-thank-you-paying-card-20261202",
+      "kind": "TRANSACTION",
+      "type": "PAYMENT",
+      "cardType": "CREDIT",
+      "fixedMerchant": "Card payment",
+      "pattern": "Thank you for paying\\s+{CUR}\\s*{AMOUNT}\\s+against\\s+{CARD}\\.?(?:\\s+Available Balance is\\s+{ANYCUR}\\s*\\+?{AVAIL})?"
     }
   ],
   "ignore": [
@@ -1018,6 +1036,10 @@
     {
       "label": "Advert: Airtel Axis credit card",
       "pattern": "(?:Airtel Axis Bank Credit Card is waiting for|Credit Card with cashback up to\\s.{1,40}?is waiting for you! Enjoy credit limit up to)"
+    },
+    {
+      "label": "Advert: Mashreq Score a Century",
+      "pattern": "away from winning an additional entry to the Score a Century (?:contest|campaign)"
     }
   ],
   "categories": [
@@ -1458,6 +1480,56 @@
         "fixedMerchant": "Wio subscription fee",
         "pattern": "Success\\.\\s*Your\\s+{CUR}\\s*{AMOUNT}\\s+subscription fee for\\s+\\w+\\s+has been processed\\.",
         "direction": "OUT"
+      },
+      {
+        "bank": "Tabby",
+        "id": "tabby-you-sent-balance-20261202",
+        "kind": "TRANSACTION",
+        "type": "TRANSFER_OUT",
+        "cardType": "ACCOUNT",
+        "accountNotNamed": true,
+        "direction": "OUT",
+        "pattern": "You sent\\s+{CUR}\\s*{AMOUNT}\\s+to\\s+{MERCHANT}\\.?\\s+Your new balance is\\s+{ANYCUR}\\s*{AVAIL}"
+      },
+      {
+        "bank": "Emirates NBD",
+        "id": "enbd-credited-to-account-no-20261202",
+        "kind": "TRANSACTION",
+        "type": "TRANSFER_IN",
+        "cardType": "ACCOUNT",
+        "direction": "IN",
+        "fixedMerchant": "Account credit",
+        "pattern": "{CUR}\\s*{AMOUNT}\\s+has been credited to your account no\\.?\\s+{ACCT}\\s+[A-Za-z].{0,120}?\\.\\s*The available balance is\\s+{ANYCUR}\\s*{AVAIL}"
+      },
+      {
+        "bank": "Emirates NBD",
+        "id": "enbd-deposit-machine-20261202",
+        "kind": "TRANSACTION",
+        "type": "TRANSFER_IN",
+        "cardType": "ACCOUNT",
+        "direction": "IN",
+        "fixedMerchant": "Cash deposit",
+        "pattern": "{CUR}\\s*{AMOUNT}\\s+has been deposited to your account\\s+{ACCT}\\s+through the deposit machine\\.\\s*The available balance of your account is\\s+{ANYCUR}\\s*{AVAIL}"
+      },
+      {
+        "bank": "Emirates NBD",
+        "id": "enbd-transferred-to-your-account-20261202",
+        "kind": "TRANSACTION",
+        "type": "TRANSFER_IN",
+        "cardType": "ACCOUNT",
+        "direction": "IN",
+        "fixedMerchant": "Transfer received",
+        "pattern": "{CUR}\\s*{AMOUNT}\\s+has been transferred to your account\\s+{ACCT}\\.\\s*The available balance is\\s+{ANYCUR}\\s*{AVAIL}"
+      },
+      {
+        "bank": "Emirates NBD",
+        "id": "enbd-credited-to-account-cutoff-20261202",
+        "kind": "TRANSACTION",
+        "type": "TRANSFER_IN",
+        "cardType": "ACCOUNT",
+        "direction": "IN",
+        "fixedMerchant": "Account credit",
+        "pattern": "{CUR}\\s*{AMOUNT}\\s+has been credited to account\\s+{ACCT}\\.\\s*Current balance is\\s+{ANYCUR}\\s*{AVAIL}\\.?\\s*Credits post cut-offs"
       }
     ],
     "readingPolicy": {
