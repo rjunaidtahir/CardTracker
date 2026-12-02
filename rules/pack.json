@@ -1,5 +1,5 @@
 {
-  "version": 55,
+  "version": 56,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -32,7 +32,49 @@
       "Pakistan bank 8810/8812/9225",
       "Deem",
       "Wallet",
-      "Tabby"
+      "Tabby",
+      "Al Masraf",
+      "Arab Bank",
+      "Bank of Sharjah",
+      "CBI",
+      "InvestBank",
+      "Mashreq Neo",
+      "NBF",
+      "Ruya",
+      "Standard Chartered",
+      "UAB",
+      "Zand",
+      "Emirates Post / Al Maryah",
+      "CBD Now",
+      "ADCB Hayyak",
+      "Tamara",
+      "Postpay",
+      "Spotii",
+      "Cashew",
+      "YAP",
+      "Xpence"
+    ],
+    "layoutBanks": [
+      "HSBC",
+      "SAB",
+      "Sharjah Islamic Bank",
+      "Dubai Islamic Bank",
+      "Mashreq",
+      "ADCB",
+      "CBD",
+      "Emirates NBD",
+      "FAB",
+      "RAKBANK",
+      "Wio",
+      "ADIB",
+      "Emirates Islamic",
+      "HDFC Bank",
+      "Kotak Mahindra Bank",
+      "ICICI Bank",
+      "Axis Bank",
+      "Al Hilal",
+      "Ajman Bank",
+      "Liv"
     ]
   },
   "banks": [
@@ -1357,7 +1399,8 @@
       "wordingBanks": true,
       "curAbbrev": true,
       "acctToken": true,
-      "keyChange": true
+      "keyChange": true,
+      "ask": true
     },
     "rules": [
       {
@@ -1569,6 +1612,17 @@
         "ICICI Bank",
         "Kotak Mahindra Bank"
       ]
-    }
+    },
+    "ask": [
+      {
+        "bank": "*",
+        "hash": null,
+        "fields": [
+          "fullerWords",
+          "layout"
+        ],
+        "until": 96
+      }
+    ]
   }
 }

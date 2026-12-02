@@ -1,12 +1,13 @@
 {
-  "lastTimestamp": "2026-12-02T00:23:25",
+  "lastTimestamp": "2026-12-02T22:36:00",
   "lastRun": {
-    "timestamp": "2026-12-01T23:45:00Z",
-    "packVersion": 54,
-    "newRules": 7,
-    "newIgnores": 1,
+    "timestamp": "2026-12-02T18:45:00Z",
+    "packVersion": 56,
+    "newRules": 0,
+    "newIgnores": 0,
     "newWords": 0,
-    "sendMore": 0,
-    "commit": "bcc36822fca7fe462444609e92099266cc30de34"
+    "sendMore": 1,
+    "note": "Sheet reset 2 Dec 22:35 Dubai (archive copy kept); ext.ask for all banks (fullerWords, layout) until pack 96; sendMore banks 50, layoutBanks 20",
+    "commit": ""
   }
 }
