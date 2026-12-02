@@ -37,15 +37,21 @@ class HeldResendTest {
         return q
     }
 
+    /** One row expected; on failure show the kinds of the rows (kind column only, no message text). */
+    private fun List<String>.one(): String {
+        assertEquals("queued kinds: " + joinToString(" || ") { it.split(us).getOrElse(3) { "?" }.take(120) }, 1, size)
+        return first()
+    }
+
     @Test fun a_held_card_is_reported_again_for_each_new_rules_version_up_to_the_cap() {
         assertTrue(queue())
-        val first = send().single()
+        val first = send().one()
         assertTrue(first, first.contains("held:card-or-account") && !first.contains("again="))
         assertFalse("same rules version: nothing new", queue())
         for ((i, pv) in listOf(51, 52, 53).withIndex()) {
             prefs.packVersion = pv
             assertTrue("resend ${i + 1} at pack $pv", queue())
-            val row = send().single()
+            val row = send().one()
             assertTrue(row, row.contains("again=${i + 1}") && row.contains("held:card-or-account"))
             assertFalse("only once per rules version", queue())
         }
