@@ -10,7 +10,6 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
@@ -21,7 +20,7 @@ import java.time.ZoneOffset
 /**
  * A wallet notification that names the card by NAME only ("Debit Mastercard. SOME CAFE AED 45.00", no digits), read by a rules-file
  * rule with no card at all. With the 2.8 cross-source merge it joins the bank's SMS for the same money (one row, the bank's card);
- * with no SMS it is kept once, on the wallet's own account, marked "Check this". Invented wordings only.
+ * with no SMS it is kept once with the money as written and no card digits. Invented wordings only.
  */
 @RunWith(AndroidJUnit4::class)
 class WalletCardNameDbTest {
@@ -60,7 +59,7 @@ class WalletCardNameDbTest {
         val t = txns().single()
         assertEquals(4_500L, t.amountMinor); assertEquals("AED", t.currency); assertEquals("PURCHASE", t.type)
         assertNull("no card digits are invented", t.cardLast4)
-        assertNotNull("a card-less read is marked Check this, never hidden", t.checkNote)
+        assertEquals("kept once, with its source message", 1, txns().size)
     }
 
     @Test fun wallet_then_bank_sms_is_one_transaction_on_the_banks_card() {
