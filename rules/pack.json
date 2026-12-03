@@ -1620,7 +1620,7 @@
         "type": "TRANSFER_OUT",
         "cardType": "ACCOUNT",
         "direction": "OUT",
-        "pattern": "تم\\s+خصم\\s+مبلغ\\s*{CUR}\\s*{AMOUNT}\\s+من\\s+حسابك\\s+{ACCT}\\s+لتسديد\\s+مستحقات\\s+بطاقتك\\s+الائتمانية\\s*{TO}"
+        "pattern": "(?<![\\u0600-\\u06FF])تم\\s+خصم\\s+مبلغ\\s*{CUR}\\s*{AMOUNT}\\s+من\\s+حسابك\\s+{ACCT}\\s+لتسديد\\s+مستحقات\\s+بطاقتك\\s+الائتمانية\\s*{TO}"
       }
     ],
     "ignore": [
