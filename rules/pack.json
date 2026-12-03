@@ -1,5 +1,5 @@
 {
-  "version": 57,
+  "version": 58,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -1612,6 +1612,13 @@
         "direction": "IN",
         "fixedMerchant": "Account credit",
         "pattern": "{CUR}\\s*{AMOUNT}\\s+has been credited to account\\s+{ACCT}\\.\\s*Current balance is\\s+{ANYCUR}\\s*{AVAIL}\\.?\\s*Credits post cut-offs"
+      }
+    ],
+    "ignore": [
+      {
+        "label": "Request: RAKBANK approve transaction",
+        "bank": "rakbank",
+        "pattern": "You['’]ve got a transaction to approve on your card ending\\s+\\S{1,12}\\s+for\\s+[A-Z]{3}\\s*[\\d,.]+\\.\\s*Click on the link to approve"
       }
     ],
     "readingPolicy": {
