@@ -1090,6 +1090,11 @@
     {
       "label": "Advert: PhonePe Invest brokerage",
       "pattern": "Free brokerage for\\s+\\d{1,3}\\s+days!?\\.?\\s*Then enjoy flat\\s*₹\\s*\\d{1,4}\\s+per F&O trade\\.\\s*Start trading on PhonePe Invest today"
+    },
+    {
+      "label": "Request: ENBD pay overdue card amount",
+      "bank": "emirates nbd",
+      "pattern": "as promised please deposit the overdue payment of\\s+[A-Z]{3}\\s*[\\d,.]+\\s+for your Credit Card ending"
     }
   ],
   "categories": [
