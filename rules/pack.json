@@ -1,5 +1,5 @@
 {
-  "version": 58,
+  "version": 59,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -1612,6 +1612,15 @@
         "direction": "IN",
         "fixedMerchant": "Account credit",
         "pattern": "{CUR}\\s*{AMOUNT}\\s+has been credited to account\\s+{ACCT}\\.\\s*Current balance is\\s+{ANYCUR}\\s*{AVAIL}\\.?\\s*Credits post cut-offs"
+      },
+      {
+        "bank": "Emirates NBD",
+        "id": "enbd-arabic-card-dues-debit-20261204",
+        "kind": "TRANSACTION",
+        "type": "TRANSFER_OUT",
+        "cardType": "ACCOUNT",
+        "direction": "OUT",
+        "pattern": "تم\\s+خصم\\s+مبلغ\\s*{CUR}\\s*{AMOUNT}\\s+من\\s+حسابك\\s+{ACCT}\\s+لتسديد\\s+مستحقات\\s+بطاقتك\\s+الائتمانية\\s*{TO}"
       }
     ],
     "ignore": [
