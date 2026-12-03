@@ -1,13 +1,13 @@
 {
-  "lastTimestamp": "2026-12-02T22:36:00",
+  "lastTimestamp": "2026-12-03T11:10:48",
   "lastRun": {
-    "timestamp": "2026-12-02T18:45:00Z",
-    "packVersion": 56,
+    "timestamp": "2026-12-03T07:37:11Z",
+    "packVersion": 57,
     "newRules": 0,
-    "newIgnores": 0,
-    "newWords": 0,
-    "sendMore": 1,
-    "note": "Sheet reset 2 Dec 22:35 Dubai (archive copy kept); ext.ask for all banks (fullerWords, layout) until pack 96; sendMore banks 50, layoutBanks 20",
-    "commit": ""
+    "newIgnores": 1,
+    "newWords": 10,
+    "sendMore": 0,
+    "note": "1 ignore (ADCB card loan advert), 10 category words",
+    "commit": "78a104d9cf339968e2ad062951e93bc23595832d"
   }
 }
