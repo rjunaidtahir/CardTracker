@@ -1,5 +1,5 @@
 {
-  "version": 58,
+  "version": 59,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -1086,6 +1086,10 @@
     {
       "label": "Advert: ADCB card loan, low balance",
       "pattern": "Low on balance\\?\\s*Avail a Credit Card Loan on your card ending(?: with)?\\s+\\S{1,12}\\s+up to\\s+[A-Z]{3}\\s*[\\d,.]+\\.\\s*Login to the ADCB Mobile App and check your eligibility"
+    },
+    {
+      "label": "Advert: PhonePe Invest brokerage",
+      "pattern": "Free brokerage for\\s+\\d{1,3}\\s+days!?\\.?\\s*Then enjoy flat\\s*₹\\s*\\d{1,4}\\s+per F&O trade\\.\\s*Start trading on PhonePe Invest today"
     }
   ],
   "categories": [
