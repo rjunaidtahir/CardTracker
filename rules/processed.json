@@ -1,13 +1,13 @@
 {
-  "lastTimestamp": "2026-12-03T11:10:48",
+  "lastTimestamp": "2026-12-03T18:33:36",
   "lastRun": {
-    "timestamp": "2026-12-03T07:37:11Z",
-    "packVersion": 57,
+    "timestamp": "2026-12-03T15:39:39Z",
+    "packVersion": 58,
     "newRules": 0,
     "newIgnores": 1,
-    "newWords": 10,
+    "newWords": 0,
     "sendMore": 0,
-    "note": "1 ignore (ADCB card loan advert), 10 category words",
-    "commit": "78a104d9cf339968e2ad062951e93bc23595832d"
+    "note": "1 ignore (RAKBANK transaction approval request)",
+    "commit": "d54ff7df209a23d7edb2b30e77d3607d6570082d"
   }
 }
