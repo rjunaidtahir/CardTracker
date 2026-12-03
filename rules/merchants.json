@@ -1,5 +1,5 @@
 {
-  "lastTimestamp": "12/2/2026 10:21:28",
+  "lastTimestamp": "12/3/2026 10:42:58",
   "examples": [
     {
       "name": "SUNRISE CITY SPMKT OUD",
@@ -1012,6 +1012,46 @@
     {
       "name": "MAGICPLANET",
       "category": "Entertainment"
+    },
+    {
+      "name": "AL MADINA HYPER,AE",
+      "category": "Groceries"
+    },
+    {
+      "name": "GERARD PATISSERIE",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "YATSUDOKI CHATERAISE",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "AFGHANISTAN JEWELLERY",
+      "category": "Shopping"
+    },
+    {
+      "name": "BATH & BODY WORKS.D881",
+      "category": "Shopping"
+    },
+    {
+      "name": "TIKTOK SHOP",
+      "category": "Shopping"
+    },
+    {
+      "name": "LIGHT/MINI IN THE BOX",
+      "category": "Shopping"
+    },
+    {
+      "name": "YATEEM OPTICIAN-AL AIN",
+      "category": "Health"
+    },
+    {
+      "name": "NETEASE INTERACTIVE EN",
+      "category": "Entertainment"
+    },
+    {
+      "name": "JARGEE ARCADE LLC",
+      "category": "Entertainment"
     }
   ],
   "skipped": [
@@ -1154,6 +1194,70 @@
     "FOREVER 21 YAS,AE",
     "PRIORITY PASS",
     "QLUB*BUFFALO WILD WI",
-    "TFGM"
+    "TFGM",
+    "ABANT GENERAL TRADING",
+    "ABDUL AFEEF IBRAHIM GRO ABU DHABI",
+    "AG VEHICLE TESTING CEN",
+    "AL AIN FLOWER MARKET",
+    "AL FAIR AL AIN",
+    "AL FARDAN EXCHA,AE",
+    "AL KHUMAIRI",
+    "AL MORFAA G & FR. TR.L",
+    "AL NESYAN GENTS SALOON",
+    "AL QUDS AUTO SPARE AL AIN",
+    "AL QUDS AUTO SPARE PAR",
+    "AL RAHI HAIRDRESSING",
+    "AL SHAMAA AL MOUNEERAH AL AIN",
+    "AL TELLA ANIMALS FEEDS",
+    "ALAM AL HAYAWANAT",
+    "ASC TIMETABLES",
+    "ASIA MOBILE PHONE LLC",
+    "AWJ INVESTMENT LLC",
+    "BAIT AL MUHTAREFOUN",
+    "BOTIM MONEY",
+    "CARS24 SERVICES",
+    "CJ_OLIVE YOUNG",
+    "DAILY VENDING LLC",
+    "DEI- PENGUINS",
+    "DIAMOND CLAW VET CLIN",
+    "DIAMOND CLAW VET CLINI",
+    "DUBIZZLE.COM",
+    "EXITLAG,US",
+    "FIRST CLASS CAR SERVIC",
+    "FIRST SAFEER CENTRE",
+    "FUTURE LINK LLC",
+    "GIG UAE PB",
+    "HIGH SPIRITS LLC BRANC",
+    "I T D A GENERAL TR",
+    "JIMI GIFT MARKET LLC B",
+    "JUSTLIFE",
+    "KSNET INC",
+    "LABELLE CHOCOLATES ABU DHABI",
+    "LAVIA SMOKING REQUISITE",
+    "MIA EXHIBITION ORGANIZ",
+    "MONEY-ATHOME.COM",
+    "NOQODI GV GUEST SER",
+    "NOQODI GV KIOSK",
+    "NOQODI GV KOR",
+    "NOQODI PARTNER",
+    "NOWNOW",
+    "ONLINE TYRE",
+    "PAYPAL *STARTISBACK",
+    "PET MART TRADING LLC",
+    "PIPINGROCK.COM",
+    "PW *TERMINAL3",
+    "Q MOBILITY LLC ABU DHABI",
+    "REFA GIFTS MARKET LLC",
+    "SAFEER MARKET",
+    "SAMAA GIFT MARKET LLC AL AIN",
+    "SHAMEL",
+    "SOCIABUZZ",
+    "SPOTII DMCC",
+    "STRAWBERRY BANANAFLOT",
+    "THE ONYX",
+    "UAE.WU.COMSENDM,AE",
+    "URBANCLAP",
+    "VETS FOR PETS LLC",
+    "ZAHART"
   ]
 }

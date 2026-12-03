@@ -1,5 +1,5 @@
 {
-  "version": 56,
+  "version": 57,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -1082,6 +1082,10 @@
     {
       "label": "Advert: Mashreq Score a Century",
       "pattern": "away from winning an additional entry to the Score a Century (?:contest|campaign)"
+    },
+    {
+      "label": "Advert: ADCB card loan, low balance",
+      "pattern": "Low on balance\\?\\s*Avail a Credit Card Loan on your card ending(?: with)?\\s+\\S{1,12}\\s+up to\\s+[A-Z]{3}\\s*[\\d,.]+\\.\\s*Login to the ADCB Mobile App and check your eligibility"
     }
   ],
   "categories": [
@@ -1125,7 +1129,8 @@
         "BAQAL",
         "FOODSTUF",
         "SUPER MA",
-        "COOP SOCI"
+        "COOP SOCI",
+        "AL MADINA HYPER"
       ]
     },
     {
@@ -1198,7 +1203,9 @@
         "DONER",
         "KITOPI",
         "JUICE",
-        "BISTRO"
+        "BISTRO",
+        "GERARD PATIS",
+        "YATSUDOKI"
       ]
     },
     {
@@ -1272,7 +1279,11 @@
         "THE BODY SHOP",
         "JASHANMAL",
         "NYKAA",
-        "PERFUME"
+        "PERFUME",
+        "AFGHANISTAN JEWEL",
+        "BATH & BODY WORKS",
+        "TIKTOK SHOP",
+        "MINI IN THE BOX"
       ]
     },
     {
@@ -1364,7 +1375,9 @@
         "MAJID AL FUTTAIM CINEM",
         "FABY LAND",
         "COCA COLA ARENA",
-        "MAGICPLANET"
+        "MAGICPLANET",
+        "NETEASE INTERACTIVE",
+        "JARGEE ARCADE"
       ]
     },
     {
@@ -1390,7 +1403,8 @@
         "N M C SPECIALTY",
         "APTEK",
         "TIBB MERKEZI",
-        "MED CEN"
+        "MED CEN",
+        "YATEEM OPTICIAN"
       ]
     }
   ],
