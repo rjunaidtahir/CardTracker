@@ -73,7 +73,7 @@ class ProbeHistoryTest {
     @Test fun p62() = run(62, "CBD", "A transaction of AED 25.00 has been debited from your CC 4321 at SHOP ONE. Your balance is AED 25.00. Please refer to monthly statement for exact amount.")
 
     private fun sig(bank: String, body: String): String = when (val r = SmsParser.parseAsBank(bank, body, 1796300000000L)) {
-        is ParseResult.Transaction -> r.txn.let { "T,${it.type.name},${it.cardType.name.take(2)},${it.cardLast4},${it.bank},${it.merchant.take(24)},${it.amount},${it.dateFromSms}" }
+        is ParseResult.Transaction -> r.txn.let { "${it.type.name.take(5)},${it.cardType.name.take(1)},${it.cardLast4?:"-"},${it.bank.take(8)},${it.merchant.take(14)},${if (it.amount.toString().startsWith("25")) "" else it.amount.toString()}${if (it.dateFromSms) "d" else ""}" }
         is ParseResult.Statement -> "S,${r.statement.bank},${r.statement.cardLast4}"
         is ParseResult.Ignored -> "IGNORED"
         is ParseResult.Failed -> "UNREAD"

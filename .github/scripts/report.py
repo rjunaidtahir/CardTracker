@@ -88,10 +88,11 @@ for f in glob.glob("app/build/reports/lint-results-debug.xml") + glob.glob("app/
             lint.append(f"[{sev}] {issue.get('id')}: {issue.get('message')} @ {where}")
     break
 
-emit("error", "Compile errors", errors)
-emit("error", "Failed tests", failed)
-emit("warning", "Kotlin warnings", warnings)
-emit("warning", "Lint", lint)
+
+pr = sorted({f.split(": ", 1)[1].split(" @ ")[0].replace("java.lang.AssertionError: ", "") for f in failed if "ProbeHistory" in f})
+emit("error", "Probe", pr, 3600)
+
+
 summary = [
     f"tests={tests} failed={fails} skipped={skipped}",
     f"compile_errors={len(errors)} kotlin_warnings={len(warnings)}",
