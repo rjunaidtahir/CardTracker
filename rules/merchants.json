@@ -1,5 +1,5 @@
 {
-  "lastTimestamp": "12/3/2026 10:42:58",
+  "lastTimestamp": "12/4/2026 10:56:49",
   "examples": [
     {
       "name": "SUNRISE CITY SPMKT OUD",
@@ -1052,6 +1052,54 @@
     {
       "name": "JARGEE ARCADE LLC",
       "category": "Entertainment"
+    },
+    {
+      "name": "CHIPOTLE",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "NOODLE HOUSE",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "PEKING DUCK HOUSE",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "CHIX PERI PERI",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "SUMO SUSHI AND BENTO",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "MARASH KEBAB",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "BLOOMINGDALES",
+      "category": "Shopping"
+    },
+    {
+      "name": "VIRGIN MEGASTORE",
+      "category": "Shopping"
+    },
+    {
+      "name": "DANUBE HOME",
+      "category": "Shopping"
+    },
+    {
+      "name": "PAN EMIRATES HOME",
+      "category": "Shopping"
+    },
+    {
+      "name": "CAROLINA HERRERA",
+      "category": "Shopping"
+    },
+    {
+      "name": "ALKHAREES BUTCHERY",
+      "category": "Groceries"
     }
   ],
   "skipped": [

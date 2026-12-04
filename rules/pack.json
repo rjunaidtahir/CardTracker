@@ -1095,6 +1095,11 @@
       "label": "Request: ENBD pay overdue card amount",
       "bank": "emirates nbd",
       "pattern": "as promised please deposit the overdue payment of\\s+[A-Z]{3}\\s*[\\d,.]+\\s+for your Credit Card ending"
+    },
+    {
+      "label": "Advert: ADCB switch for TouchPoints",
+      "bank": "adcb",
+      "pattern": "reasons to switch\\.\\s*Switch your\\s+.{1,40}?\\s+to ADCB and earn up to\\s+[A-Z]{3}\\s*[\\d,.]+\\s+worth of TouchPoints"
     }
   ],
   "categories": [
@@ -1139,7 +1144,8 @@
         "FOODSTUF",
         "SUPER MA",
         "COOP SOCI",
-        "AL MADINA HYPER"
+        "AL MADINA HYPER",
+        "ALKHAREES BUTCHERY"
       ]
     },
     {
@@ -1214,7 +1220,13 @@
         "JUICE",
         "BISTRO",
         "GERARD PATIS",
-        "YATSUDOKI"
+        "YATSUDOKI",
+        "CHIPOTLE",
+        "NOODLE HOUSE",
+        "PEKING DUCK",
+        "CHIX PERI",
+        "SUMO SUSHI",
+        "MARASH KEBAB"
       ]
     },
     {
@@ -1292,7 +1304,12 @@
         "AFGHANISTAN JEWEL",
         "BATH & BODY WORKS",
         "TIKTOK SHOP",
-        "MINI IN THE BOX"
+        "MINI IN THE BOX",
+        "BLOOMINGDALES",
+        "VIRGIN MEGASTORE",
+        "DANUBE HOME",
+        "PAN EMIRATES HOME",
+        "CAROLINA HERRERA"
       ]
     },
     {
