@@ -1100,7 +1100,8 @@
       "label": "Advert: ADCB switch for TouchPoints",
       "bank": "adcb",
       "pattern": "reasons to switch\\.\\s*Switch your\\s+.{1,40}?\\s+to ADCB and earn up to\\s+[A-Z]{3}\\s*[\\d,.]+\\s+worth of TouchPoints"
-    }
+    },
+    {"label": "Advert: Mashreq Neo win in ways", "bank": "mashreq neo", "pattern": "Win AED\\s*[\\d,.]+\\s+in\\s+\\d{1,2}\\s+ways!?\\s*Shop,\\s*Send money home,\\s*Transfer Salary,\\s*Buy Millionaire Certificates"}
   ],
   "categories": [
     {
