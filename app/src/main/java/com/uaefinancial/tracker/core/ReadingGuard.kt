@@ -65,7 +65,9 @@ object ReadingGuard {
         if (b.map { money(it) } != a.map { money(it) }) return null
         if (!b.zip(a).all { (x, y) -> x.bank == y.bank || isUnknownBank(x.bank) && !isUnknownBank(y.bank) }) return null
         val pairs = b.zip(a).filter { (x, y) -> x.cardKey != y.cardKey || x.last4 != y.last4 }.map { (x, y) -> x.cardKey to y.cardKey }
-        return pairs.takeIf { it.isNotEmpty() && it.all { (o, n) -> o.isNotBlank() && n.isNotBlank() } }
+        // The old reading may have had no card at all and the new one names it (an empty old key): nothing to move, the new
+        // reading is simply applied. A card going away (an empty new key) is still held.
+        return pairs.takeIf { it.isNotEmpty() && it.all { (_, n) -> n.isNotBlank() } }
     }
 
     /** The bank was not known when the message was first read ("Other" or empty). */

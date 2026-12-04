@@ -535,7 +535,7 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
             if (firstBank != null && (firstBank in com.uaefinancial.tracker.parser.ReadingPolicy.keyChangeBanks || ReadingGuard.allBanksUnknown(before))) {
                 val pairs = ReadingGuard.keyChanges(before, after)
                 if (pairs != null) {
-                    for ((o, n) in pairs.distinct()) if (o != n) moveCardKey(o, n)
+                    for ((o, n) in pairs.distinct()) if (o.isNotBlank() && o != n) moveCardKey(o, n)
                     val shown = byId[ids.minOrNull()!!]?.bank?.trim() ?: firstBank
                     keyChangesByBank[shown] = (keyChangesByBank[shown] ?: 0) + 1
                     for (id in ids) dao.clearReadings(id)   // the change is applied: a card held earlier for it is no longer needed
@@ -549,7 +549,7 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
             if (policy == "apply") {
                 val pairs = ReadingGuard.keyChanges(before, after)
                 if (pairs != null) {
-                    for ((o, n) in pairs.distinct()) if (o != n) moveCardKey(o, n)
+                    for ((o, n) in pairs.distinct()) if (o.isNotBlank() && o != n) moveCardKey(o, n)
                     for (id in ids) dao.clearReadings(id)
                     continue
                 }
