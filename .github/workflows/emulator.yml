@@ -49,7 +49,7 @@ jobs:
           path: app/build/reports/androidTests
           if-no-files-found: ignore
       - name: Publish screenshots
-        if: always()
+        if: false
         run: |
           if [ -d shots ]; then
             git config user.name "ci"; git config user.email "ci@users.noreply.github.com"
@@ -57,6 +57,19 @@ jobs:
             git checkout --orphan ci-screens && git rm -rf . >/dev/null 2>&1 || true
             cp -r /tmp/s/shots . && git add shots && git commit -qm "Emulator screenshots for ${GITHUB_SHA::7}" && git push -f origin ci-screens
           fi
+      - name: Show failed database tests
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          n = 0; bad = []
+          for f in glob.glob("app/build/outputs/androidTest-results/**/*.xml", recursive=True):
+              for c in ET.parse(f).getroot().iter("testcase"):
+                  n += 1
+                  for x in list(c.findall("failure")) + list(c.findall("error")):
+                      bad.append(c.get("classname").split(".")[-1] + "." + c.get("name") + ": " + (x.get("message") or x.text or "")[:200].replace("\n", " "))
+          print("::error title=DB::tests=%d failed=%d%%0A%s" % (n, len(bad), "%0A".join(bad[:12])))
+          PY
       - name: Fail if the smoke test failed
         if: steps.smoke.outcome != 'success'
         run: exit 1
