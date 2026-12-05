@@ -1,0 +1,38 @@
+package com.uaefinancial.tracker.learn
+
+import com.uaefinancial.tracker.parser.RulesPack
+import com.uaefinancial.tracker.parser.SmsParser
+import java.io.File
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+
+/** 5 Dec 2026. Pack v60: UAE bank app notifications are filed under the same bank as the bank's SMS. */
+class ShippedPackV60Test {
+    private val file = listOf(File("../rules/pack.json"), File("rules/pack.json")).first { it.exists() }
+
+    @AfterTest fun reset() { RulesPack.apply(null) }
+
+    @Test fun bankAppsMapToKnownBanks() {
+        val out = RulesPack.parse(file.readText(), currentVersion = 4)
+        assertIs<RulesPack.Outcome.Ok>(out, (out as? RulesPack.Outcome.Rejected)?.reason)
+        RulesPack.apply(out.pack)
+        for ((pkg, bank) in listOf(
+        "com.emiratesnbd.android" to "Emirates NBD",
+        "com.fab.personalbanking" to "FAB",
+        "com.adcb.bank" to "ADCB",
+        "com.adcb.nexgen" to "ADCB",
+        "com.vipera.ts.starter.MashreqAE" to "Mashreq",
+        "com.adib.mobile" to "ADIB",
+        "com.dib.app" to "Dubai Islamic Bank",
+        "com.emiratesislamic.android" to "Emirates Islamic",
+        "ae.hsbc.hsbcuae" to "HSBC",
+        )) {
+            assertEquals(bank, RulesPack.notificationBankFor(pkg, "title")?.bank, pkg)
+            assertNotNull(SmsParser.bankFor(bank), bank)
+            assertEquals(bank, SmsParser.bankFor(bank)?.name, bank)
+        }
+    }
+}

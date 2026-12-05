@@ -1,5 +1,5 @@
 {
-  "version": 59,
+  "version": 60,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -1450,6 +1450,38 @@
       {
         "package": "com.emiratesnbd.android",
         "bank": "Emirates NBD"
+      },
+      {
+        "package": "com.fab.personalbanking",
+        "bank": "FAB"
+      },
+      {
+        "package": "com.adcb.bank",
+        "bank": "ADCB"
+      },
+      {
+        "package": "com.adcb.nexgen",
+        "bank": "ADCB"
+      },
+      {
+        "package": "com.vipera.ts.starter.MashreqAE",
+        "bank": "Mashreq"
+      },
+      {
+        "package": "com.adib.mobile",
+        "bank": "ADIB"
+      },
+      {
+        "package": "com.dib.app",
+        "bank": "Dubai Islamic Bank"
+      },
+      {
+        "package": "com.emiratesislamic.android",
+        "bank": "Emirates Islamic"
+      },
+      {
+        "package": "ae.hsbc.hsbcuae",
+        "bank": "HSBC"
       }
     ],
     "rules": [
