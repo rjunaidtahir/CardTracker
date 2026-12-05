@@ -1,14 +1,13 @@
 {
-  "lastTimestamp": "2026-12-05T11:10:54",
+  "lastTimestamp": "2026-12-05T22:17:12",
   "lastRun": {
-    "timestamp": "2026-12-05T10:30:00Z",
-    "packVersion": 65,
+    "timestamp": "2026-12-05T21:55:00Z",
+    "packVersion": 66,
     "newRules": 0,
-    "newIgnores": 3,
+    "newIgnores": 2,
     "newWords": 0,
     "sendMore": 0,
-    "newCategoryWords": 17,
-    "note": "2 HDFC notices and 1 ADCB advert ignored; 17 category words",
-    "commit": "4ba60a485845a5cb82b09bb62af4c2d8dca546cd"
+    "note": "RAKBANK minimum-due and CBI overdue-instalment reminders ignored",
+    "commit": "c48a325de1194f99019aea0bcce733d0b3415347"
   }
 }
