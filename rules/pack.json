@@ -3,7 +3,6 @@
   "minEngine": 5,
   "sendMore": {
     "banks": [
-    { "name": "Sharjah Islamic Bank", "country": "AE", "senderIds": ["Sharjah Islamic Bank"], "track": true },
       "Mashreq",
       "HDFC Bank",
       "Emirates NBD",
@@ -79,6 +78,7 @@
     ]
   },
   "banks": [
+    { "name": "Sharjah Islamic Bank", "country": "AE", "senderIds": ["Sharjah Islamic Bank"], "track": true },
     {
       "name": "Tabby",
       "country": "AE",
