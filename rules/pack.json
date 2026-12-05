@@ -1,5 +1,5 @@
 {
-  "version": 65,
+  "version": 66,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -1846,6 +1846,16 @@
         "label": "Advert: ADCB FX cash rewards draw",
         "bank": "adcb",
         "pattern": "Convert or transfer\\s+AED\\s*[\\d,.]+\\s+or more in foreign currency at competitive FX rates with ADCB and get a chance to win"
+      },
+      {
+        "label": "Reminder: RAKBANK pay minimum due",
+        "bank": "rakbank",
+        "pattern": "A reminder to pay the minimum due of\\s+AED\\s*[\\d,.]+\\s+on your Card\\s+\\S{1,24}\\s+by\\s+\\d{1,2}/\\d{1,2}/\\d{4}"
+      },
+      {
+        "label": "Reminder: CBI overdue instalment",
+        "bank": "cbi",
+        "pattern": "reminder that there is an overdue installment of\\s+[A-Z]{3}\\s*[\\d,.]+\\s+on your account"
       }
     ],
     "readingPolicy": {
