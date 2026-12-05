@@ -25,7 +25,7 @@ class ShippedPackV62Test {
             Triple("com.vipera.nbf", "NBF", "NBF"),
             Triple("com.silverlake.cbimobileretail", "CBI", "CBI"),
             Triple("com.citibank.mobile.citiuaePAT", "Citibank", "Citibank"),
-            Triple("com.scb.ae.bmw", "StandardChartered", "Standard Chartered"),
+            Triple("com.scb.ae.bmw", "Standard Chartered", "Standard Chartered"),
             Triple("com.cbt.ajmandigital", "Ajman Bank", "Ajman Bank"),
             Triple("com.uab.personal", "UAB", "UAB"),
             Triple("com.invest.digiapp", "InvestBank", "InvestBank"),

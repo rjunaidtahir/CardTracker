@@ -1493,7 +1493,7 @@
       { "package": "com.vipera.nbf", "bank": "NBF" },
       { "package": "com.silverlake.cbimobileretail", "bank": "CBI" },
       { "package": "com.citibank.mobile.citiuaePAT", "bank": "Citibank" },
-      { "package": "com.scb.ae.bmw", "bank": "StandardChartered" },
+      { "package": "com.scb.ae.bmw", "bank": "Standard Chartered" },
       { "package": "com.cbt.ajmandigital", "bank": "Ajman Bank" },
       { "package": "com.uab.personal", "bank": "UAB" },
       { "package": "com.invest.digiapp", "bank": "InvestBank" },
