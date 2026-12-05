@@ -1446,6 +1446,11 @@
       "notificationBanks": true,
       "crossSourceMerge": true
     },
+    "banks": [
+      { "name": "DubaiIslamic", "country": "AE" },
+      { "name": "SharjahIslamic", "country": "AE" },
+      { "name": "MBank", "country": "AE" }
+    ],
     "notificationBanks": [
       {
         "package": "com.emiratesnbd.android",
@@ -1488,11 +1493,11 @@
       { "package": "com.vipera.nbf", "bank": "NBF" },
       { "package": "com.silverlake.cbimobileretail", "bank": "CBI" },
       { "package": "com.citibank.mobile.citiuaePAT", "bank": "Citibank" },
-      { "package": "com.scb.ae.bmw", "bank": "StanChart" },
-      { "package": "com.cbt.ajmandigital", "bank": "AjmanBank" },
+      { "package": "com.scb.ae.bmw", "bank": "StandardChartered" },
+      { "package": "com.cbt.ajmandigital", "bank": "Ajman Bank" },
       { "package": "com.uab.personal", "bank": "UAB" },
       { "package": "com.invest.digiapp", "bank": "InvestBank" },
-      { "package": "com.arabbank.arabiplc", "bank": "ArabBank" },
+      { "package": "com.arabbank.arabiplc", "bank": "Arab Bank" },
       { "package": "com.mbankuae.amcb", "bank": "MBank" },
       { "package": "com.ruya.bank", "bank": "Ruya" },
       { "package": "com.google.android.apps.walletnfcrel", "bank": "Wallet", "isAggregator": true },
