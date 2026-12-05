@@ -1,8 +1,9 @@
 {
-  "version": 60,
+  "version": 61,
   "minEngine": 5,
   "sendMore": {
     "banks": [
+    { "name": "Sharjah Islamic Bank", "country": "AE", "senderIds": ["Sharjah Islamic Bank"], "track": true },
       "Mashreq",
       "HDFC Bank",
       "Emirates NBD",
@@ -1478,7 +1479,12 @@
       {
         "package": "ae.hsbc.hsbcuae",
         "bank": "HSBC"
-      }
+      },
+      { "package": "com.rak", "bank": "RAKBANK" },
+      { "package": "io.wio.retail", "bank": "Wio" },
+      { "package": "me.livx.android", "bank": "Liv" },
+      { "package": "com.sib.retail", "bank": "Sharjah Islamic Bank" },
+      { "package": "com.cbd.mobile", "bank": "CBD" }
     ],
     "rules": [
       {
