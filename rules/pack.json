@@ -1,5 +1,5 @@
 {
-  "version": 61,
+  "version": 62,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -1482,7 +1482,21 @@
       { "package": "com.rak", "bank": "RAKBANK" },
       { "package": "io.wio.retail", "bank": "Wio" },
       { "package": "me.livx.android", "bank": "Liv" },
-      { "package": "com.cbd.mobile", "bank": "CBD" }
+      { "package": "com.cbd.mobile", "bank": "CBD" },
+      { "package": "com.dib.app", "bank": "DubaiIslamic" },
+      { "package": "com.sib.retail", "bank": "SharjahIslamic" },
+      { "package": "com.vipera.nbf", "bank": "NBF" },
+      { "package": "com.silverlake.cbimobileretail", "bank": "CBI" },
+      { "package": "com.citibank.mobile.citiuaePAT", "bank": "Citibank" },
+      { "package": "com.scb.ae.bmw", "bank": "StanChart" },
+      { "package": "com.cbt.ajmandigital", "bank": "AjmanBank" },
+      { "package": "com.uab.personal", "bank": "UAB" },
+      { "package": "com.invest.digiapp", "bank": "InvestBank" },
+      { "package": "com.arabbank.arabiplc", "bank": "ArabBank" },
+      { "package": "com.mbankuae.amcb", "bank": "MBank" },
+      { "package": "com.ruya.bank", "bank": "Ruya" },
+      { "package": "com.google.android.apps.walletnfcrel", "bank": "Wallet", "isAggregator": true },
+      { "package": "com.samsung.android.spay", "bank": "Wallet", "isAggregator": true }
     ],
     "rules": [
       {
