@@ -1,13 +1,14 @@
 {
-  "lastTimestamp": "2026-12-03T18:33:36",
+  "lastTimestamp": "2026-12-05T11:10:54",
   "lastRun": {
-    "timestamp": "2026-12-03T15:39:39Z",
-    "packVersion": 58,
+    "timestamp": "2026-12-05T10:30:00Z",
+    "packVersion": 65,
     "newRules": 0,
-    "newIgnores": 1,
+    "newIgnores": 3,
     "newWords": 0,
     "sendMore": 0,
-    "note": "1 ignore (RAKBANK transaction approval request)",
-    "commit": "d54ff7df209a23d7edb2b30e77d3607d6570082d"
+    "newCategoryWords": 17,
+    "note": "2 HDFC notices and 1 ADCB advert ignored; 17 category words",
+    "commit": "4ba60a485845a5cb82b09bb62af4c2d8dca546cd"
   }
 }
