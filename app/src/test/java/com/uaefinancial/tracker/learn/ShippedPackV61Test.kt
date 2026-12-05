@@ -9,7 +9,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 
-/** 5 Dec 2026. Pack v61: five more bank apps; their notifications are filed under the same bank as the bank's SMS. */
+/** 5 Dec 2026. Pack v61: four more bank apps; their notifications are filed under the same bank as the bank's SMS. */
 class ShippedPackV61Test {
     private val file = listOf(File("../rules/pack.json"), File("rules/pack.json")).first { it.exists() }
 
@@ -31,7 +31,6 @@ class ShippedPackV61Test {
         "com.rak" to "RAKBANK",
         "io.wio.retail" to "Wio",
         "me.livx.android" to "Liv",
-        "com.sib.retail" to "Sharjah Islamic Bank",
         "com.cbd.mobile" to "CBD",
         )) {
             assertEquals(bank, RulesPack.notificationBankFor(pkg, "title")?.bank, pkg)

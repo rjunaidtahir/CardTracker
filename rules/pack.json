@@ -78,7 +78,6 @@
     ]
   },
   "banks": [
-    { "name": "Sharjah Islamic Bank", "country": "AE", "senderIds": ["Sharjah Islamic Bank"], "track": true },
     {
       "name": "Tabby",
       "country": "AE",
@@ -1483,7 +1482,6 @@
       { "package": "com.rak", "bank": "RAKBANK" },
       { "package": "io.wio.retail", "bank": "Wio" },
       { "package": "me.livx.android", "bank": "Liv" },
-      { "package": "com.sib.retail", "bank": "Sharjah Islamic Bank" },
       { "package": "com.cbd.mobile", "bank": "CBD" }
     ],
     "rules": [
