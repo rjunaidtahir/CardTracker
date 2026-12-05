@@ -1472,10 +1472,6 @@
         "bank": "ADIB"
       },
       {
-        "package": "com.dib.app",
-        "bank": "Dubai Islamic Bank"
-      },
-      {
         "package": "com.emiratesislamic.android",
         "bank": "Emirates Islamic"
       },

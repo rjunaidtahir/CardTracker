@@ -26,7 +26,6 @@ class ShippedPackV60Test {
         "com.adcb.nexgen" to "ADCB",
         "com.vipera.ts.starter.MashreqAE" to "Mashreq",
         "com.adib.mobile" to "ADIB",
-        "com.dib.app" to "Dubai Islamic Bank",
         "com.emiratesislamic.android" to "Emirates Islamic",
         "ae.hsbc.hsbcuae" to "HSBC",
         )) {
