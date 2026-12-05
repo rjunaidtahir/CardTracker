@@ -1,5 +1,5 @@
 {
-  "version": 64,
+  "version": 65,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -1101,8 +1101,16 @@
       "bank": "adcb",
       "pattern": "reasons to switch\\.\\s*Switch your\\s+.{1,40}?\\s+to ADCB and earn up to\\s+[A-Z]{3}\\s*[\\d,.]+\\s+worth of TouchPoints"
     },
-    {"label": "Advert: Mashreq Neo win in ways", "bank": "mashreq neo", "pattern": "Win AED\\s*[\\d,.]+\\s+in\\s+\\d{1,2}\\s+ways!?\\s*Shop,\\s*Send money home,\\s*Transfer Salary,\\s*Buy Millionaire Certificates"},
-    {"label": "Request: ENBD Aani money request sent", "bank": "emirates nbd", "pattern": "you have sent an Aani money request to\\s+.{1,60}?\\s+for the amount of\\s+[A-Z]{3}\\s*[\\d,.]+"}
+    {
+      "label": "Advert: Mashreq Neo win in ways",
+      "bank": "mashreq neo",
+      "pattern": "Win AED\\s*[\\d,.]+\\s+in\\s+\\d{1,2}\\s+ways!?\\s*Shop,\\s*Send money home,\\s*Transfer Salary,\\s*Buy Millionaire Certificates"
+    },
+    {
+      "label": "Request: ENBD Aani money request sent",
+      "bank": "emirates nbd",
+      "pattern": "you have sent an Aani money request to\\s+.{1,60}?\\s+for the amount of\\s+[A-Z]{3}\\s*[\\d,.]+"
+    }
   ],
   "categories": [
     {
@@ -1228,7 +1236,15 @@
         "PEKING DUCK",
         "CHIX PERI",
         "SUMO SUSHI",
-        "MARASH KEBAB"
+        "MARASH KEBAB",
+        "WOODFIRE",
+        "AROUS BEIRUT",
+        "SHAKESPEARE AND",
+        "CRAVIA",
+        "NAYAAB HAANDI",
+        "LENTO FASTFOOD",
+        "LA GENTE ROAST",
+        "HEALTHY FARM EATERY"
       ]
     },
     {
@@ -1239,7 +1255,9 @@
         "SHELL OMAN",
         "ALKARAMA SERVICE",
         "TOLL PLAZA",
-        "MAWGIF"
+        "MAWGIF",
+        "VALTRANS",
+        "DTC VIP LIMO"
       ]
     },
     {
@@ -1311,7 +1329,9 @@
         "VIRGIN MEGASTORE",
         "DANUBE HOME",
         "PAN EMIRATES HOME",
-        "CAROLINA HERRERA"
+        "CAROLINA HERRERA",
+        "MEGA STAR JEWEL",
+        "UHLSPORT"
       ]
     },
     {
@@ -1339,7 +1359,10 @@
         "HAMPTON BY HILTON",
         "RITZ CARLTON",
         "AIRASIA",
-        "WIZZ AIR"
+        "WIZZ AIR",
+        "HYATT REGENCY",
+        "INTERCONTINENTA",
+        "LANESBOROUGH"
       ]
     },
     {
@@ -1432,7 +1455,9 @@
         "APTEK",
         "TIBB MERKEZI",
         "MED CEN",
-        "YATEEM OPTICIAN"
+        "YATEEM OPTICIAN",
+        "HOLLAND AND BAR",
+        "FAKEEH"
       ]
     }
   ],
@@ -1447,9 +1472,18 @@
       "crossSourceMerge": true
     },
     "banks": [
-      { "name": "DubaiIslamic", "country": "AE" },
-      { "name": "SharjahIslamic", "country": "AE" },
-      { "name": "MBank", "country": "AE" }
+      {
+        "name": "DubaiIslamic",
+        "country": "AE"
+      },
+      {
+        "name": "SharjahIslamic",
+        "country": "AE"
+      },
+      {
+        "name": "MBank",
+        "country": "AE"
+      }
     ],
     "notificationBanks": [
       {
@@ -1484,30 +1518,106 @@
         "package": "ae.hsbc.hsbcuae",
         "bank": "HSBC"
       },
-      { "package": "com.rak", "bank": "RAKBANK" },
-      { "package": "io.wio.retail", "bank": "Wio" },
-      { "package": "me.livx.android", "bank": "Liv" },
-      { "package": "com.cbd.mobile", "bank": "CBD" },
-      { "package": "com.dib.app", "bank": "DubaiIslamic" },
-      { "package": "com.sib.retail", "bank": "SharjahIslamic" },
-      { "package": "com.vipera.nbf", "bank": "NBF" },
-      { "package": "com.silverlake.cbimobileretail", "bank": "CBI" },
-      { "package": "com.citibank.mobile.citiuaePAT", "bank": "Citibank" },
-      { "package": "com.scb.ae.bmw", "bank": "Standard Chartered" },
-      { "package": "com.cbt.ajmandigital", "bank": "Ajman Bank" },
-      { "package": "com.uab.personal", "bank": "UAB" },
-      { "package": "com.invest.digiapp", "bank": "InvestBank" },
-      { "package": "com.arabbank.arabiplc", "bank": "Arab Bank" },
-      { "package": "com.mbankuae.amcb", "bank": "MBank" },
-      { "package": "com.ruya.bank", "bank": "Ruya" },
-      { "package": "com.google.android.apps.walletnfcrel", "bank": "Wallet", "isAggregator": true },
-      { "package": "com.samsung.android.spay", "bank": "Wallet", "isAggregator": true },
-      { "package": "com.ebos.ebos", "bank": "Bank of Sharjah" },
-      { "package": "ae.almasraf.mobileapp", "bank": "Al Masraf" },
-      { "package": "com.bankfab.pbg.ae.dubaifirst", "bank": "Dubai First" },
-      { "package": "app.tabby.client", "bank": "Tabby" },
-      { "package": "com.payit.wallet", "bank": "Wallet", "isAggregator": true },
-      { "package": "com.careem.acma", "bank": "Wallet", "isAggregator": true }
+      {
+        "package": "com.rak",
+        "bank": "RAKBANK"
+      },
+      {
+        "package": "io.wio.retail",
+        "bank": "Wio"
+      },
+      {
+        "package": "me.livx.android",
+        "bank": "Liv"
+      },
+      {
+        "package": "com.cbd.mobile",
+        "bank": "CBD"
+      },
+      {
+        "package": "com.dib.app",
+        "bank": "DubaiIslamic"
+      },
+      {
+        "package": "com.sib.retail",
+        "bank": "SharjahIslamic"
+      },
+      {
+        "package": "com.vipera.nbf",
+        "bank": "NBF"
+      },
+      {
+        "package": "com.silverlake.cbimobileretail",
+        "bank": "CBI"
+      },
+      {
+        "package": "com.citibank.mobile.citiuaePAT",
+        "bank": "Citibank"
+      },
+      {
+        "package": "com.scb.ae.bmw",
+        "bank": "Standard Chartered"
+      },
+      {
+        "package": "com.cbt.ajmandigital",
+        "bank": "Ajman Bank"
+      },
+      {
+        "package": "com.uab.personal",
+        "bank": "UAB"
+      },
+      {
+        "package": "com.invest.digiapp",
+        "bank": "InvestBank"
+      },
+      {
+        "package": "com.arabbank.arabiplc",
+        "bank": "Arab Bank"
+      },
+      {
+        "package": "com.mbankuae.amcb",
+        "bank": "MBank"
+      },
+      {
+        "package": "com.ruya.bank",
+        "bank": "Ruya"
+      },
+      {
+        "package": "com.google.android.apps.walletnfcrel",
+        "bank": "Wallet",
+        "isAggregator": true
+      },
+      {
+        "package": "com.samsung.android.spay",
+        "bank": "Wallet",
+        "isAggregator": true
+      },
+      {
+        "package": "com.ebos.ebos",
+        "bank": "Bank of Sharjah"
+      },
+      {
+        "package": "ae.almasraf.mobileapp",
+        "bank": "Al Masraf"
+      },
+      {
+        "package": "com.bankfab.pbg.ae.dubaifirst",
+        "bank": "Dubai First"
+      },
+      {
+        "package": "app.tabby.client",
+        "bank": "Tabby"
+      },
+      {
+        "package": "com.payit.wallet",
+        "bank": "Wallet",
+        "isAggregator": true
+      },
+      {
+        "package": "com.careem.acma",
+        "bank": "Wallet",
+        "isAggregator": true
+      }
     ],
     "rules": [
       {
@@ -1721,6 +1831,21 @@
         "label": "Request: RAKBANK approve transaction",
         "bank": "rakbank",
         "pattern": "You['’]ve got a transaction to approve on your card ending\\s+\\S{1,12}\\s+for\\s+[A-Z]{3}\\s*[\\d,.]+\\.\\s*Click on the link to approve"
+      },
+      {
+        "label": "Notice: HDFC stopping UPI SMS alerts",
+        "bank": "hdfc bank",
+        "pattern": "HDFC Bank will stop UPI SMS alerts up to\\s+Rs\\.?\\s*\\d{1,6}"
+      },
+      {
+        "label": "Notice: HDFC Forex loading maintenance",
+        "bank": "hdfc bank",
+        "pattern": "Scheduled Maintenance\\W{0,5}HDFC Bank Forex Card loading via NetBanking unavailable"
+      },
+      {
+        "label": "Advert: ADCB FX cash rewards draw",
+        "bank": "adcb",
+        "pattern": "Convert or transfer\\s+AED\\s*[\\d,.]+\\s+or more in foreign currency at competitive FX rates with ADCB and get a chance to win"
       }
     ],
     "readingPolicy": {

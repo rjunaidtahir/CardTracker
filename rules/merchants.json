@@ -1,5 +1,5 @@
 {
-  "lastTimestamp": "12/4/2026 10:56:49",
+  "lastTimestamp": "12/5/2026 11:10:54",
   "examples": [
     {
       "name": "SUNRISE CITY SPMKT OUD",
@@ -1100,6 +1100,74 @@
     {
       "name": "ALKHAREES BUTCHERY",
       "category": "Groceries"
+    },
+    {
+      "name": "11 WOODFIRE RES",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "AROUS BEIRUT RE",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "SHAKESPEARE AND",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "CRAVIA INC LLC",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "NAYAAB HAANDI",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "LENTO FASTFOOD LLC",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "LA GENTE ROASTRY",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "HEALTHY FARM EATERY",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "VALTRANS TRANSP",
+      "category": "Fuel & transport"
+    },
+    {
+      "name": "DTC VIP LIMOUSINE",
+      "category": "Fuel & transport"
+    },
+    {
+      "name": "MEGA STAR JEWELLERS L",
+      "category": "Shopping"
+    },
+    {
+      "name": "UHLSPORT M.E SP",
+      "category": "Shopping"
+    },
+    {
+      "name": "HYATT REGENCY LONDON",
+      "category": "Travel"
+    },
+    {
+      "name": "INTERCONTINENTA",
+      "category": "Travel"
+    },
+    {
+      "name": "LANESBOROUGH MANAGEMEN",
+      "category": "Travel"
+    },
+    {
+      "name": "HOLLAND AND BAR",
+      "category": "Health"
+    },
+    {
+      "name": "FAKEEH U HOSPIT",
+      "category": "Health"
     }
   ],
   "skipped": [
