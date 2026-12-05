@@ -1,5 +1,5 @@
 {
-  "version": 62,
+  "version": 63,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -1501,7 +1501,11 @@
       { "package": "com.mbankuae.amcb", "bank": "MBank" },
       { "package": "com.ruya.bank", "bank": "Ruya" },
       { "package": "com.google.android.apps.walletnfcrel", "bank": "Wallet", "isAggregator": true },
-      { "package": "com.samsung.android.spay", "bank": "Wallet", "isAggregator": true }
+      { "package": "com.samsung.android.spay", "bank": "Wallet", "isAggregator": true },
+      { "package": "com.ebos.ebos", "bank": "Bank of Sharjah" },
+      { "package": "ae.almasraf.mobileapp", "bank": "Al Masraf" },
+      { "package": "com.bankfab.pbg.ae.dubaifirst", "bank": "Dubai First" },
+      { "package": "app.tabby.client", "bank": "Tabby" }
     ],
     "rules": [
       {
