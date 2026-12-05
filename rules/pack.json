@@ -1,5 +1,5 @@
 {
-  "version": 63,
+  "version": 64,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -1505,7 +1505,9 @@
       { "package": "com.ebos.ebos", "bank": "Bank of Sharjah" },
       { "package": "ae.almasraf.mobileapp", "bank": "Al Masraf" },
       { "package": "com.bankfab.pbg.ae.dubaifirst", "bank": "Dubai First" },
-      { "package": "app.tabby.client", "bank": "Tabby" }
+      { "package": "app.tabby.client", "bank": "Tabby" },
+      { "package": "com.payit.wallet", "bank": "Wallet", "isAggregator": true },
+      { "package": "com.careem.acma", "bank": "Wallet", "isAggregator": true }
     ],
     "rules": [
       {
