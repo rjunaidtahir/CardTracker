@@ -144,7 +144,7 @@ class ShippedPackV46Test {
         Triple("Kotak Mahindra Bank", "Sent AED 125.50 from Kotak Bank A/c 12345 to SAMPLE on 29-Nov-2026. UPI Ref 307418529630. Not done by you? Tap www.example.com", "auto-transfer_out"),
         Triple("Emirates Islamic", "This is to confirm receipt of your payment of AED 125.50 towards your Credit Card starting with 307418 on 29-Nov-2026. Available limit is AED 125.50.", "auto-payment"),
         Triple("Emirates Islamic", "This is to confirm receipt of your payment of AED 125.50 towards your Credit Card starting with 307418 on 29-Nov-2026. Available limit is AED 125.50.", "auto-payment"),
-        Triple("Emirates Islamic", "Credit Card Purchase Card Ending: : 3074 At: Amazon Now, Dubai Amount: AED 125.50 Date: 29-Nov-2026, 10:15Available Limit: AED 125.50", "auto-purchase"),
+        Triple("Emirates Islamic", "Credit Card Purchase Card Ending: : 3074 At: Amazon Now, Dubai Amount: AED 125.50 Date: 29-Nov-2026, 10:15Available Limit: AED 125.50", "pack:ei-card-purchase-double-colon-20261207"),
     )
 
     /** Nearest real-transaction wordings of the same banks (read before this version) are still read by the same rule. */
