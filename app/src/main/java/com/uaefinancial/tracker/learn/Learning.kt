@@ -158,7 +158,8 @@ object Learning {
         // That is public (every customer sees it); a phone number or a contact name is never sent.
         val label = bank ?: publicSender(sender)?.let { "Other ($it)" } ?: "Other"
         var sentKind = if (more) "unread-more/" + reason(r.shape) else if (kind == "unread") "unread/" + reason(r.shape) else kind
-        val hash = hash("$label|${r.shape}" + if (kind.startsWith("choice:") || kind.startsWith("held:") || kind.startsWith("softchange:")) "|$kind" else if (more) "|more${prefs.packVersion}" else "")
+        // 2.9.1: `cleared:verified` (an applied re-read change) is its own report, never mixed up with an earlier report of the shape.
+        val hash = hash("$label|${r.shape}" + if (kind.startsWith("choice:") || kind.startsWith("held:") || kind.startsWith("softchange:") || kind.startsWith("cleared:")) "|$kind" else if (more) "|more${prefs.packVersion}" else "")
         if (prefs.shapeQueue.any { it.startsWith("$hash$US") }) return false
         // 2.9: a card that is still held after a newer rules file is reported again (once per rules version, at most MAX_RESENDS times),
         // so the review can see what is still stuck. The kind keeps its "held:" prefix; the extra key `again` counts the resend.

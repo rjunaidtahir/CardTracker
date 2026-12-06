@@ -343,7 +343,7 @@ data class SmsFixEntity(
     @ColumnInfo(defaultValue = "ALL") val lockedFields: String = "ALL",
 )
 
-fun cardKeyOf(bank: String, last4: String?) = "$bank ·${last4 ?: "????"}"
+fun cardKeyOf(bank: String, last4: String?) = com.uaefinancial.tracker.core.CardKeys.of(bank, last4)
 
 /**
  * The second opinion on a message the rules already read: what the small on-device model thinks it is, beside what the
@@ -901,6 +901,20 @@ interface AppDao {
 
     @Query("DELETE FROM cards WHERE cardKey = :key")
     suspend fun deleteCard(key: String)
+
+    /** 2.9.1 re-read guard: what still points at a card before a card the re-read created is removed as empty. */
+    @Query("SELECT COUNT(*) FROM instalment_plans WHERE cardKey = :key")
+    suspend fun countPlansForCard(key: String): Int
+
+    @Query("SELECT COUNT(*) FROM fixed_payments WHERE cardKey = :key")
+    suspend fun countFixedForCard(key: String): Int
+
+    @Query("SELECT COUNT(*) FROM transactions WHERE counterpartyKey = :key")
+    suspend fun countCounterpartyForCard(key: String): Int
+
+    /** 2.9.1 re-read guard: the stored date and time of a re-read row is put back (the date is a money field). */
+    @Query("UPDATE transactions SET timestamp = :ts WHERE id = :id")
+    suspend fun setTxnTimestamp(id: Long, ts: Long)
 
     // ---- merging two cards that are really one
     @Query("SELECT * FROM card_aliases")

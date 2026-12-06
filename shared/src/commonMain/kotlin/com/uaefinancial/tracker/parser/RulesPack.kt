@@ -294,6 +294,10 @@ object RulesPack {
                     checkUntilPaired = bool("checkUntilPaired"),
                     direction = direction,
                     fromExt = true,
+                    // 2.9.1: an older engine ignores these two fields; a productName rule must go out behind minEngine (see CardKeys).
+                    productName = if (m["productName"] == null) null
+                    else com.uaefinancial.tracker.core.CardKeys.cleanProduct(m["productName"] as? String) ?: bad("rule $id: bad productName"),
+                    verifiedCorrection = bool("verifiedCorrection"),
                 )
             }
             rules += PackRule(bank, rule)
