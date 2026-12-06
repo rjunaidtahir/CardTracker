@@ -40,6 +40,7 @@ package com.uaefinancial.tracker.parser
  *   "banks":  [ ..same shape as legacy banks.. ],
  *   "notificationBanks": [ {"package": "com.x", "titlePattern": "regex", "bank": "Wallet", "isAggregator": true} ],
  *   "ask": [ {"bank": "HSBC"|"*", "sender": "DFM", "hash": "<shape hash>"|null, "fields": ["layout", ...], "until": 40} ],
+ *   "askGated": [ {"minEngine": 10, "sender": "HSBC", "fields": ["currency", "senderId"], "until": 80} ],  // 2.9.1, see ASK_GATED
  *   "readingPolicy": {"applyKeyChangeFor": ["adcb"]},   // lever keyChange
  *   "learnedExempt": ["regex"]                          // lever learnedExempt
  * }
@@ -101,8 +102,28 @@ object RulesPack {
         val defaultOn = setOf(HSBC_LIVE_PLUS_NAMES, STMT_NAMES_FLAG, REPORT_EXTRAS)
     }
 
-    /** Report fields an `ask` entry can switch on (section 6). */
+    /**
+     * Report fields an `ask` entry can switch on (section 6). This is exactly the 2.8 / 2.9 list and must never grow: those
+     * engines refuse the whole `ext` when `ask` names a field outside it. New fields go in [askFieldsGated].
+     */
     val askFields = setOf("fullerWords", "layout", "senderClass", "stage", "fieldsRead", "wholeAmount", "walletInfo", "pairInfo")
+
+    /**
+     * 2.9.1 report fields (public information only, never message text): `currency` (the code as read and whether it was
+     * written as a code, a symbol or an abbreviation), `dateShape` (the shape of each date, no digits), `accountForm` (the shape
+     * of each card / account number, digit counts only), `senderId` (a public bank sender ID with the bank it was attributed to
+     * and the second candidate), `localEvidence` (counts of other messages from the same sender by how they were read).
+     * Only accepted in `ext.askGated` entries (see [ASK_GATED]), never in `ext.ask`.
+     */
+    val askFieldsGated = setOf("currency", "dateShape", "accountForm", "senderId", "localEvidence")
+
+    /**
+     * The `ext` key for ask entries that name a 2.9.1 (or later) field: `{"minEngine": N, "bank": .., "sender": .., "hash": ..,
+     * "fields": [..], "until": N}`. 2.8 and 2.9 engines never read this key (they only read `ext.ask`), so a file can carry these
+     * entries without those phones refusing the ext. `minEngine` is required: an engine older than it skips the entry unread
+     * (so a later build can add fields without breaking this one). Publish with `minEngine` = the 2.9.1 ENGINE_VERSION.
+     */
+    const val ASK_GATED = "askGated"
 
     /** Ordinary purchase and debit messages that no ignore rule may swallow. */
     private val canaries = listOf(
@@ -447,18 +468,28 @@ object RulesPack {
             if (pkg == null && title == null) bad("notificationBanks $bank: needs a package or a titlePattern")
             NotificationBank(pkg, title, bank, m["isAggregator"] == true)
         }
+        fun askEntry(w: Any?, allowed: Set<String>, what: String): Ask {
+            val m = w as? Map<*, *> ?: bad("bad $what entry")
+            val bank = (m["bank"] as? String)?.trim()?.takeIf { it == "*" || it.lowercase() in known }
+                ?: if (m["bank"] == null) null else bad("$what: unknown bank ${m["bank"]}")
+            val sender = if (m["sender"] == null) null else (m["sender"] as? String)?.trim()?.takeIf { trackableId(it) } ?: bad("$what: bad sender")
+            val hash = if (m["hash"] == null) null else (m["hash"] as? String)?.trim()?.takeIf { it.length in 3..40 } ?: bad("$what: bad hash")
+            if (bank == null && sender == null && hash == null) bad("$what: needs a bank, a sender or a hash")
+            val fields = (m["fields"] as? List<*> ?: bad("$what: no fields")).map { f -> (f as? String)?.takeIf { it in allowed } ?: bad("$what: unknown field $f") }.toSet()
+            val until = (m["until"] as? Long)?.toInt() ?: bad("$what: no until")
+            return Ask(bank?.let { if (it == "*") "*" else it.lowercase() }, sender?.uppercase(), hash, fields, until)
+        }
         val askList = (e["ask"] ?: emptyList<Any?>()) as? List<*> ?: bad("bad ask")
         if (askList.size > MAX_ASK) bad("too many ask entries")
-        val ask = askList.map { w ->
-            val m = w as? Map<*, *> ?: bad("bad ask entry")
-            val bank = (m["bank"] as? String)?.trim()?.takeIf { it == "*" || it.lowercase() in known }
-                ?: if (m["bank"] == null) null else bad("ask: unknown bank ${m["bank"]}")
-            val sender = if (m["sender"] == null) null else (m["sender"] as? String)?.trim()?.takeIf { trackableId(it) } ?: bad("ask: bad sender")
-            val hash = if (m["hash"] == null) null else (m["hash"] as? String)?.trim()?.takeIf { it.length in 3..40 } ?: bad("ask: bad hash")
-            if (bank == null && sender == null && hash == null) bad("ask: needs a bank, a sender or a hash")
-            val fields = (m["fields"] as? List<*> ?: bad("ask: no fields")).map { f -> (f as? String)?.takeIf { it in askFields } ?: bad("ask: unknown field $f") }.toSet()
-            val until = (m["until"] as? Long)?.toInt() ?: bad("ask: no until")
-            Ask(bank?.let { if (it == "*") "*" else it.lowercase() }, sender?.uppercase(), hash, fields, until)
+        // `ask` keeps exactly the 2.8 / 2.9 field list: a new field there would make those phones refuse the whole ext.
+        val ask = askList.map { askEntry(it, askFields, "ask") }
+        // 2.9.1: `askGated` (a key 2.8 / 2.9 never read, so they keep the rest of the ext). Each entry names the engine it needs;
+        // an entry for a newer engine is skipped unread (its fields may be ones this engine does not know).
+        val gatedList = (e[ASK_GATED] ?: emptyList<Any?>()) as? List<*> ?: bad("bad $ASK_GATED")
+        if (askList.size + gatedList.size > MAX_ASK) bad("too many ask entries")
+        val gated = gatedList.mapNotNull { w ->
+            val need = ((w as? Map<*, *>)?.get("minEngine") as? Long)?.toInt() ?: bad("$ASK_GATED: entry without minEngine")
+            if (need > SmsParser.ENGINE_VERSION) null else askEntry(w, askFields + askFieldsGated, ASK_GATED)
         }
         val keyChange = bankNameList((e["readingPolicy"] as? Map<*, *>)?.get("applyKeyChangeFor"), known, "applyKeyChangeFor")
         val exList = (e["learnedExempt"] ?: emptyList<Any?>()) as? List<*> ?: bad("bad learnedExempt")
@@ -474,7 +505,7 @@ object RulesPack {
             val action = (m["action"] as? String)?.takeIf { it == "apply" || it == "keep" } ?: bad("heldPolicy: bad action")
             HeldAction(bank, ch, action)
         }
-        return Ext(Levers(levers), safeMode, rules, ignore, words, wordingBanks, banks, notificationBanks, ask, keyChange, learnedExempt, heldPolicy)
+        return Ext(Levers(levers), safeMode, rules, ignore, words, wordingBanks, banks, notificationBanks, ask + gated, keyChange, learnedExempt, heldPolicy)
     }
 
     private const val MAX_CATEGORY_GROUPS = 40

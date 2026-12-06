@@ -1,6 +1,8 @@
 package com.uaefinancial.tracker.core
 
 import com.uaefinancial.tracker.parser.BankRules
+import com.uaefinancial.tracker.parser.Currencies
+import com.uaefinancial.tracker.parser.GlobalBanks
 import com.uaefinancial.tracker.parser.RulesPack
 import com.uaefinancial.tracker.parser.SmsParser
 
@@ -101,6 +103,119 @@ object ReportFields {
         val name = listOfNotNull(m.groupValues[1], m.groupValues[2].ifEmpty { null }).joinToString("_")
         return "$name:${m.groupValues[3].length}"
     }
+
+    // ---------------------------------------------------------------- 2.9.1 ask fields (RulesPack.askFieldsGated)
+
+    /**
+     * The report keys for the 2.9.1 ask fields in [asked], for a message whose (normalized) text is [text]. Values are codes,
+     * shapes and public names only: never message text, never a digit of an amount, a date or an account.
+     * `cur` (currency), `ds` (dateShape), `af` (accountForm), `snd`/`sb`/`sb2` (senderId). `localEvidence` needs the phone's
+     * message store and is added by the app (see [localEvidence]).
+     */
+    fun gatedFields(asked: Set<String>, text: String, publicSender: String?, attributedBank: String?): List<Pair<String, String?>> {
+        val out = mutableListOf<Pair<String, String?>>()
+        if ("currency" in asked) out += "cur" to currencyAsRead(text)
+        if ("dateShape" in asked) out += "ds" to dateShape(text)
+        if ("accountForm" in asked) out += "af" to accountForm(text)
+        if ("senderId" in asked) out += senderIdFields(publicSender, attributedBank)
+        return out
+    }
+
+    private val curBefore: Regex by lazy {
+        Regex("""(?<![A-Za-z])(${SmsParser.currencyWordAlternation}|${SmsParser.currencySymbolAlternation})\.?\s?(?=\d)""")
+    }
+    private val curAfter: Regex by lazy {
+        Regex("""(?<=\d)\s?(${SmsParser.currencyWordAlternation}|${SmsParser.currencySymbolAlternation})(?![A-Za-z])""")
+    }
+
+    /**
+     * `currency`: the code of the first currency written next to an amount, and how it was written: "AED:code", "INR:abbrev"
+     * (Rs., Dhs, SR …), "GBP:symbol" (£, $ …), or "QQZ:unknown" for a code or sign not on the list (see SmsParser.unknownCurrencyIn).
+     */
+    fun currencyAsRead(text: String): String? {
+        val hit = listOfNotNull(curBefore.find(text), curAfter.find(text)).minByOrNull { it.range.first }
+        if (hit != null) {
+            val raw = hit.groupValues[1]
+            val code = SmsParser.normalizeCurrency(raw)
+            val form = when {
+                raw.length == 3 && raw.all { it in 'A'..'Z' } && Currencies.isCode(raw) -> "code"
+                raw.any { it.isLetter() } -> "abbrev"
+                else -> "symbol"
+            }
+            return "$code:$form"
+        }
+        return SmsParser.unknownCurrencyIn(text)?.let { "$it:unknown" }
+    }
+
+    private val dateLike: Regex by lazy {
+        Regex(
+            "(?<![\\d/.])(?:${SmsParser.NUMDATE}|${SmsParser.WORDDATE_T}|\\d{1,2}[A-Za-z]{3}\\d{2,4}|${SmsParser.DAYMONTH})(?![\\d/]|\\.\\d)",
+            RegexOption.IGNORE_CASE,
+        )
+    }
+
+    /**
+     * `dateShape`: the shape of each date in the message (at most 3), digits as n and month names as MON: "nn-MON",
+     * "nn/nn/nnnn", "nnMONnnnn". "+w" when a word follows with no space ("05Dec2026Purchase"), "+,w" after a comma ("05-Jun,outstanding").
+     */
+    fun dateShape(text: String): String? =
+        dateLike.findAll(text).take(3).map { m ->
+            val s = m.value.replace(Regex("""[A-Za-zÀ-ÿ]+"""), "\u0001").replace(Regex("""\d"""), "n").replace("\u0001", "MON").replace(' ', '_')
+            val next = text.getOrNull(m.range.last + 1)
+            val after = text.getOrNull(m.range.last + 2)
+            s + when {
+                next != null && next.isLetter() -> "+w"
+                next == ',' && after != null && after.isLetter() -> "+,w"
+                else -> ""
+            }
+        }.toList().takeIf { it.isNotEmpty() }?.joinToString(",")
+
+    private val accountToken = Regex(
+        """(?:\b(?:card|a/?c|acc(?:oun)?t|acct|ending(?:\s+(?:with|in))?|ends\s+with|no)\b\.?[^A-Za-z0-9]{0,4}|(?<![A-Za-z0-9])(?=[Xx*•#]{2,}\d))""" +
+            """([0-9Xx*•#](?:[0-9Xx*•#]|[- ](?=[0-9Xx*•#])){2,29})(?![0-9A-Za-z])""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /**
+     * `accountForm`: the shape of each card or account number (at most 3), as runs: n = digits, x = mask characters (X * • #),
+     * "-" and "_" for a dash and a space: "XXXX1234" -> "x4n4", "123-456***-789" -> "n3-n3x3-n3", "12345678" -> "n8". Counts only.
+     */
+    fun accountForm(text: String): String? =
+        accountToken.findAll(text).map { it.groupValues[1] }.filter { t -> t.any { it.isDigit() } }.distinct().take(3).map { t ->
+            buildString {
+                var i = 0
+                while (i < t.length) {
+                    val c = t[i]
+                    val cls = when { c.isDigit() -> 'n'; c == '-' -> '-'; c == ' ' -> '_'; else -> 'x' }
+                    var j = i
+                    while (j < t.length && when (cls) { 'n' -> t[j].isDigit(); '-' -> t[j] == '-'; '_' -> t[j] == ' '; else -> !t[j].isDigit() && t[j] != '-' && t[j] != ' ' }) j++
+                    append(cls); if (cls == 'n' || cls == 'x') append(j - i)
+                    i = j
+                }
+            }
+        }.toList().takeIf { it.isNotEmpty() }?.joinToString(",")
+
+    /**
+     * `senderId`: for a public bank sender ID only (one that a built-in bank or the bank directory lists): `snd` the ID, `sb` the
+     * bank the app attributed it to ([attributedBank], a public bank name), `sb2` the second bank that lists the same ID
+     * (a UAE bank and a foreign bank both sending as "HSBC"). Nothing for a sender no bank lists (the sender class covers it).
+     */
+    fun senderIdFields(publicSender: String?, attributedBank: String?): List<Pair<String, String?>> {
+        if (publicSender.isNullOrBlank()) return emptyList()
+        val builtIn = BankRules.banks.filter { b -> b.senderIds.any { SmsParser.senderMatches(publicSender, it) } }.map { it.name }
+        val directory = GlobalBanks.matchesBySender(publicSender).map { it.name }
+        val candidates = (builtIn + directory).distinctBy { it.lowercase() }
+        if (candidates.isEmpty()) return emptyList()
+        val first = attributedBank?.takeIf { a -> candidates.any { it.equals(a, ignoreCase = true) } } ?: candidates.first()
+        val second = candidates.firstOrNull { !it.equals(first, ignoreCase = true) }
+        return listOf("snd" to publicSender, "sb" to first, "sb2" to second)
+    }
+
+    /**
+     * `localEvidence` (key `le`): how the phone read the OTHER messages from the same sender ID, counts only:
+     * "uae:<read by a UAE bank's rule>,foreign:<read under a foreign directory bank>,none:<not read>".
+     */
+    fun localEvidence(byUaeRule: Int, byForeignBank: Int, byNeither: Int): String = "uae:$byUaeRule,foreign:$byForeignBank,none:$byNeither"
 
     /** True when [text] holds a digit run of [max]+1 or more outside the masked tokens (a report must never carry one). */
     fun hasLongDigitRun(text: String, max: Int = 3): Boolean =

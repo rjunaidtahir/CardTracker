@@ -228,6 +228,11 @@ object Learning {
             out += "w" to publicBank
             out += "wc" to com.uaefinancial.tracker.core.ReportFields.walletCardShape(SmsParser.normalizeBody(body))
         }
+        // 2.9.1 ask fields (ext.askGated): currency as read, date shape, account digit shape, public sender ID with its banks.
+        // Codes, shapes and public names only. `localEvidence` is not filled here yet (it needs a count query on the message store).
+        if (asked.any { it in com.uaefinancial.tracker.parser.RulesPack.askFieldsGated }) {
+            out += com.uaefinancial.tracker.core.ReportFields.gatedFields(asked, SmsParser.normalizeBody(body), pub, ab ?: publicBank)
+        }
         return out + extra
     }
 
