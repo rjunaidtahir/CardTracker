@@ -17,6 +17,17 @@ object CardKeys {
     /** The key of a card or account (same text as the app's `cardKeyOf`). */
     fun of(bank: String, last4: String?): String = "$bank$SEP${last4 ?: NOT_NAMED}"
 
+    /**
+     * The key a reading is filed under (Android Repository, 2.9.1): the card or account digits when read; else the product the
+     * rule names; else the bank's not-named key for bank-account money ([notNamedAccount]); else no key (no card).
+     */
+    fun forReading(bank: String, last4: String?, product: String?, notNamedAccount: Boolean): String? = when {
+        last4 != null -> of(bank, last4)
+        product != null -> ofProduct(bank, product)
+        notNamedAccount -> of(bank, null)
+        else -> null
+    }
+
     /** The key of a product the message names instead of digits; [product] must pass [cleanProduct]. */
     fun ofProduct(bank: String, product: String): String = "$bank$SEP${product.trim()}"
 

@@ -2,6 +2,7 @@ package com.uaefinancial.tracker.data
 
 import com.uaefinancial.tracker.toJava
 import com.uaefinancial.tracker.core.ReadingGuard
+import com.uaefinancial.tracker.core.ReReadGuard
 import com.uaefinancial.tracker.core.StandingGap
 import com.uaefinancial.tracker.core.toDecimalOrNull
 import com.uaefinancial.tracker.core.Decimal
@@ -403,11 +404,22 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
         val all = dao.smsForReparse()
         val counts = mutableMapOf<IngestOutcome, Int>()
         reparsing = true
+        // 2.9.1: card merges made by the re-read guard are checked after they are written; if a check fails, the whole re-read is
+        // rolled back by the database and run again without card merges (those changes then stay held). Never more than twice.
+        // Inside a caller's transaction a rollback would undo the caller's work too, so no card merge is tried there.
+        var cardSteps = !db.inTransaction()
+        try { while (true) {
         pendingOtp.clear()
         keyChangesByBank.clear()
+        readMeta.clear()
+        guardOut.clear()
+        guardEvents.clear()
+        readingChangedPass = 0
+        counts.clear()
         try { db.withTransaction {
             val oldTxns = dao.allTxns().filter { it.smsId != null && !it.inferred }.groupBy { it.smsId!! }
             val oldStmts = dao.allStatements().filter { it.smsId > 0 }.groupBy { it.smsId }
+            val oldCards = dao.allCards()
             // Rebuild every SMS-based row from scratch, in time order, so two-SMS transfers pair up cleanly.
             // (Typed entries are untouched; card settings are kept.)
             dao.deleteAllSmsTxns()
@@ -416,7 +428,7 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
                 val o = applyParse(s.id, s.dedupKey, SmsParser.parse(s.sender, s.body, s.receivedAt), s.receivedAt, s.bank)
                 counts[o] = (counts[o] ?: 0) + 1
             }
-            if (!force) guardChanges(all, oldTxns, oldStmts)
+            if (!force) guardChanges(all, oldTxns, oldStmts, oldCards, cardSteps)
             // 2.6.1: cards held earlier for a date/time or merchant-only change are cleared; the reading you have stays.
             for (h in dao.heldReadingsNow()) if (ReadingGuard.isSoftSummary(h.newSummary)) {
                 val sm = dao.smsById(h.smsId)
@@ -430,7 +442,22 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
             for (id in pendingOtp) if (dao.txnsForSmsNow(id).isEmpty() && dao.statementsForSmsNow(id).isEmpty()) dao.deleteSms(id)
             pendingOtp.clear()
             resolveStanding()
-        } } finally { reparsing = false }
+        }
+        break
+        } catch (e: GuardRollback) {
+            if (!cardSteps) throw e
+            cardSteps = false
+        } } } finally { reparsing = false; readMeta.clear() }
+        lastReadingChanged += readingChangedPass
+        // 2.9.1: reports of what the guard did go out only once the re-read is saved (a rolled-back pass reports nothing).
+        for (g in guardOut) runCatching {
+            val withExtra = onGuardReport
+            if (withExtra != null) withExtra(g.sms.sender, g.sms.bank, g.sms.body, g.kind, g.extra)
+            else onShape?.invoke(g.sms.sender, g.sms.bank, g.sms.body, g.kind, null)
+        }
+        guardOut.clear()
+        for ((kind, dedupe) in guardEvents) runCatching { onEvent?.invoke(kind, dedupe) }
+        guardEvents.clear()
         // Counts only (bank is a public bank name); the app sends it only when sharing is on.
         for ((b, n) in keyChangesByBank) runCatching { onEvent?.invoke("event:key-change|bank=$b|n=$n", "key-change|$b|${SmsParser.ENGINE_VERSION}|$n") }
         if (keyChangesByBank.isNotEmpty()) refreshKnownCards()
@@ -497,13 +524,100 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
             ReadingGuard.Line("STATEMENT", "STATEMENT", it.balanceMinor, it.currency, it.receivedAt, it.bank, it.cardKey, it.cardLast4.orEmpty(), "")
         }
 
+    /** 2.9.1: the rows the shared re-read guard compares, with the type and counted setting of the card each row is on. */
+    private fun rowsOf(t: List<TransactionEntity>, st: List<StatementEntity>, cards: Map<String, CardEntity>): List<ReReadGuard.Row> =
+        t.map {
+            val c = it.cardKey?.let { k -> cards[k] }
+            ReReadGuard.Row(
+                "TXN", it.type, it.amountMinor, it.currency, it.timestamp, it.bank, it.cardKey.orEmpty(), it.cardLast4.orEmpty(), it.merchant,
+                c?.cardType.orEmpty(), c?.countInSpending ?: true,
+            )
+        } + st.map {
+            val c = cards[it.cardKey]
+            ReReadGuard.Row(
+                "STATEMENT", "STATEMENT", it.balanceMinor, it.currency, it.receivedAt, it.bank, it.cardKey, it.cardLast4.orEmpty(), "",
+                c?.cardType.orEmpty(), c?.countInSpending ?: true,
+            )
+        }
+
+    /** 2.9.1: what the reader gave a message during the current re-read (filled by applyTransaction / storeStatement). */
+    private class ReadMeta(val cardType: String, val assumedKey: Boolean, val verifiedRule: Boolean)
+    private val readMeta = HashMap<Long, ReadMeta>()
+
+    /** 2.9.1: thrown when a card merge fails its check after it was written; the re-read is rolled back and run without merges. */
+    private class GuardRollback(why: String) : Exception(why)
+
+    /** A guard report waiting for the re-read to be saved. */
+    private class GuardReport(val sms: SmsEntity, val kind: String, val extra: List<Pair<String, String?>>)
+    private val guardOut = mutableListOf<GuardReport>()
+    private val guardEvents = mutableListOf<Pair<String, String>>()
+    private var readingChangedPass = 0
+
     /**
-     * Puts back the old reading of any message whose new reading changes money figures, and holds the change.
-     * Two messages that describe one transaction (a standing instruction and its debit, an SMS and a notification)
-     * are judged together, because which of them owns the row can change between reads.
+     * 2.9.1: a report of what the re-read guard did for one message, with the masked old and new state
+     * (`cleared:verified` or `held:<reason>`, plus key forms, bank class, merge involvement; see ReReadGuard.reportFields).
+     * Set by the app to the learning queue with extra report fields; when null, [onShape] gets the kind only.
+     */
+    var onGuardReport: ((sender: String, bank: String?, body: String, kind: String, extra: List<Pair<String, String?>>) -> Unit)? = null
+
+    /** One group the guard applied, waiting for its card steps and its self-check. */
+    private class Applied(
+        val ids: List<Long>, val ot: List<TransactionEntity>, val os: List<StatementEntity>,
+        val before: List<ReReadGuard.Row>, val after: List<ReReadGuard.Row>,
+        val decision: ReReadGuard.Decision.Apply, val ctx: ReReadGuard.Context, val sms: SmsEntity?,
+    )
+
+    /** Puts the old reading of a group back exactly as it was (the 2.6 path, also the 2.9.1 roll back of one group). */
+    private suspend fun restoreGroup(ids: List<Long>, byId: Map<Long, SmsEntity>, ot: List<TransactionEntity>, os: List<StatementEntity>) {
+        for (id in ids) { dao.deleteTxnsForSms(id); dao.deleteStatementsForSms(id) }
+        ot.forEach { dao.restoreTxn(it) }
+        os.forEach { dao.restoreStatement(it) }
+        for (id in ids) {
+            val s = byId[id] ?: continue
+            dao.setSmsResult(s.id, s.status, s.bank, s.ruleId, s.note)
+            dao.clearReadings(s.id)
+            pendingOtp.remove(s.id)
+        }
+    }
+
+    private suspend fun holdGroup(ids: List<Long>, before: List<ReadingGuard.Line>, after: List<ReadingGuard.Line>, now: Long, heldAgain: MutableSet<Long>) {
+        val first = ids.minOrNull() ?: return
+        heldAgain += first
+        dao.insertReading(
+            SmsReadingEntity(
+                smsId = first, engineVersion = SmsParser.ENGINE_VERSION, createdAt = now,
+                keptSummary = ReadingGuard.describe(before),
+                newSummary = ReadingGuard.describe(after) + ReadingGuard.changedFields(before, after).let { if (it.isEmpty()) "" else " (changes: " + it.joinToString(", ") + ")" },
+            ),
+        )
+    }
+
+    private fun queueGuardReport(
+        sms: SmsEntity?, before: List<ReReadGuard.Row>, after: List<ReReadGuard.Row>, d: ReReadGuard.Decision, ctx: ReReadGuard.Context,
+        aliasTargets: Set<String>, failure: String? = null,
+    ) {
+        val sm = sms ?: return
+        val kind = if (d is ReReadGuard.Decision.Keep && !d.review && d.reason == ReReadGuard.Reason.SOFT) {
+            "softchange:" + ReReadGuard.changedFields(before, after).joinToString(",").take(60)
+        } else ReReadGuard.outcomeKind(d, failure)
+        val rule = sm.ruleId?.let { if (it.startsWith("pack:") || it.startsWith("auto-")) it else null }
+        val extra = ReReadGuard.reportFields(
+            before, after, d, ctx, aliasTarget = before.any { it.cardKey in aliasTargets }, source = sm.source, rule = rule,
+        ) + (if (failure != null) listOf("vf" to failure) else emptyList())
+        guardOut += GuardReport(sm, kind, extra)
+    }
+
+    /**
+     * 2.9.1 re-read guard (spec: change logs 6 Dec 11-30, 12-15, 13-30, 14-00, 15-00, 19-30; 7 Dec 00-30, 05-00).
+     * For every message (two messages tied by pairing are one group) the stored reading is compared with the new one by
+     * ReReadGuard.decide: proven cases are applied, everything else is put back exactly as it was and held (or kept silently for
+     * date / merchant only). Applied changes then pass card steps (planned and checked first) and a self-check of the stored rows;
+     * a group that fails is rolled back and held. A failure after a card merge was written rolls back the whole re-read
+     * ([GuardRollback]); [cardSteps] false is the second run without merges.
      */
     private suspend fun guardChanges(
         all: List<SmsEntity>, oldTxns: Map<Long, List<TransactionEntity>>, oldStmts: Map<Long, List<StatementEntity>>,
+        oldCards: List<CardEntity>, cardSteps: Boolean,
     ) {
         val now = System.currentTimeMillis()
         val newTxns = dao.allTxns().filter { it.smsId != null && !it.inferred }.groupBy { it.smsId!! }
@@ -518,80 +632,186 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
             t.pairedSmsId?.let { parent.putIfAbsent(it, it); union(owner, it) }
         }
         val byId = all.associateBy { it.id }
+        val oldCardByKey = oldCards.associateBy { it.cardKey }
+        val cardsNow = dao.allCards()
+        val cardByKey = cardsNow.associateBy { it.cardKey }
+        // Known bank = a built-in or rules-file bank name. A name you typed for a sender is not one (2.9.1, 6 Dec 11-30 point 2).
+        val knownNames = (BankRules.banks.map { it.name } + com.uaefinancial.tracker.parser.GlobalBanks.all().map { it.name })
+            .map { it.trim().lowercase() }.toSet()
+        val knownBank: (String) -> Boolean = { it.trim().lowercase() in knownNames }
+        val digitKeysByBank = (oldCards + cardsNow).map { it.cardKey }.distinct()
+            .filter { com.uaefinancial.tracker.core.CardKeys.formOf(it) == com.uaefinancial.tracker.core.CardKeys.Form.DIGITS }
+            .groupBy { com.uaefinancial.tracker.core.CardKeys.bankOf(it) }
+        val aliasTargets = dao.cardAliases().map { it.toKey }.toSet()
         // 2.9: the review list is rebuilt on every re-read. A card is only kept when this pass holds the message again.
         val heldAgain = HashSet<Long>()
+        val applied = mutableListOf<Applied>()
+        val typeMoves = mutableListOf<ReReadGuard.TypeMove>()
         val groups = (oldTxns.keys + oldStmts.keys + newTxns.keys + newStmts.keys).filter { it in byId }.groupBy { find(it) }
         for ((_, ids) in groups) {
             val ot = ids.flatMap { oldTxns[it].orEmpty() }; val os = ids.flatMap { oldStmts[it].orEmpty() }
-            val before = linesOf(ot, os)
+            val before = rowsOf(ot, os, oldCardByKey)
             if (before.isEmpty()) continue
             val nt = ids.flatMap { newTxns[it].orEmpty() }; val ns = ids.flatMap { newStmts[it].orEmpty() }
-            val after = linesOf(nt, ns)
-            // Nothing differs any more: a card held by an earlier re-read is stale (for example the rules file now applies it).
-            if (!ReadingGuard.isMaterial(before, after)) { for (id in ids) dao.clearReadings(id); continue }
-            // 2.8 `applyKeyChangeFor` (spec 9): for a listed bank, a re-read that moves the same money to another card or
-            // account key is applied; the old card's history and your settings for it move to the new key.
-            val firstBank = ids.minOrNull()?.let { byId[it] }?.bank?.trim()?.lowercase()
-            if (firstBank != null && (firstBank in com.uaefinancial.tracker.parser.ReadingPolicy.keyChangeBanks || ReadingGuard.allBanksUnknown(before))) {
-                val pairs = ReadingGuard.keyChanges(before, after)
-                if (pairs != null) {
-                    for ((o, n) in pairs.distinct()) if (o != n) moveCardKey(o, n)
-                    val shown = byId[ids.minOrNull()!!]?.bank?.trim() ?: firstBank
-                    keyChangesByBank[shown] = (keyChangesByBank[shown] ?: 0) + 1
-                    for (id in ids) dao.clearReadings(id)   // the change is applied: a card held earlier for it is no longer needed
-                    continue
-                }
-            }
-            // 2.9 `ext.readingPolicy.heldPolicy`: the rules file says what to do with a held re-read whose changed fields are
-            // only card, bank label, date/time or merchant. Money fields never match. "apply" takes the new reading, "keep" keeps yours.
-            val policyFields = ReadingGuard.changedFields(before, after).map { it.replace(' ', '-') }.toSet()
-            val policy = if (after.isNotEmpty() && firstBank != null) com.uaefinancial.tracker.parser.ReadingPolicy.heldAction(firstBank, policyFields) else null
-            if (policy == "apply") {
-                val pairs = ReadingGuard.keyChanges(before, after)
-                if (pairs != null) {
-                    for ((o, n) in pairs.distinct()) if (o != n) moveCardKey(o, n)
-                    for (id in ids) dao.clearReadings(id)
-                    continue
-                }
-                if (ReadingGuard.isSoftOnly(before, after)) { for (id in ids) dao.clearReadings(id); continue }
-            }
-            // Same money, only date/time or merchant text differs: keep what you have, silently, no review card.
+            val after = rowsOf(nt, ns, cardByKey)
             val firstSms = ids.minOrNull()?.let { byId[it] }
-            val applyNewForBank = firstSms?.bank?.trim()?.lowercase()?.let { it in com.uaefinancial.tracker.parser.ReadingPolicy.softNewBanks } == true
-            // A re-read that finds nothing any more keeps the reading you have, without a review card (nothing is lost).
-            val silent = (!applyNewForBank && ReadingGuard.keepOldSilently(before, after)) || after.isEmpty() || policy == "keep"
-            // The accuracy check is told about every change the re-read wanted to make (masked shape + which fields only).
-            firstSms?.let { sm ->
-                val ch = ReadingGuard.changedFields(before, after).joinToString(",").replace(" ", "-").take(60)
-                val kindOut = if (ReadingGuard.isSoftOnly(before, after)) "softchange:$ch" else "held:$ch"
-                lastReadingChanged++
-                runCatching { onShape?.invoke(sm.sender, sm.bank, sm.body, kindOut, null) }
+            val firstBank = firstSms?.bank?.trim()?.lowercase()
+            val metas = ids.mapNotNull { readMeta[it] }
+            val ctx = ReReadGuard.Context(
+                knownBank = knownBank,
+                messages = ids.size,
+                verifiedRule = metas.isNotEmpty() && metas.size == ids.size && metas.all { it.verifiedRule },
+                assumedKey = metas.any { it.assumedKey },
+                newCardType = metas.map { it.cardType }.distinct().singleOrNull().orEmpty(),
+                bankKeys = after.flatMap { digitKeysByBank[it.bank].orEmpty() }.toSet(),
+                keyChangeBank = firstBank != null && firstBank in com.uaefinancial.tracker.parser.ReadingPolicy.keyChangeBanks,
+                heldAction = { f -> if (firstBank != null && after.isNotEmpty()) com.uaefinancial.tracker.parser.ReadingPolicy.heldAction(firstBank, f) else null },
+                softNewBank = firstBank != null && firstBank in com.uaefinancial.tracker.parser.ReadingPolicy.softNewBanks,
+            )
+            val d = ReReadGuard.decide(before, after, ctx)
+            ReReadGuard.typeMoveOf(before, after, ctx, d)?.let { typeMoves += it }
+            when (d) {
+                // Nothing differs any more: a card held by an earlier re-read is stale (for example the rules file now applies it).
+                ReReadGuard.Decision.Unchanged -> for (id in ids) dao.clearReadings(id)
+                is ReReadGuard.Decision.Apply -> {
+                    // The date is a money field: the stored date and time stay unless the rules file said otherwise.
+                    if (d.keepOldTime) {
+                        val o = ot.sortedWith(compareBy({ it.type }, { it.amountMinor }, { it.currency }, { it.timestamp }))
+                        val n = nt.sortedWith(compareBy({ it.type }, { it.amountMinor }, { it.currency }, { it.timestamp }))
+                        if (o.size == n.size) for ((x, y) in o.zip(n)) if (x.timestamp != y.timestamp) dao.setTxnTimestamp(y.id, x.timestamp)
+                    }
+                    applied += Applied(ids, ot, os, before, after, d, ctx, firstSms)
+                }
+                is ReReadGuard.Decision.Keep -> {
+                    readingChangedPass++
+                    queueGuardReport(firstSms, before, after, d, ctx, aliasTargets)
+                    restoreGroup(ids, byId, ot, os)
+                    if (d.review) holdGroup(ids, linesOf(ot, os), linesOf(nt, ns), now, heldAgain)
+                }
             }
-            // Same money and the old reading had no merchant: the new reading just fills it in.
-            if (!silent && ReadingGuard.isSoftOnly(before, after)) continue
-            // Put the old reading back exactly as it was, for every message in the group.
-            for (id in ids) { dao.deleteTxnsForSms(id); dao.deleteStatementsForSms(id) }
-            ot.forEach { dao.restoreTxn(it) }
-            os.forEach { dao.restoreStatement(it) }
-            for (id in ids) {
-                val s = byId[id] ?: continue
-                dao.setSmsResult(s.id, s.status, s.bank, s.ruleId, s.note)
-                dao.clearReadings(s.id)
-                pendingOtp.remove(s.id)
+        }
+
+        // Card steps, planned and checked before anything is written; groups that fail are rolled back and held, then plan again.
+        var pending = applied.toList()
+        var plan = ReReadGuard.Plan(emptyList(), emptyMap(), emptySet())
+        val failed = HashMap<Applied, String>()
+        for (round in 0 until 8) {
+            val infos = dao.allCards().associate { c ->
+                c.cardKey to ReReadGuard.CardInfo(
+                    existedBefore = c.cardKey in oldCardByKey, counted = c.countInSpending,
+                    rows = dao.countTxnsForCard(c.cardKey) + dao.countStatementsForCard(c.cardKey), type = c.cardType,
+                )
             }
-            val first = ids.minOrNull() ?: continue
-            if (silent) continue
-            heldAgain += first
-            dao.insertReading(
-                SmsReadingEntity(
-                    smsId = first, engineVersion = SmsParser.ENGINE_VERSION, createdAt = now,
-                    keptSummary = ReadingGuard.describe(before),
-                    newSummary = ReadingGuard.describe(after) + ReadingGuard.changedFields(before, after).let { if (it.isEmpty()) "" else " (changes: " + it.joinToString(", ") + ")" },
+            val moves = pending.flatMap { it.decision.moves }
+            plan = if (cardSteps) ReReadGuard.planCardSteps(moves, infos) else ReReadGuard.Plan(emptyList(), infos.mapValues { it.value.counted }, moves.filter { it.op == ReReadGuard.CardOp.ALIAS || it.op == ReReadGuard.CardOp.MERGE }.toSet())
+            val target = plan.steps.filter { it.op != ReReadGuard.CardOp.RETIRE_IF_EMPTY }.associate { it.from to it.to }
+            val gone = plan.steps.map { it.from }.toSet()
+            val bad = HashMap<Applied, String>()
+            val cardsRound = cardByKeyNow()
+            for (g in pending) {
+                if (g.decision.moves.any { it in plan.refused }) { bad[g] = "merge-refused"; continue }
+                val stored = rowsOf(g.ids.flatMap { dao.txnsForSmsNow(it) }, g.ids.flatMap { dao.statementsForSmsNow(it) }, cardsRound)
+                    .map { r -> val k = target[r.cardKey] ?: r.cardKey; r.copy(cardKey = k, counted = if (k.isBlank()) true else plan.counted[k] ?: r.counted) }
+                val expected = g.after.map { r -> r.copy(cardKey = target[r.cardKey] ?: r.cardKey) }
+                ReReadGuard.verify(g.before, stored, g.decision, expected) { k -> k in infos && k !in gone }?.let { bad[g] = it }
+            }
+            if (bad.isEmpty()) break
+            for ((g, why) in bad) {
+                failed[g] = why
+                restoreGroup(g.ids, byId, g.ot, g.os)
+                holdGroup(g.ids, linesOf(g.ot, g.os), linesOf(g.ids.flatMap { newTxns[it].orEmpty() }, g.ids.flatMap { newStmts[it].orEmpty() }), now, heldAgain)
+            }
+            pending = pending.filter { it !in bad }
+            if (round == 7) { for (g in pending) { failed[g] = "unsettled"; restoreGroup(g.ids, byId, g.ot, g.os) }; pending = emptyList(); plan = ReReadGuard.Plan(emptyList(), emptyMap(), emptySet()) }
+        }
+
+        // Write the card steps.
+        for (s in plan.steps) when (s.op) {
+            ReReadGuard.CardOp.RETIRE_IF_EMPTY -> retireEmptyCard(s.from, s.to, toIsNew = s.to !in oldCardByKey)
+            ReReadGuard.CardOp.ALIAS, ReReadGuard.CardOp.MERGE -> moveCardKey(s.from, s.to)
+            ReReadGuard.CardOp.NONE -> Unit
+        }
+
+        // Self-check on the stored rows (item 3): money, direction, date, type, key, no duplicate, no orphan, totals.
+        val cardsAfter = cardByKeyNow()
+        for (g in pending) {
+            val stored = rowsOf(g.ids.flatMap { dao.txnsForSmsNow(it) }, g.ids.flatMap { dao.statementsForSmsNow(it) }, cardsAfter)
+            val target = plan.steps.filter { it.op != ReReadGuard.CardOp.RETIRE_IF_EMPTY }.associate { it.from to it.to }
+            val expected = g.after.map { r -> r.copy(cardKey = target[r.cardKey] ?: r.cardKey) }
+            val why = ReReadGuard.verify(g.before, stored, g.decision, expected) { k -> k in cardsAfter } ?: continue
+            if (plan.steps.isNotEmpty()) throw GuardRollback("self-check failed after a card step: $why")
+            failed[g] = why
+            restoreGroup(g.ids, byId, g.ot, g.os)
+            holdGroup(g.ids, linesOf(g.ot, g.os), linesOf(g.ids.flatMap { newTxns[it].orEmpty() }, g.ids.flatMap { newStmts[it].orEmpty() }), now, heldAgain)
+        }
+        for ((g, why) in failed) {
+            readingChangedPass++
+            queueGuardReport(g.sms, g.before, g.after, g.decision, g.ctx, aliasTargets, failure = why)
+        }
+        for (g in pending) if (g !in failed) {
+            readingChangedPass++
+            for (id in g.ids) dao.clearReadings(id)   // the change is applied: a card held earlier for it is no longer needed
+            if ("card-or-account" in g.decision.changes || "bank" in g.decision.changes) {
+                val shown = g.sms?.bank?.trim() ?: continue
+                keyChangesByBank[shown] = (keyChangesByBank[shown] ?: 0) + 1
+            }
+            queueGuardReport(g.sms, g.before, g.after, g.decision, g.ctx, aliasTargets)
+        }
+
+        // Card type corrected by a gate-passed rule (item 6): only when every message on that card now reads the new type.
+        // The counted setting is never touched, so no total moves.
+        for ((key, moves) in typeMoves.groupBy { it.key }) {
+            val to = moves.map { it.to }.distinct().singleOrNull() ?: continue
+            val card = dao.allCards().firstOrNull { it.cardKey == key } ?: continue
+            if (card.cardType != moves.first().from) continue
+            val smsOnCard = dao.allTxns().filter { it.cardKey == key }.mapNotNull { it.smsId } + dao.allStatements().filter { it.cardKey == key && it.smsId > 0 }.map { it.smsId }
+            if (smsOnCard.isEmpty() || smsOnCard.any { readMeta[it]?.cardType != to }) continue
+            dao.updateCard(card.copy(cardType = to))
+            guardEvents += "event:card-type|bank=${card.bank.trim()}|from=${moves.first().from}|to=$to" to "card-type|${card.bank.trim()}|${moves.first().from}|$to|${SmsParser.ENGINE_VERSION}"
+        }
+
+        // No orphan card (item 3): a card this re-read created that ends with nothing on it is removed (it holds no setting of yours).
+        for (c in dao.allCards()) if (c.cardKey !in oldCardByKey &&
+            dao.countTxnsForCard(c.cardKey) == 0 && dao.countStatementsForCard(c.cardKey) == 0 &&
+            dao.countPlansForCard(c.cardKey) == 0 && dao.countFixedForCard(c.cardKey) == 0 && dao.countCounterpartyForCard(c.cardKey) == 0 &&
+            dao.cardAliases().none { it.toKey == c.cardKey }
+        ) dao.deleteCard(c.cardKey)
+
+        // 2.9: a card from an earlier re-read that this pass did not hold again is stale (applied, now equal, hidden, or removed).
+        for (h in dao.heldReadingsNow()) if (h.smsId !in heldAgain) dao.clearReadings(h.smsId)
+    }
+
+    private suspend fun cardByKeyNow(): Map<String, CardEntity> = dao.allCards().associateBy { it.cardKey }
+
+    /**
+     * 2.9.1: the same card under a better bank label ("Other ·1234" read as "CBD ·1234"), and the old card has nothing left on it:
+     * your plans, fixed payments and transfer links move over, the old card goes. A card this re-read created takes the settings
+     * you gave the old one; a card you already had keeps its own. No alias is recorded: a later message from another unknown
+     * sender with the same digits is never filed under this bank by the app.
+     */
+    private suspend fun retireEmptyCard(from: String, to: String, toIsNew: Boolean) {
+        val cards = dao.allCards()
+        val old = cards.firstOrNull { it.cardKey == from } ?: return
+        val new = cards.firstOrNull { it.cardKey == to } ?: return
+        if (dao.countTxnsForCard(from) != 0 || dao.countStatementsForCard(from) != 0) return
+        if (toIsNew) {
+            dao.updateCard(
+                new.copy(
+                    nickname = old.nickname ?: new.nickname, creditLimitMinor = old.creditLimitMinor ?: new.creditLimitMinor,
+                    statementDay = old.statementDay ?: new.statementDay, dueDay = old.dueDay ?: new.dueDay,
+                    themeKey = old.themeKey ?: new.themeKey, owner = old.owner ?: new.owner,
+                    countInSpending = old.countInSpending, remindersEnabled = old.remindersEnabled, sortOrder = old.sortOrder,
+                    archived = old.archived,
+                    statementAvailMinor = old.statementAvailMinor ?: new.statementAvailMinor,
+                    statementAvailEpochDay = old.statementAvailEpochDay ?: new.statementAvailEpochDay,
                 ),
             )
         }
-        // 2.9: a card from an earlier re-read that this pass did not hold again is stale (applied, now equal, hidden, or removed).
-        for (h in dao.heldReadingsNow()) if (h.smsId !in heldAgain) dao.clearReadings(h.smsId)
+        dao.moveCounterparty(from, to)
+        dao.movePlans(from, to)
+        dao.moveFixedPayments(from, to)
+        dao.repointAliases(from, to)
+        dao.deleteCard(from)
     }
 
     /** Key changes applied during the current re-read, by bank (reported as `event:key-change` once it ends). */
@@ -608,7 +828,7 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
         val new = cards.firstOrNull { it.cardKey == to }
         if (old == null) { dao.insertCardAlias(CardAliasEntity(from, to)); return }
         if (new == null) {
-            dao.insertCard(old.copy(cardKey = to, last4 = to.substringAfterLast(" ·", "").takeIf { it.isNotBlank() && it != "????" } ?: old.last4))
+            dao.insertCard(old.copy(cardKey = to, last4 = com.uaefinancial.tracker.core.CardKeys.last4Of(to)))
         } else {
             dao.updateCard(
                 new.copy(
@@ -829,8 +1049,9 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
         true
     }
 
-    private suspend fun ensureCard(key: String, bank: String, last4: String?, type: CardType) {
-        dao.insertCard(CardEntity(key, bank, last4, type.dbName(), Spending.defaultCountInSpending(type)))
+    /** [nickname] (2.9.1): the product a rule names ("Tabby Card") is shown as the card's name; an existing card keeps yours. */
+    private suspend fun ensureCard(key: String, bank: String, last4: String?, type: CardType, nickname: String? = null) {
+        dao.insertCard(CardEntity(key, bank, last4, type.dbName(), Spending.defaultCountInSpending(type), nickname = nickname))
     }
 
     /**
@@ -861,11 +1082,16 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
             dao.setSmsResult(smsId, SmsStatus.FAILED, t.bank, r.ruleId, "The amount looked wrong")
             return IngestOutcome.FAILED
         }
+        // 2.9.1: a rule that names a product instead of digits ("Tabby Card") files the reading under that product's own key,
+        // never under the bank's shared "Bank ·????" key and never under an account the app would assume.
+        val product = if (placement == null && t.cardLast4 == null) SmsParser.packRuleById(r.ruleId)?.productName else null
+        // 2.9.1: true when the card or account below is filled in by the app, not read from the message (the re-read guard holds those).
+        var assumedKey = placement != null
         // The SMS doesn't name the account (e.g. some bill payments): use your only account at that bank.
         if (placement != null) {
             t = t.copy(cardLast4 = placement.last4, cardType = CardType.ACCOUNT, timestamp = placement.timestamp)
-        } else if (t.cardLast4 == null && t.accountNotNamed) {
-            dao.cardsOfBank(t.bank, CardTypes.ACCOUNT).singleOrNull()?.let { t = t.copy(cardLast4 = it.last4, cardType = CardType.ACCOUNT) }
+        } else if (t.cardLast4 == null && t.accountNotNamed && product == null) {
+            dao.cardsOfBank(t.bank, CardTypes.ACCOUNT).singleOrNull()?.let { t = t.copy(cardLast4 = it.last4, cardType = CardType.ACCOUNT); if (it.last4 != null) assumedKey = true }
         }
         // No pattern found a merchant (it would read "Card purchase"): the small on-device reader may fill it, only with words that
         // are in the message, and the row is marked "Check this" so you confirm it. Never for a rule-read or fixed transaction.
@@ -888,6 +1114,7 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
             if (keys.size == 1) {
                 val c = dao.allCards().firstOrNull { it.cardKey == keys[0] }
                 t = t.copy(cardLast4 = c?.last4, cardType = CardType.ACCOUNT)
+                assumedKey = true
             } else if (pairOnly) {
                 dao.setSmsResult(smsId, SmsStatus.TRANSACTION, t.bank, r.ruleId, "Already counted from the debit message")
                 return IngestOutcome.DUPLICATE
@@ -899,23 +1126,20 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
         }
         // A card payment that doesn't say which card ("You have made a credit repayment of AED 80.74"): your only
         // credit card at that bank, if you have exactly one.
-        if (t.cardLast4 == null && t.type == TxnType.PAYMENT && t.cardType == CardType.CREDIT) {
-            dao.cardsOfBank(t.bank, CardTypes.CREDIT).singleOrNull()?.last4?.let { t = t.copy(cardLast4 = it) }
+        if (t.cardLast4 == null && t.type == TxnType.PAYMENT && t.cardType == CardType.CREDIT && product == null) {
+            dao.cardsOfBank(t.bank, CardTypes.CREDIT).singleOrNull()?.last4?.let { t = t.copy(cardLast4 = it); assumedKey = true }
         }
         // No card/account number: bank-account money goes on a "Bank ·????" account (not counted as spending by
         // default); anything else has no card, like a typed entry.
         // If the message doesn't name the account but you have exactly one account at that bank, it is that one
         // (no second "Bank ·????" account).
-        if (t.cardLast4 == null && (t.accountNotNamed || t.cardType == CardType.ACCOUNT)) {
-            dao.cardsOfBank(t.bank, CardTypes.ACCOUNT).singleOrNull { it.last4 != null }?.last4?.let { t = t.copy(cardLast4 = it) }
+        if (t.cardLast4 == null && (t.accountNotNamed || t.cardType == CardType.ACCOUNT) && product == null) {
+            dao.cardsOfBank(t.bank, CardTypes.ACCOUNT).singleOrNull { it.last4 != null }?.last4?.let { t = t.copy(cardLast4 = it); assumedKey = true }
         }
-        val rawKey = when {
-            t.cardLast4 != null -> cardKeyOf(t.bank, t.cardLast4)
-            t.accountNotNamed || t.cardType == CardType.ACCOUNT -> cardKeyOf(t.bank, null)
-            else -> null
-        }
+        val rawKey = com.uaefinancial.tracker.core.CardKeys.forReading(t.bank, t.cardLast4, product, t.accountNotNamed || t.cardType == CardType.ACCOUNT)
         val key = rawKey?.let { canonicalKey(it) }
-        if (key != null) ensureCard(key, t.bank, t.cardLast4, t.cardType)
+        if (key != null) ensureCard(key, t.bank, t.cardLast4, t.cardType, nickname = product)
+        if (reparsing) readMeta[smsId] = ReadMeta(t.cardType.dbName(), assumedKey, SmsParser.packRuleById(r.ruleId)?.verifiedCorrection == true)
         val card = key?.let { k -> dao.allCards().firstOrNull { it.cardKey == k } }
         val aed = Money.toAedMinor(t.amount, t.currency, rates)
         val amountMinor = Money.toMinor(t.amount)
@@ -1198,6 +1422,7 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
     private suspend fun storeStatement(smsId: Long, receivedAt: Long, s: ParsedStatement, ruleId: String?): IngestOutcome {
         val key = canonicalKey(cardKeyOf(s.bank, s.cardLast4))
         ensureCard(key, s.bank, s.cardLast4, s.cardType)
+        if (reparsing) readMeta[smsId] = ReadMeta(s.cardType.dbName(), false, SmsParser.packRuleById(ruleId)?.verifiedCorrection == true)
         dao.insertStatement(
             StatementEntity(
                 smsId = smsId, receivedAt = receivedAt, bank = s.bank, cardLast4 = s.cardLast4, cardKey = key,
