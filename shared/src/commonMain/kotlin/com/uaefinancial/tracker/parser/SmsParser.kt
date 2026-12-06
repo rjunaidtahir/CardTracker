@@ -477,6 +477,54 @@ object SmsParser {
 
     fun looksFinancial(text: String): Boolean = looksFinancial.containsMatchIn(text)
 
+    /** Reason text for a message kept in Needs review because its currency is not on the app's list (2.9.1, item 11). */
+    const val CURRENCY_NOT_RECOGNISED = "Currency not recognised"
+
+    private fun unknownCurrencyFailed(bank: String, code: String) =
+        ParseResult.Failed(bank, "$CURRENCY_NOT_RECOGNISED ($code)", Stage.UNKNOWN_CURRENCY, null, unknownCurrency = code)
+
+    /** Capital words that stand next to numbers in bank messages and are not currencies (never reported as an unknown code). */
+    private val notCurrencyWords = setOf(
+        "REF", "UPI", "ATM", "POS", "PIN", "OTP", "TXN", "TRN", "TRX", "RRN", "UTR", "MID", "TID", "SMS", "CVV", "EMI", "VAT", "TAX",
+        "ACC", "ACT", "CIF", "PAN", "KYC", "CRN", "CHQ", "BAL", "AMT", "AVL", "LMT", "LIM", "DUE", "MIN", "MAX", "QTY", "NOS", "PCS",
+        "FOR", "THE", "AND", "YOU", "ARE", "WAS", "HAS", "NOW", "NEW", "GET", "OFF", "TOP", "ANY", "ALL", "OUR", "DAY", "APP", "WEB",
+        "WWW", "NET", "PLC", "LLC", "LTD", "INC", "EXT", "TEL", "FAX", "MOB", "IVR", "VIA", "PER", "NOT", "CAN", "MAY", "OUT", "TRY",
+        "JAN", "FEB", "MAR", "APR", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC", "MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN",
+        "GMT", "UTC", "GST", "IST", "PST", "EST", "KM", "KMS", "SQM", "KGS", "LTR", "MBS", "GBS", "PTS", "PNT", "NUM", "SEQ", "SRN",
+    )
+    /** A money verb: needed before a plain whole number ("XYZ 500") counts as an amount; "XYZ 500.00" and "XYZ 1,500" need none. */
+    private val moneyVerb = Regex(
+        """\b(?:debited|credited|spent|purchase[ds]?|withdrawn|withdrawal|paid|payment|transferr?ed|transfer|deducted|refund(?:ed)?|charged|received|sent|amount|amt)\b""",
+        RegexOption.IGNORE_CASE,
+    )
+    private const val AMT_SHAPED = """\d{1,3}(?:,\d{3})+(?:\.\d{1,3})?|\d+[.,]\d{2,3}"""
+    private val codeThenAmount = Regex("""(?<![A-Za-z])([A-Z]{3})\.?\s?($AMT_SHAPED|\d{1,9})(?![.,]?\d)""")
+    private val amountThenCode = Regex("""(?<![\d.,])($AMT_SHAPED|\d{1,9})\s?([A-Z]{3})(?![A-Za-z])""")
+    /** Currency signs (Unicode block "Currency Symbols" and the older signs) that the currency list does not name. */
+    private val signThenAmount = Regex("""([₠-⃏¢-¥֏؋৲৳૱௹฿៛﷼])\s?\d|\d\s?([₠-⃏¢-¥֏؋৲৳૱௹฿៛﷼])""")
+
+    /**
+     * 2.9.1 (item 11): the first currency code or sign written next to an amount that is NOT on the app's currency list, or null.
+     * A code is three capital letters (not a known code, not a mask like XXX, not a common capital word such as REF or UPI) next to
+     * an amount with decimals or thousands ("XYZ 1,234.50", "99.00 XYZ"), or next to a whole number when the message has a money
+     * verb ("XYZ 500 debited"). A sign is any currency sign the list does not know, reported as its code point ("U+20BD").
+     */
+    fun unknownCurrencyIn(text: String): String? {
+        fun codeOk(c: String) = !Currencies.isCode(c) && c !in notCurrencyWords && !c.contains("XX") && Currencies.codeFor(c, homeCurrency) == null
+        fun amountOk(a: String) = a.contains('.') || a.contains(',') || moneyVerb.containsMatchIn(text)
+        val hits = mutableListOf<Pair<Int, String>>()
+        codeThenAmount.findAll(text).firstOrNull { codeOk(it.groupValues[1]) && amountOk(it.groupValues[2]) }?.let { hits += it.range.first to it.groupValues[1] }
+        amountThenCode.findAll(text).firstOrNull { codeOk(it.groupValues[2]) && amountOk(it.groupValues[1]) }?.let { hits += it.range.first to it.groupValues[2] }
+        signThenAmount.findAll(text).firstOrNull { m ->
+            val sign = m.groupValues[1].ifEmpty { m.groupValues[2] }
+            Currencies.codeFor(sign, homeCurrency) == null
+        }?.let { m ->
+            val sign = m.groupValues[1].ifEmpty { m.groupValues[2] }
+            hits += m.range.first to "U+" + sign[0].code.toString(16).uppercase().padStart(4, '0')
+        }
+        return hits.minByOrNull { it.first }?.second
+    }
+
     /** The ISO code for a currency as written ("Dhs" → AED, "US$" → USD, "\$" → your dollar or USD); unknown ones upper-cased. */
     fun normalizeCurrency(raw: String?): String {
         val c = raw?.trim().orEmpty()
@@ -534,9 +582,19 @@ object SmsParser {
             return ParseResult.Ignored(cb.bank.name, it.first.label, it.first.store)
         }
         packIgnoreFor(cb.bank.name, text)?.let { return ParseResult.Ignored(cb.bank.name, it.label, it.store, fromPack = true) }
-        if (!looksFinancial.containsMatchIn(text)) return ParseResult.Ignored(cb.bank.name, "Informational (no amount)")
+        // 2.9.1 (item 11): an amount next to a currency code or sign the app does not know is never hidden: it stays in Needs
+        // review with the missing piece named, and the code (public: 3 letters, or the sign's code point) goes in the report.
+        val unknownCur = unknownCurrencyIn(text)
+        if (!looksFinancial.containsMatchIn(text)) {
+            if (unknownCur != null) return unknownCurrencyFailed(cb.bank.name, unknownCur)
+            return ParseResult.Ignored(cb.bank.name, "Informational (no amount)")
+        }
         // No bank rule: let the smart reader try, by the message's wording.
-        runCatching { SmartParser.read(cb.bank.name, text, receivedAt, zone) }.getOrNull()?.let { return it }
+        runCatching { SmartParser.read(cb.bank.name, text, receivedAt, zone) }.getOrNull()?.let {
+            // The smart reader saw only the known-currency amounts (a balance, say) and would hide the message: not with an unknown code in it.
+            if (it is ParseResult.Ignored && unknownCur != null) return unknownCurrencyFailed(cb.bank.name, unknownCur)
+            return it
+        }
         // Still nothing: a statement / payment-due notice worded unlike any rule. The role reader labels each amount and date
         // by the words around it; it answers only when it is confident of both the statement amount and the due date.
         runCatching { com.uaefinancial.tracker.intel.RoleReader.readStatement(cb.bank.name, text, zone) }.getOrNull()?.let { return it }

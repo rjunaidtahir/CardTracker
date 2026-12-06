@@ -130,7 +130,11 @@ sealed interface ParseResult {
     /** [store] = false: don't keep this SMS at all (OTP). [fromPack]: the ignore came from the signed rules file. */
     data class Ignored(val bank: String, val reason: String, val store: Boolean = true, val fromPack: Boolean = false) : ParseResult
     /** [stage] (2.8): why it could not be read ([Stage]); [fieldsRead]: letters of the fields that WERE found (A C D K M T B). */
-    data class Failed(val bank: String, val reason: String, val stage: String? = null, val fieldsRead: String? = null) : ParseResult
+    data class Failed(
+        val bank: String, val reason: String, val stage: String? = null, val fieldsRead: String? = null,
+        /** 2.9.1: the currency code (or "U+XXXX" for a sign) written next to an amount that the app does not know ([Stage.UNKNOWN_CURRENCY]). */
+        val unknownCurrency: String? = null,
+    ) : ParseResult
     data object NotBank : ParseResult
 }
 
@@ -155,5 +159,7 @@ object Stage {
     const val MASK_UNSAFE = "MASK_UNSAFE"
     const val SANITY = "SANITY"
     const val NEEDS_TWIN = "NEEDS_TWIN"
+    /** 2.9.1: an amount next to a currency code or sign that is not on the app's list (the code is reported as `cu=`). */
+    const val UNKNOWN_CURRENCY = "UNKNOWN_CURRENCY"
     const val UNKNOWN = "UNKNOWN"
 }

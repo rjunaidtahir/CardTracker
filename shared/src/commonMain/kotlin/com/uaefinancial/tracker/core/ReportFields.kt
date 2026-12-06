@@ -12,7 +12,7 @@ import com.uaefinancial.tracker.parser.SmsParser
  *
  * Keys: sid (stable id = the dedupe hash), pv (rules version), ev (engine version), st (stage), fr (fields read), rule (rule or
  * ignore label hash), sc / len / nb (sender class), ab (attributed bank), amt (amount layout, ask only), w / wc / wsms
- * (wallet, ask only), mg (merge fields), n / cleared / still / held / hidden / merged / seen / confident / review / byBank / day.
+ * (wallet, ask only), cu (2.9.1: currency code or sign not on the list, unread only), mg (merge fields), n / cleared / still / held / hidden / merged / seen / confident / review / byBank / day.
  */
 object ReportFields {
     /** The kind text is posted to a Google Form short-answer field: kept well inside what the form takes. */

@@ -198,7 +198,11 @@ object Learning {
         val parsed = runCatching { SmsParser.parse(sender, body, System.currentTimeMillis()) }.getOrNull()
         val unread = kind == "unread" || kind.startsWith("unread")
         if (unread || "stage" in asked || "fieldsRead" in asked) {
-            (parsed as? com.uaefinancial.tracker.parser.ParseResult.Failed)?.let { f -> out += "st" to (f.stage ?: "UNKNOWN"); out += "fr" to (f.fieldsRead ?: "") }
+            (parsed as? com.uaefinancial.tracker.parser.ParseResult.Failed)?.let { f ->
+                out += "st" to (f.stage ?: "UNKNOWN"); out += "fr" to (f.fieldsRead ?: "")
+                // 2.9.1: the currency code (3 letters) or sign (U+XXXX) that is not on the app's list: public, never message text.
+                f.unknownCurrency?.let { out += "cu" to it }
+            }
             // A message that counts only with its transfer message (needsTwin) and is still waiting for it.
             (parsed as? com.uaefinancial.tracker.parser.ParseResult.Transaction)
                 ?.takeIf { SmsParser.packRuleById(it.ruleId)?.needsTwin == true }?.let { out += "st" to com.uaefinancial.tracker.parser.Stage.NEEDS_TWIN }
