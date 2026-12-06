@@ -1,13 +1,13 @@
 {
-  "lastTimestamp": "2026-12-05T22:17:12",
+  "lastTimestamp": "2026-12-06T06:36:12",
   "lastRun": {
-    "timestamp": "2026-12-05T21:55:00Z",
-    "packVersion": 66,
+    "timestamp": "2026-12-06T07:55:00Z",
+    "packVersion": 67,
     "newRules": 0,
-    "newIgnores": 2,
-    "newWords": 0,
+    "newIgnores": 0,
+    "newWords": 16,
     "sendMore": 0,
-    "note": "RAKBANK minimum-due and CBI overdue-instalment reminders ignored",
-    "commit": "c48a325de1194f99019aea0bcce733d0b3415347"
+    "note": "16 shop-name category words (daily category step 11:23 Dubai); ask kept",
+    "commit": "f327b17287e8de3cb810cd97b2d4056afee80145"
   }
 }

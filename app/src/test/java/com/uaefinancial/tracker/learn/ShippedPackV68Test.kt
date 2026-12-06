@@ -10,8 +10,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
-/** 6 Dec 2026. Pack v67: Emirates NBD "credited to your account no. ... LOCAL TRANSFER; LIV REF" is money in, not a card payment. Values are invented. */
-class ShippedPackV67Test {
+/** 6 Dec 2026. Pack v68: Emirates NBD "credited to your account no. ... LOCAL TRANSFER; LIV REF" is money in, not a card payment. Values are invented. */
+class ShippedPackV68Test {
     private val file = listOf(File("../rules/pack.json"), File("rules/pack.json")).first { it.exists() }
     private val id = "pack:enbd-credited-local-transfer-20261206"
 

@@ -1,5 +1,5 @@
 {
-  "version": 67,
+  "version": 68,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -1155,7 +1155,8 @@
         "SUPER MA",
         "COOP SOCI",
         "AL MADINA HYPER",
-        "ALKHAREES BUTCHERY"
+        "ALKHAREES BUTCHERY",
+        "GEANT EXPRESS"
       ]
     },
     {
@@ -1244,7 +1245,15 @@
         "NAYAAB HAANDI",
         "LENTO FASTFOOD",
         "LA GENTE ROAST",
-        "HEALTHY FARM EATERY"
+        "HEALTHY FARM EATERY",
+        "FALAFEL AL RABIAH",
+        "DRAGON WOKS",
+        "HOUSE OF TEA",
+        "AFRINA IRANIAN",
+        "GALADARI ICE CR",
+        "VANILLA LOVERS",
+        "SWEET LITTLE CAF",
+        "AL REEF LEBANES"
       ]
     },
     {
@@ -1257,7 +1266,8 @@
         "TOLL PLAZA",
         "MAWGIF",
         "VALTRANS",
-        "DTC VIP LIMO"
+        "DTC VIP LIMO",
+        "ROYAL MELODY CAR PARK"
       ]
     },
     {
@@ -1362,7 +1372,8 @@
         "WIZZ AIR",
         "HYATT REGENCY",
         "INTERCONTINENTA",
-        "LANESBOROUGH"
+        "LANESBOROUGH",
+        "ORIENT TRAVEL AND TO"
       ]
     },
     {
@@ -1412,7 +1423,8 @@
         "BSNL",
         "AJMAN SEWERAGE",
         "E& DIGITAL",
-        "SHJ ELEC"
+        "SHJ ELEC",
+        "EMIRATES CENTRAL COOLING"
       ]
     },
     {
@@ -1428,7 +1440,9 @@
         "COCA COLA ARENA",
         "MAGICPLANET",
         "NETEASE INTERACTIVE",
-        "JARGEE ARCADE"
+        "JARGEE ARCADE",
+        "PLAYTOMIC",
+        "CLIP N CLIMB"
       ]
     },
     {
@@ -1457,7 +1471,9 @@
         "MED CEN",
         "YATEEM OPTICIAN",
         "HOLLAND AND BAR",
-        "FAKEEH"
+        "FAKEEH",
+        "DUBAI LIFE PHAR",
+        "DR SIRAJUDDIN"
       ]
     }
   ],
