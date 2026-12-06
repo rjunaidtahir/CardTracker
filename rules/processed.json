@@ -1,13 +1,12 @@
 {
   "lastTimestamp": "2026-12-06T06:36:12",
   "lastRun": {
-    "timestamp": "2026-12-06T07:55:00Z",
-    "packVersion": 67,
-    "newRules": 0,
-    "newIgnores": 0,
-    "newWords": 16,
+    "timestamp": "2026-12-07T00:00:00Z",
+    "packVersion": 69,
+    "newRules": 7,
+    "newIgnores": 4,
+    "newWords": 0,
     "sendMore": 0,
-    "note": "16 shop-name category words (daily category step 11:23 Dubai); ask kept",
-    "commit": "f327b17287e8de3cb810cd97b2d4056afee80145"
+    "note": "Pack v69: nine owner-reviewed candidates (HDFC UPI Amt Sent, ADCB direct debit, CBD debit card, Emirates Islamic double colon, PNB mandate credit, SAB Arabic purchase, ADCB over-limit ignore, card payment reminder ignore, Salik ignore) plus Wio Family advert ignore and PNB UPI merchant read"
   }
 }

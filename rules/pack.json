@@ -1,5 +1,5 @@
 {
-  "version": 68,
+  "version": 69,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -1850,6 +1850,70 @@
         "direction": "IN",
         "fixedMerchant": "Local transfer received",
         "pattern": "{CUR}\\s*{AMOUNT}\\s+has been credited to your account no\\.?\\s+{ACCT}\\s+LOCAL TRANSFER;\\s*LIV REF"
+      },
+      {
+        "bank": "HDFC Bank",
+        "id": "hdfc-upi-amt-sent-account-20261207",
+        "kind": "TRANSACTION",
+        "type": "TRANSFER_OUT",
+        "cardType": "ACCOUNT",
+        "direction": "OUT",
+        "pattern": "Amt Sent\\s+{CUR}\\s*{AMOUNT}\\s+From HDFC Bank A/C\\s+{ACCT}\\s+To\\s+{MERCHANT}\\s+On\\s+\\d{2}-\\d{2}\\s+Ref\\s+\\d+"
+      },
+      {
+        "bank": "ADCB",
+        "id": "adcb-direct-debit-honored-20261207",
+        "kind": "TRANSACTION",
+        "type": "PURCHASE",
+        "cardType": "ACCOUNT",
+        "direction": "OUT",
+        "pattern": "Direct debit payment of\\s+{CUR}\\s*{AMOUNT}\\s+for\\s+{MERCHANT}\\.\\s*has been honou?red\\.\\s*DDA ref:\\s*\\d+"
+      },
+      {
+        "bank": "CBD",
+        "id": "cbd-debit-card-account-debit-20261207",
+        "kind": "TRANSACTION",
+        "type": "PURCHASE",
+        "cardType": "DEBIT",
+        "direction": "OUT",
+        "pattern": "{CUR}\\s*{AMOUNT}\\s+has been debited from account\\s+\\d{4,}\\s+using debit card\\s+{CARD}\\s+at\\s+{MERCHANT}\\s+on\\s+{DATETIME}\\.?\\s*Your balance is\\s+{ANYCUR}\\s*{AVAIL}"
+      },
+      {
+        "bank": "Emirates Islamic",
+        "id": "ei-card-purchase-double-colon-20261207",
+        "kind": "TRANSACTION",
+        "type": "PURCHASE",
+        "cardType": "CREDIT",
+        "direction": "OUT",
+        "pattern": "Credit Card Purchase\\s+Card Ending:\\s*:?\\s*{CARD}\\s+At:\\s*{MERCHANT}\\s+Amount:\\s*{CUR}\\s*{AMOUNT}\\s+Date:\\s*{DATETIME}(?:\\s+Available Limit:\\s*{ANYCUR}\\s*{AVAIL})?"
+      },
+      {
+        "bank": "Punjab National Bank",
+        "id": "pnb-mandate-credit-20261207",
+        "kind": "TRANSACTION",
+        "type": "TRANSFER_IN",
+        "cardType": "ACCOUNT",
+        "direction": "IN",
+        "fixedMerchant": "Mandate transfer received",
+        "pattern": "{CUR}\\s*{AMOUNT}\\s+debited from your a/c\\s+\\S+\\s+in\\s+[A-Za-z][A-Za-z .&]{1,40}?\\s+to credit your a/c\\s+(?=[Xx*\\d-]*\\d{4}\\s)(?<!\\d){ACCT}\\s+with us as per given mandate"
+      },
+      {
+        "bank": "SAB",
+        "id": "sab-online-purchase-card-arabic-20261207",
+        "kind": "TRANSACTION",
+        "type": "PURCHASE",
+        "cardType": "CREDIT",
+        "direction": "OUT",
+        "pattern": "(?<![\\u0600-\\u06FF])شراء\\s+عبر\\s+الإنترنت\\s+باستخدام\\s+بطاقة\\s+[^()]{1,80}?\\(\\s*{CARD}\\s*\\)\\s+بمبلغ\\s+{CUR}\\s*{AMOUNT}\\s+لدى\\s+{MERCHANT}\\s+الرصيد:\\s*{ANYCUR}\\s*{AVAIL}"
+      },
+      {
+        "bank": "Punjab National Bank",
+        "id": "pnb-upi-debit-merchant-20261207",
+        "kind": "TRANSACTION",
+        "type": "PURCHASE",
+        "cardType": "ACCOUNT",
+        "direction": "OUT",
+        "pattern": "A/c\\s+[Xx*]*{CARD}\\s+debited\\s+{CUR}\\s*{AMOUNT}\\s+Dt\\s+\\S+\\s+\\d{1,2}:\\d{2}(?::\\d{2})?\\s*to\\s+{MERCHANT}\\s+thru\\s+UPI:\\d+"
       }
     ],
     "ignore": [
@@ -1882,6 +1946,23 @@
         "label": "Reminder: CBI overdue instalment",
         "bank": "cbi",
         "pattern": "reminder that there is an overdue installment of\\s+[A-Z]{3}\\s*[\\d,.]+\\s+on your account"
+      },
+      {
+        "label": "Notice: ADCB over-limit fee warning",
+        "bank": "adcb",
+        "pattern": "You have exceeded the credit limit on your card,\\s*Over limit fee of\\s*AED\\s*[\\d,.]+\\s*applies\\.\\s*Please make an immediate payment to regularize your card"
+      },
+      {
+        "label": "Reminder: card payment due notice",
+        "pattern": "^Reminder for Credit Card Payment\\s+Card Starting:\\s*\\d{6}\\s+Due Date:\\s*\\d{1,2}/[A-Za-z]{3}/\\d{2,4}\\s+Minimum Amount Due:\\s*AED\\s*[\\d,.]+\\s+Amount to be paid to avoid charges:\\s*AED\\s*[\\d,.]+\\s+Please pay on or before due date to avoid commitment to donate amount\\.?\\s*$"
+      },
+      {
+        "label": "Reminder: Salik outstanding amount",
+        "pattern": "^Your outstanding amount on account\\s+\\d{6,12}\\s+is\\s+AED\\s*[\\d,.]+\\.\\s*Please make the payment before\\s+\\d{1,2}[-/]\\d{1,2}[-/]\\d{2,4}\\s+to avoid violations:?\\s*\\S*\\s*$"
+      },
+      {
+        "label": "Advert: Wio Family Christmas challenge",
+        "pattern": "^Open the door for your family.{0,6}Invite someone to Wio Family today for a chance at\\s+[A-Z]{3}\\s*[\\d,.]+\\.\\s*Complete every Christmas calendar challenge this month for a chance at\\s+[A-Z]{3}\\s*[\\d,.]+\\.?\\s*$"
       }
     ],
     "readingPolicy": {
