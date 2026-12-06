@@ -2,19 +2,34 @@ package com.uaefinancial.tracker.learn
 
 import android.content.Context
 import android.util.Base64
+import androidx.work.BackoffPolicy
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
 import com.uaefinancial.tracker.TrackerApp
+import com.uaefinancial.tracker.core.RulesFetch
 import com.uaefinancial.tracker.data.Prefs
 import com.uaefinancial.tracker.parser.RulesPack
 import com.uaefinancial.tracker.parser.SmsParser
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.KeyFactory
 import java.security.Signature
 import java.security.spec.X509EncodedKeySpec
+import java.util.concurrent.TimeUnit
 
 /**
- * The signed rules file: new banks and reading rules as DATA, downloaded about once a day. The phone checks the file's
+ * The signed rules file: new banks and reading rules as DATA. 2.9.1: looked for in the background about every 6 hours, when
+ * the app is opened and when a message could not be read (both at most every 15 minutes), see RulesFetch. The phone checks the file's
  * signature against the developer's public key built into the app, then validates every rule (RulesPack). A file that
  * fails any check changes nothing; the app keeps what it had. Rules only add formats for their own bank after its
  * built-in rules, so they can never override a verified built-in rule. Removing a rule from the file removes it from
@@ -24,7 +39,8 @@ object RulesUpdater {
     private const val BASE = "https://rjunaidtahir.github.io/CardTracker/"
     /** The developer's public key (ECDSA P-256, X.509). The matching private key never leaves the developer. */
     private const val PUBLIC_KEY = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEDhbE+lYKHG5KTFC2MWDPBZY12aa9pRjnGaPGCSQslRwCQFiQcmx9AopZkleuIJLbOUaTqDgzZ7C1Ba1GefiivQ=="
-    private const val DAY_MS = 24L * 60 * 60 * 1000
+    private const val WORK = "rules-check"
+    private val running = Mutex()
 
     private fun dir(context: Context) = File(context.filesDir, "rules").apply { mkdirs() }
 
@@ -49,21 +65,91 @@ object RulesUpdater {
         }
     }
 
-    /** Looks for a newer rules file if the last look was over a day ago. Quietly does nothing on any problem. */
-    suspend fun checkIfDue(app: TrackerApp, prefs: Prefs) {
-        val now = System.currentTimeMillis()
-        if (now - prefs.lastPackCheck < DAY_MS) return
-        val outcome = runCatching { download(app, prefs) }.getOrNull()
-        if (outcome != null) prefs.lastPackCheck = now // a failed download is tried again at the next start
+    /**
+     * 2.9.1: looks for a newer rules file when [trigger] is due (RulesFetch.shouldCheck: background about every 6 hours, app
+     * opened or an unread message at most every 15 minutes, the "Check now" button always). Fetches only the small pack.sig
+     * first; pack.json only when it changed. Runs on the IO dispatcher (the 2.9 "Check now" button ran the download on the
+     * main thread, so it always failed). Returns null when skipped (not due, or another check is running), else the result.
+     * A failed download does not count as a check, so the next trigger tries again.
+     */
+    suspend fun check(app: TrackerApp, prefs: Prefs, trigger: RulesFetch.Trigger): RulesFetch.Result? = withContext(Dispatchers.IO) {
+        if (!RulesFetch.shouldCheck(trigger, prefs.lastPackCheck, System.currentTimeMillis(), prefs.lastPackAttempt)) {
+            return@withContext null
+        }
+        // One check at a time. The button waits for a running check and then checks itself; any other trigger just skips.
+        if (trigger == RulesFetch.Trigger.MANUAL) running.lock() else if (!running.tryLock()) return@withContext null
+        try {
+            val now = System.currentTimeMillis()
+            // Still due after waiting: a check that just finished may have made this one unnecessary.
+            if (!RulesFetch.shouldCheck(trigger, prefs.lastPackCheck, now, prefs.lastPackAttempt)) return@withContext null
+            prefs.lastPackAttempt = now
+            val outcome = runCatching { download(app, prefs) }.getOrNull()
+            val result = outcome?.result ?: RulesFetch.Result.FAILED
+            if (outcome != null) {
+                outcome.liveVersion?.let { prefs.liveRulesVersion = it }
+                outcome.settled?.let { prefs.packSigSettled = it.encode() }
+            }
+            if (RulesFetch.countsAsChecked(result)) prefs.lastPackCheck = now
+            result
+        } finally {
+            running.unlock()
+        }
     }
 
-    /** Returns null if the network failed; otherwise whether new rules were accepted. */
-    private suspend fun download(app: TrackerApp, prefs: Prefs): Boolean? {
-        val data = fetch(BASE + "pack.json", RulesPack.MAX_BYTES) ?: return null
-        val sig = fetch(BASE + "pack.sig", 1024)?.toString(Charsets.UTF_8) ?: return null
-        if (!verify(data, sig)) return false
-        val out = RulesPack.parse(data.toString(Charsets.UTF_8), prefs.packVersion) as? RulesPack.Outcome.Ok ?: return false
-        if (out.pack.version == prefs.packVersion && File(dir(app), "pack.json").exists()) return false // nothing new
+    /** Starts [check] in the background (app opened, a message could not be read). Never blocks the caller. */
+    fun checkSoon(app: TrackerApp, trigger: RulesFetch.Trigger) {
+        // Cheap pre-test on the caller's thread, so messages within 15 minutes of a check cost nothing.
+        if (!RulesFetch.shouldCheck(trigger, app.prefs.lastPackCheck, System.currentTimeMillis(), app.prefs.lastPackAttempt)) return
+        app.appScope.launch { runCatching { check(app, app.prefs, trigger) } }
+    }
+
+    /** The background check: a WorkManager job about every 6 hours, only on a connection (WorkManager keeps it across restarts). */
+    fun schedule(context: Context) {
+        val req = PeriodicWorkRequestBuilder<RulesCheckWorker>(RulesFetch.BACKGROUND_PERIOD_HOURS, TimeUnit.HOURS)
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES)
+            .build()
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP, req)
+    }
+
+    /** How many versions this phone is behind the live rules file as last seen by a check; null when not known. */
+    fun versionsBehind(prefs: Prefs): Int? = RulesFetch.versionsBehind(prefs.packVersion, prefs.liveRulesVersion)
+
+    /**
+     * Small check first (pack.sig), then pack.json only when it changed; the signature and the validator are exactly as
+     * before. On UPDATED the new file has been saved and put to work; any exception is turned into FAILED by [check].
+     */
+    private suspend fun download(app: TrackerApp, prefs: Prefs): RulesFetch.Outcome {
+        val havePack = File(dir(app), "pack.json").exists()
+        val sigFile = File(dir(app), "pack.sig")
+        val savedSig = if (havePack && sigFile.exists()) runCatching { sigFile.readText() }.getOrNull() else null
+        var data: ByteArray? = null
+        var sig: String? = null
+        var accepted: RulesPack.Pack? = null
+        val outcome = RulesFetch.check(
+            currentVersion = prefs.packVersion,
+            haveSavedPack = havePack,
+            savedSig = savedSig,
+            settled = RulesFetch.Settled.decode(prefs.packSigSettled),
+            engine = SmsParser.ENGINE_VERSION,
+            fetchSig = { fetch(BASE + "pack.sig", 1024)?.toString(Charsets.UTF_8)?.also { sig = it } },
+            fetchPack = { fetch(BASE + "pack.json", RulesPack.MAX_BYTES)?.also { data = it } },
+            verify = { bytes, s -> verify(bytes, s) },
+            // The validator refuses a file older than the rules in use.
+            validate = { bytes ->
+                (RulesPack.parse(bytes.toString(Charsets.UTF_8), prefs.packVersion) as? RulesPack.Outcome.Ok)?.pack?.also { accepted = it }?.version
+            },
+        )
+        if (outcome.result != RulesFetch.Result.UPDATED) return outcome
+        val newData = data ?: return RulesFetch.Outcome(RulesFetch.Result.FAILED)
+        val newSig = sig ?: return RulesFetch.Outcome(RulesFetch.Result.FAILED)
+        val pack = accepted ?: return RulesFetch.Outcome(RulesFetch.Result.FAILED)
+        applyNew(app, prefs, newData, newSig, RulesPack.Outcome.Ok(pack))
+        return outcome
+    }
+
+    /** Saves a verified, validated, newer rules file and puts it to work (the 2.9 steps, unchanged). */
+    private suspend fun applyNew(app: TrackerApp, prefs: Prefs, data: ByteArray, sig: String, out: RulesPack.Outcome.Ok) {
         File(dir(app), "pack.json.tmp").writeBytes(data)
         File(dir(app), "pack.sig.tmp").writeText(sig)
         File(dir(app), "pack.json.tmp").renameTo(File(dir(app), "pack.json"))
@@ -95,7 +181,6 @@ object RulesUpdater {
         }
         // New category words in the rules file: re-check what the app itself filed under Other.
         runCatching { app.repo.reapplyAutoCategories() }
-        return true
     }
 
     private fun fetch(url: String, maxBytes: Int): ByteArray? = try {
@@ -114,4 +199,13 @@ object RulesUpdater {
             buf.toByteArray()
         }
     } catch (e: Exception) { null }
+}
+
+/** 2.9.1: the background rules check (about every 6 hours, on a connection). A failed download is retried with backoff. */
+class RulesCheckWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
+    override suspend fun doWork(): Result {
+        val app = applicationContext as TrackerApp
+        val r = runCatching { RulesUpdater.check(app, app.prefs, RulesFetch.Trigger.BACKGROUND) }.getOrDefault(RulesFetch.Result.FAILED)
+        return if (r == RulesFetch.Result.FAILED) Result.retry() else Result.success()
+    }
 }

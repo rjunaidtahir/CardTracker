@@ -51,6 +51,12 @@ class SmsSync(private val context: Context, private val repo: Repository, privat
             if (pending.isNotEmpty()) prefs.pendingSenderReads = prefs.pendingSenderReads - pending
             runCatching { Alerts.onNewTransactions(context, repo.drainFresh()) }
             runCatching { repo.autoFillCardDays() }
+            // 2.9.1: messages that could not be read: a newer rules file may read them (one check, at most every 15 minutes).
+            if (IngestOutcome.FAILED in outcomes) runCatching {
+                (context.applicationContext as? com.uaefinancial.tracker.TrackerApp)?.let {
+                    com.uaefinancial.tracker.learn.RulesUpdater.checkSoon(it, com.uaefinancial.tracker.core.RulesFetch.Trigger.UNREAD)
+                }
+            }
             SyncResult.of(outcomes)
         }
     }

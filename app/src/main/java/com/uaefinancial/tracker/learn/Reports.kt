@@ -65,9 +65,11 @@ object Reports {
         val h = repo.healthCounts(now - DAY_MS) { sender, bank -> Learning.publicBankName(sender, bank) }
         val byBank = h.byBank.entries.sortedByDescending { it.value }.take(12).joinToString(",") { "${it.key.replace(',', ' ').replace(':', ' ')}:${it.value}" }
         val date = java.time.LocalDate.ofEpochDay(day).toString()
+        // 2.9.1: the live rules version as last seen by a check and how far behind this phone is (left out when not known).
+        val behind = RulesUpdater.versionsBehind(prefs)?.let { "|lv=${prefs.liveRulesVersion}|behind=$it" } ?: ""
         val queued = Learning.queueReport(
             context, prefs,
-            "event:health|day=$date|pv=${prefs.packVersion}|ev=${SmsParser.ENGINE_VERSION}|seen=${h.seen}|confident=${h.confident}|review=${h.review}|held=${h.held}|hidden=${h.hidden}|merged=${h.merged}|byBank=$byBank",
+            "event:health|day=$date|pv=${prefs.packVersion}|ev=${SmsParser.ENGINE_VERSION}|seen=${h.seen}|confident=${h.confident}|review=${h.review}|held=${h.held}|hidden=${h.hidden}|merged=${h.merged}|byBank=$byBank$behind",
             "health", dedupe = "health|$day",
         )
         if (queued) prefs.healthDay = day

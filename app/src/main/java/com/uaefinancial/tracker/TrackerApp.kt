@@ -47,7 +47,11 @@ class TrackerApp : Application() {
         prefs.clearRecentShared()
         LiveListening.reconcile(this, prefs)
         if (prefs.remindersEnabled) DueReminders.setEnabled(this, true)
-        appScope.launch { runCatching { com.uaefinancial.tracker.learn.RulesUpdater.checkIfDue(this@TrackerApp, prefs) } }
+        // 2.9.1: background rules check about every 6 hours on a connection, plus a check now (at most every 15 minutes).
+        runCatching { com.uaefinancial.tracker.learn.RulesUpdater.schedule(this) }
+        appScope.launch {
+            runCatching { com.uaefinancial.tracker.learn.RulesUpdater.check(this@TrackerApp, prefs, com.uaefinancial.tracker.core.RulesFetch.Trigger.APP_OPEN) }
+        }
         appScope.launch {
             runCatching { repo.ensureDefaults() }
             runCatching { repo.adoptTrackedCandidates() }
