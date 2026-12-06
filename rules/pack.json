@@ -1,5 +1,5 @@
 {
-  "version": 67,
+  "version": 68,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -1840,6 +1840,16 @@
         "cardType": "ACCOUNT",
         "direction": "OUT",
         "pattern": "(?<![\\u0600-\\u06FF])تم\\s+خصم\\s+مبلغ\\s*{CUR}\\s*{AMOUNT}\\s+من\\s+حسابك\\s+{ACCT}\\s+لتسديد\\s+مستحقات\\s+بطاقتك\\s+الائتمانية\\s*{TO}"
+      },
+      {
+        "bank": "Emirates NBD",
+        "id": "enbd-credited-local-transfer-20261206",
+        "kind": "TRANSACTION",
+        "type": "TRANSFER_IN",
+        "cardType": "ACCOUNT",
+        "direction": "IN",
+        "fixedMerchant": "Local transfer received",
+        "pattern": "{CUR}\\s*{AMOUNT}\\s+has been credited to your account no\\.?\\s+{ACCT}\\s+LOCAL TRANSFER;\\s*LIV REF"
       }
     ],
     "ignore": [
