@@ -285,6 +285,21 @@ class Prefs(context: Context) {
         get() = sp.getLong("last_pack_check", 0L)
         set(v) { sp.edit { putLong("last_pack_check", v) } }
 
+    /** 2.9.1: last attempt to look for new rules, whatever its result (a failed one is retried at the next trigger). */
+    var lastPackAttempt: Long
+        get() = sp.getLong("last_pack_attempt", 0L)
+        set(v) { sp.edit { putLong("last_pack_attempt", v) } }
+
+    /** 2.9.1: a live rules signature already judged on this engine (RulesFetch.Settled), so its file is not downloaded again. */
+    var packSigSettled: String?
+        get() = sp.getString("pack_sig_settled", null)
+        set(v) { sp.edit { putString("pack_sig_settled", v) } }
+
+    /** 2.9.1: version of the live rules file as last seen by a check (0 = not known), for "versions behind" in reports. */
+    var liveRulesVersion: Int
+        get() = sp.getInt("live_rules_version", 0)
+        set(v) { sp.edit { putInt("live_rules_version", v) } }
+
     /** Messages the app has learned to read from your Fix, shown in More → Settings. */
     var learnedCount: Int
         get() = sp.getInt("learned_count", 0)

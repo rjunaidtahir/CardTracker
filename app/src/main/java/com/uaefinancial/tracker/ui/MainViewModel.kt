@@ -166,6 +166,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun onBackground() { backgroundedAt = System.currentTimeMillis() }
 
     fun onForeground() {
+        // 2.9.1: look for new rules when the app comes to the front (at most every 15 minutes; never blocks).
+        runCatching { com.uaefinancial.tracker.learn.RulesUpdater.checkSoon(ctApp, com.uaefinancial.tracker.core.RulesFetch.Trigger.APP_OPEN) }
         if (LockPolicy.shouldLock(prefs.lockEnabled, backgroundedAt, System.currentTimeMillis(), prefs.lockTimeoutMs) && backgroundedAt != null) {
             locked.value = true
         }
@@ -1078,11 +1080,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** "Check for new rules now": looks for a newer signed rules file right away (it re-reads stored messages when one is found). */
     fun checkRulesNow() = viewModelScope.launch {
         val before = prefs.packVersion
-        val previousCheck = prefs.lastPackCheck
-        prefs.lastPackCheck = 0L
-        runCatching { com.uaefinancial.tracker.learn.RulesUpdater.checkIfDue(ctApp, prefs) }
-        val reached = prefs.lastPackCheck != 0L
-        if (!reached) prefs.lastPackCheck = previousCheck
+        // 2.9.1: the same path as every other trigger; it runs the download off the main thread (2.9 ran it on the main
+        // thread, so the button always said it couldn't reach the list).
+        val result = runCatching {
+            com.uaefinancial.tracker.learn.RulesUpdater.check(ctApp, prefs, com.uaefinancial.tracker.core.RulesFetch.Trigger.MANUAL)
+        }.getOrNull()
+        val reached = result != null && com.uaefinancial.tracker.core.RulesFetch.countsAsChecked(result)
         rulesVersion.value = prefs.packVersion
         rulesCheckedAt.value = prefs.lastPackCheck
         message.value = if (!reached) "Couldn't reach the rules list. Try again when you're online."
