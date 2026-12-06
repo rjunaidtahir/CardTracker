@@ -1,5 +1,5 @@
 {
-  "version": 66,
+  "version": 67,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -1856,6 +1856,11 @@
         "label": "Reminder: CBI overdue instalment",
         "bank": "cbi",
         "pattern": "reminder that there is an overdue installment of\\s+[A-Z]{3}\\s*[\\d,.]+\\s+on your account"
+      },
+      {
+        "label": "Card due notice: due date has no year",
+        "bank": "sharjah islamic bank",
+        "pattern": "Card ending with\\s+\\S{1,24}\\s+payment is due on\\s+\\d{1,2}[-/ ]?[A-Za-z]{3,9}\\s*,\\s*outstanding amount is\\s+[A-Z]{3}\\s*[\\d,.]+\\s*,\\s*minimum payment due is"
       }
     ],
     "readingPolicy": {
