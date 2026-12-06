@@ -795,7 +795,7 @@ object SmsParser {
         )
     }
 
-    /** A due date with a year, or a day and month only: then this year, or next year if that day has already passed. */
+    /** A due date with a year, or a day and month only: then this year, or next year if that day passed more than 15 days ago (a late message still means this year). */
     private fun dueDateOf(text: String, receivedAt: Long, zone: Int): CalendarDate? {
         parseDateTime(text)?.first?.toLocalDate()?.let { return it }
         val m = Regex("""^(\d{1,2})[-/ ]?([A-Za-z]{3,9})$""").matchEntire(text.trim()) ?: return null
@@ -803,7 +803,7 @@ object SmsParser {
         val day = m.groupValues[1].toInt()
         val today = CalendarDate.fromEpochMillis(receivedAt, zone)
         val thisYear = runCatching { CalendarDate.of(today.year, mo, day) }.getOrNull() ?: return null
-        return if (thisYear < today) runCatching { CalendarDate.of(today.year + 1, mo, day) }.getOrNull() else thisYear
+        return if (thisYear.plusDays(15) < today) runCatching { CalendarDate.of(today.year + 1, mo, day) }.getOrNull() else thisYear
     }
 
     /**
