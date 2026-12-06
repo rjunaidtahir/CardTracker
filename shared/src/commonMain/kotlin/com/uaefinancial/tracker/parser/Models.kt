@@ -58,6 +58,18 @@ data class Rule(
     val direction: String? = null,
     /** 2.8: a rule from `ext.rules` (compiled with the 2.8 tokens, checked by the post-read sanity check). */
     val fromExt: Boolean = false,
+    /**
+     * 2.9.1 (`ext.rules`): the message names a product instead of card digits ("Tabby Card"). The reading is filed under the key
+     * "<bank> ·<product>" (see core/CardKeys), never under the bank's shared "<bank> ·????" key, and never under an account the
+     * app would otherwise assume. Checked by CardKeys.cleanProduct.
+     */
+    val productName: String? = null,
+    /**
+     * 2.9.1 (`ext.rules`): this rule passed the proof gate and corrects how older readings were stored (type and/or direction,
+     * card type). A re-read that differs from the stored reading only there (amount, currency and bank equal) is applied by the
+     * re-read guard, then verified. A rule without it never changes a stored type or direction by itself.
+     */
+    val verifiedCorrection: Boolean = false,
 ) {
     val namesDestination: Boolean get() = describesDestination ?: pattern.contains("{TO}")
 }
