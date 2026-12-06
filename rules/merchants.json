@@ -1,5 +1,5 @@
 {
-  "lastTimestamp": "12/5/2026 11:10:54",
+  "lastTimestamp": "12/6/2026 5:55:59",
   "examples": [
     {
       "name": "SUNRISE CITY SPMKT OUD",
@@ -1167,6 +1167,70 @@
     },
     {
       "name": "FAKEEH U HOSPIT",
+      "category": "Health"
+    },
+    {
+      "name": "GEANT EXPRESS S,AE",
+      "category": "Groceries"
+    },
+    {
+      "name": "FALAFEL AL RABIAH",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "DRAGON WOKS RES,AE",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "HOUSE OF TEA",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "AFRINA IRANIAN,AE",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "GALADARI ICE CR,AE",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "VANILLA LOVERS LTD",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "SWEET LITTLE CAF",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "AL REEF LEBANES,AE",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "ROYAL MELODY CAR PARK",
+      "category": "Fuel & transport"
+    },
+    {
+      "name": "ORIENT TRAVEL AND TO",
+      "category": "Travel"
+    },
+    {
+      "name": "EMIRATES CENTRAL COOLING",
+      "category": "Utilities & bills"
+    },
+    {
+      "name": "PLAYTOMIC IO DFDF F",
+      "category": "Entertainment"
+    },
+    {
+      "name": "CLIP N CLIMB CHELSEA",
+      "category": "Entertainment"
+    },
+    {
+      "name": "DUBAI LIFE PHAR,AE",
+      "category": "Health"
+    },
+    {
+      "name": "DR SIRAJUDDIN M,AE",
       "category": "Health"
     }
   ],
