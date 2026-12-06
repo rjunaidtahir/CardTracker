@@ -55,6 +55,19 @@ object SmsParser {
     /** 08-SEP-2026 / 25/Mar/2026 / 7 July 2026 / May 25 2026 / 28. September 2026 / 28 de septiembre de 2026 */
     internal const val WORDDATE_T =
         """\d{1,2}[/-][A-Za-z]{3,9}[/-]\d{2,4}|\d{1,2}\.?\s+(?:de\s+)?$MON,?\s+(?:de\s+)?\d{4}|[A-Za-z]{3,9}\.?\s+\d{1,2},?\s+\d{4}"""
+    /** An English month name or its 3-4 letter abbreviation (only these: a year-less date must name a real month). */
+    private const val MONTH_EN =
+        """(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b\.?"""
+    private const val ORDINAL = """(?:st|nd|rd|th)?"""
+    /**
+     * 2.9.1 (item 26): a date written as day and month only, no year: "05-Jun", "28 Dec", "28th December", "Dec 28", "28/12",
+     * "28-12". Only for {DUE} and {STMTDATE}, and only as the LAST alternative, so every date with a year reads exactly as
+     * before. Never a dot as the separator ("12.50" is an amount), never inside a longer number or followed by a year
+     * ("05-Jun-2026", "05-Jun 2026" and "28/12/2026" are not year-less). The year comes from the day the message arrived
+     * ([yearlessDate]).
+     */
+    internal const val DAYMONTH =
+        """(?<![\d.,/-])(?:\d{1,2}$ORDINAL[-/ ]?$MONTH_EN|$MONTH_EN\s+\d{1,2}$ORDINAL\b|\d{1,2}[-/]\d{1,2}\b)(?![-/.]?\d)(?!,?\s*\d{4}\b)"""
     internal const val WEEKDAY = """(?:(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*,?\s+)?"""
     internal const val TIME = """\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AP]\.?M\b)?"""
     private const val WORDDATE =
@@ -88,8 +101,8 @@ object SmsParser {
         "{MERCHANT}" to "(?<merchant>.+?)",
         "{CITY}" to """(?:,\s*[^.,]+?)?""",
         "{DATETIME}" to "(?<date>$WEEKDAY(?:$NUMDATE|$WORDDATE_T)(?:,?\\s+$TIME)?)",
-        "{DUE}" to "(?<due>$NUMDATE|$WORDDATE)",
-        "{STMTDATE}" to "(?<stmtdate>$NUMDATE|$WORDDATE)",
+        "{DUE}" to "(?<due>$NUMDATE|$WORDDATE|$DAYMONTH)",
+        "{STMTDATE}" to "(?<stmtdate>$NUMDATE|$WORDDATE|$DAYMONTH)",
     )
 
     /**
@@ -464,6 +477,54 @@ object SmsParser {
 
     fun looksFinancial(text: String): Boolean = looksFinancial.containsMatchIn(text)
 
+    /** Reason text for a message kept in Needs review because its currency is not on the app's list (2.9.1, item 11). */
+    const val CURRENCY_NOT_RECOGNISED = "Currency not recognised"
+
+    private fun unknownCurrencyFailed(bank: String, code: String) =
+        ParseResult.Failed(bank, "$CURRENCY_NOT_RECOGNISED ($code)", Stage.UNKNOWN_CURRENCY, null, unknownCurrency = code)
+
+    /** Capital words that stand next to numbers in bank messages and are not currencies (never reported as an unknown code). */
+    private val notCurrencyWords = setOf(
+        "REF", "UPI", "ATM", "POS", "PIN", "OTP", "TXN", "TRN", "TRX", "RRN", "UTR", "MID", "TID", "SMS", "CVV", "EMI", "VAT", "TAX",
+        "ACC", "ACT", "CIF", "PAN", "KYC", "CRN", "CHQ", "BAL", "AMT", "AVL", "LMT", "LIM", "DUE", "MIN", "MAX", "QTY", "NOS", "PCS",
+        "FOR", "THE", "AND", "YOU", "ARE", "WAS", "HAS", "NOW", "NEW", "GET", "OFF", "TOP", "ANY", "ALL", "OUR", "DAY", "APP", "WEB",
+        "WWW", "NET", "PLC", "LLC", "LTD", "INC", "EXT", "TEL", "FAX", "MOB", "IVR", "VIA", "PER", "NOT", "CAN", "MAY", "OUT", "TRY",
+        "JAN", "FEB", "MAR", "APR", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC", "MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN",
+        "GMT", "UTC", "GST", "IST", "PST", "EST", "KM", "KMS", "SQM", "KGS", "LTR", "MBS", "GBS", "PTS", "PNT", "NUM", "SEQ", "SRN",
+    )
+    /** A money verb: needed before a plain whole number ("XYZ 500") counts as an amount; "XYZ 500.00" and "XYZ 1,500" need none. */
+    private val moneyVerb = Regex(
+        """\b(?:debited|credited|spent|purchase[ds]?|withdrawn|withdrawal|paid|payment|transferr?ed|transfer|deducted|refund(?:ed)?|charged|received|sent|amount|amt)\b""",
+        RegexOption.IGNORE_CASE,
+    )
+    private const val AMT_SHAPED = """\d{1,3}(?:,\d{3})+(?:\.\d{1,3})?|\d+[.,]\d{2,3}"""
+    private val codeThenAmount = Regex("""(?<![A-Za-z])([A-Z]{3})\.?\s?($AMT_SHAPED|\d{1,9})(?![.,]?\d)""")
+    private val amountThenCode = Regex("""(?<![\d.,])($AMT_SHAPED|\d{1,9})\s?([A-Z]{3})(?![A-Za-z])""")
+    /** Currency signs (Unicode block "Currency Symbols" and the older signs) that the currency list does not name. */
+    private val signThenAmount = Regex("""([₠-⃏¢-¥֏؋৲৳૱௹฿៛﷼])\s?\d|\d\s?([₠-⃏¢-¥֏؋৲৳૱௹฿៛﷼])""")
+
+    /**
+     * 2.9.1 (item 11): the first currency code or sign written next to an amount that is NOT on the app's currency list, or null.
+     * A code is three capital letters (not a known code, not a mask like XXX, not a common capital word such as REF or UPI) next to
+     * an amount with decimals or thousands ("XYZ 1,234.50", "99.00 XYZ"), or next to a whole number when the message has a money
+     * verb ("XYZ 500 debited"). A sign is any currency sign the list does not know, reported as its code point ("U+20BD").
+     */
+    fun unknownCurrencyIn(text: String): String? {
+        fun codeOk(c: String) = !Currencies.isCode(c) && c !in notCurrencyWords && !c.contains("XX") && Currencies.codeFor(c, homeCurrency) == null
+        fun amountOk(a: String) = a.contains('.') || a.contains(',') || moneyVerb.containsMatchIn(text)
+        val hits = mutableListOf<Pair<Int, String>>()
+        codeThenAmount.findAll(text).firstOrNull { codeOk(it.groupValues[1]) && amountOk(it.groupValues[2]) }?.let { hits += it.range.first to it.groupValues[1] }
+        amountThenCode.findAll(text).firstOrNull { codeOk(it.groupValues[2]) && amountOk(it.groupValues[1]) }?.let { hits += it.range.first to it.groupValues[2] }
+        signThenAmount.findAll(text).firstOrNull { m ->
+            val sign = m.groupValues[1].ifEmpty { m.groupValues[2] }
+            Currencies.codeFor(sign, homeCurrency) == null
+        }?.let { m ->
+            val sign = m.groupValues[1].ifEmpty { m.groupValues[2] }
+            hits += m.range.first to "U+" + sign[0].code.toString(16).uppercase().padStart(4, '0')
+        }
+        return hits.minByOrNull { it.first }?.second
+    }
+
     /** The ISO code for a currency as written ("Dhs" → AED, "US$" → USD, "\$" → your dollar or USD); unknown ones upper-cased. */
     fun normalizeCurrency(raw: String?): String {
         val c = raw?.trim().orEmpty()
@@ -521,9 +582,19 @@ object SmsParser {
             return ParseResult.Ignored(cb.bank.name, it.first.label, it.first.store)
         }
         packIgnoreFor(cb.bank.name, text)?.let { return ParseResult.Ignored(cb.bank.name, it.label, it.store, fromPack = true) }
-        if (!looksFinancial.containsMatchIn(text)) return ParseResult.Ignored(cb.bank.name, "Informational (no amount)")
+        // 2.9.1 (item 11): an amount next to a currency code or sign the app does not know is never hidden: it stays in Needs
+        // review with the missing piece named, and the code (public: 3 letters, or the sign's code point) goes in the report.
+        val unknownCur = unknownCurrencyIn(text)
+        if (!looksFinancial.containsMatchIn(text)) {
+            if (unknownCur != null) return unknownCurrencyFailed(cb.bank.name, unknownCur)
+            return ParseResult.Ignored(cb.bank.name, "Informational (no amount)")
+        }
         // No bank rule: let the smart reader try, by the message's wording.
-        runCatching { SmartParser.read(cb.bank.name, text, receivedAt, zone) }.getOrNull()?.let { return it }
+        runCatching { SmartParser.read(cb.bank.name, text, receivedAt, zone) }.getOrNull()?.let {
+            // The smart reader saw only the known-currency amounts (a balance, say) and would hide the message: not with an unknown code in it.
+            if (it is ParseResult.Ignored && unknownCur != null) return unknownCurrencyFailed(cb.bank.name, unknownCur)
+            return it
+        }
         // Still nothing: a statement / payment-due notice worded unlike any rule. The role reader labels each amount and date
         // by the words around it; it answers only when it is confident of both the statement amount and the due date.
         runCatching { com.uaefinancial.tracker.intel.RoleReader.readStatement(cb.bank.name, text, zone) }.getOrNull()?.let { return it }
@@ -788,9 +859,69 @@ object SmsParser {
             statementBalance = parseAmount(m.g("total") ?: error("no total")),
             minimumDue = m.g("min")?.let { parseAmount(it) },
             currency = normalizeCurrency(m.g("currency")),
-            dueDate = parseDateTime(dueText)?.first?.toLocalDate() ?: error("bad due date '$dueText'"),
-            statementDate = m.g("stmtdate")?.let { parseDateTime(it)?.first?.toLocalDate() },
+            dueDate = parseDateTime(dueText)?.first?.toLocalDate()
+                ?: yearlessDate(dueText, receivedAt, zone, forward = true)
+                ?: error("bad due date '$dueText'"),
+            statementDate = m.g("stmtdate")?.let { parseDateTime(it)?.first?.toLocalDate() ?: yearlessDate(it, receivedAt, zone, forward = false) },
         )
+    }
+
+    /** How many days a due date may already have passed when the message arrives and still mean that date (a late or delayed message). */
+    const val DUE_GRACE_DAYS = 15L
+    /** How many days after arrival a statement date may lie (clock and time-zone slack); anything later belongs to last year. */
+    const val STATEMENT_AHEAD_DAYS = 3L
+
+    private val yearlessDayFirst = Regex("""^(\d{1,2})(?:st|nd|rd|th)?[-/ ]?([A-Za-z]{3,9})\.?$""", RegexOption.IGNORE_CASE)
+    private val yearlessMonthFirst = Regex("""^([A-Za-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?$""", RegexOption.IGNORE_CASE)
+    private val yearlessNumeric = Regex("""^(\d{1,2})[-/](\d{1,2})$""")
+
+    /**
+     * 2.9.1 (item 26): the date of a day and month written without a year ([DAYMONTH]), the year taken from the arrival day.
+     *
+     * - [forward] (a due date, which looks ahead): the FIRST such day on or after (arrival − [DUE_GRACE_DAYS]). So a due date up to
+     *   15 days past still means that date (a late message), anything that passed longer ago means next year: a 20 December
+     *   message with "due 05-Jan" gives 5 January of the next year; a 3 January message with "due 28-Dec" gives 28 December of
+     *   the year before (6 days past); a 3 January message with "due 10-Dec" gives 10 December of the same year (24 days past
+     *   is too long ago, so it is the coming one).
+     * - not [forward] (a statement date, which looks back): the LAST such day on or before (arrival + [STATEMENT_AHEAD_DAYS]):
+     *   a 3 January message with "statement date 28-Dec" gives 28 December of the year before.
+     *
+     * Null (the message is not read and stays in Needs review) when the text is not a day and month, not a real date
+     * (31-Feb; 29-Feb outside a leap year), or no such day lies within a year of the arrival day. Never guesses further.
+     */
+    internal fun yearlessDate(text: String, receivedAt: Long, zone: Int, forward: Boolean): CalendarDate? {
+        val t = text.trim().trimEnd(',').replace(Regex("""\s+"""), " ")
+        val (day, month) = yearlessDayFirst.matchEntire(t)?.let { m -> m.groupValues[1].toInt() to (monthIndexEn(m.groupValues[2]) ?: return null) }
+            ?: yearlessMonthFirst.matchEntire(t)?.let { m -> m.groupValues[2].toInt() to (monthIndexEn(m.groupValues[1]) ?: return null) }
+            ?: yearlessNumeric.matchEntire(t)?.let { m ->
+                val a = m.groupValues[1].toInt()
+                val b = m.groupValues[2].toInt()
+                when {
+                    a > 12 -> a to b
+                    b > 12 -> b to a
+                    monthFirstDates -> b to a
+                    else -> a to b
+                }
+            }
+            ?: return null
+        if (month !in 1..12 || day !in 1..31) return null
+        val arrival = CalendarDate.fromEpochMillis(receivedAt, zone)
+        val candidates = (arrival.year - 1..arrival.year + 1).mapNotNull { y -> runCatching { CalendarDate.of(y, month, day) }.getOrNull() }
+        return if (forward) {
+            val from = arrival.minusDays(DUE_GRACE_DAYS)
+            candidates.firstOrNull { !it.isBefore(from) }?.takeIf { it.toEpochDay() - from.toEpochDay() <= 366 }
+        } else {
+            val until = arrival.plusDays(STATEMENT_AHEAD_DAYS)
+            candidates.lastOrNull { !it.isAfter(until) }?.takeIf { until.toEpochDay() - it.toEpochDay() <= 366 }
+        }
+    }
+
+    /** English month names only (the year-less form accepts nothing else). */
+    private fun monthIndexEn(name: String): Int? {
+        val n = name.lowercase().trimEnd('.')
+        val full = listOf("january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december")
+        val i = full.indexOfFirst { it == n || (n.length >= 3 && it.startsWith(n)) }
+        return if (i >= 0) i + 1 else null
     }
 
     /**

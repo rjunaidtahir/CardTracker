@@ -189,22 +189,23 @@ object GlobalBanks {
 
     private fun key(s: String) = s.uppercase().filter { it.isLetterOrDigit() }
 
+    /** Every directory bank whose sender IDs or names match [sender] (the same test as [match], all hits in directory order). */
+    fun matchesBySender(sender: String): List<DirBank> {
+        val sk = SmsParser.senderKey(sender)
+        return all().filter { b ->
+            val names = (listOf(b.name) + b.aliases).map(::key).filter { it.isNotEmpty() }
+            val ids = b.senderIds.map(::key)
+            ids.any { it == sk } || names.any { n -> sk == n || (n.length >= 4 && sk.contains(n) && sk.length <= n.length + 6) }
+        }
+    }
+
     /**
      * The directory bank a chat probably is, from the sender's name first, then (when the sender is only a number)
      * from a bank's name written in the message. Short, easily confused names (under 4 characters) must match the
      * whole sender, so "DB" does not match every sender with D and B in it. Null when there is no confident match.
      */
     fun match(sender: String, text: String? = null, preferCountry: String? = null): DirBank? {
-        val sk = SmsParser.senderKey(sender)
-        val hits = mutableListOf<DirBank>()
-        for (b in all()) {
-            val names = (listOf(b.name) + b.aliases).map(::key).filter { it.isNotEmpty() }
-            val ids = b.senderIds.map(::key)
-            val bySender = ids.any { it == sk } || names.any { n ->
-                sk == n || (n.length >= 4 && sk.contains(n) && sk.length <= n.length + 6)
-            }
-            if (bySender) hits += b
-        }
+        val hits = matchesBySender(sender).toMutableList()
         if (hits.isEmpty() && text != null) {
             val tk = key(text)
             for (b in all()) {
