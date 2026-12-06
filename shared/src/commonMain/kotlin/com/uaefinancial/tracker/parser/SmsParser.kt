@@ -55,6 +55,8 @@ object SmsParser {
     /** 08-SEP-2026 / 25/Mar/2026 / 7 July 2026 / May 25 2026 / 28. September 2026 / 28 de septiembre de 2026 */
     internal const val WORDDATE_T =
         """\d{1,2}[/-][A-Za-z]{3,9}[/-]\d{2,4}|\d{1,2}\.?\s+(?:de\s+)?$MON,?\s+(?:de\s+)?\d{4}|[A-Za-z]{3,9}\.?\s+\d{1,2},?\s+\d{4}"""
+    /** Due date written without a year: "28-DEC", "28 Dec". The year comes from the day the message arrived (see [dueDateOf]). */
+    private const val DAYMONTH = """\d{1,2}[-/ ]?[A-Za-z]{3,9}\b"""
     internal const val WEEKDAY = """(?:(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*,?\s+)?"""
     internal const val TIME = """\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AP]\.?M\b)?"""
     private const val WORDDATE =
@@ -88,7 +90,7 @@ object SmsParser {
         "{MERCHANT}" to "(?<merchant>.+?)",
         "{CITY}" to """(?:,\s*[^.,]+?)?""",
         "{DATETIME}" to "(?<date>$WEEKDAY(?:$NUMDATE|$WORDDATE_T)(?:,?\\s+$TIME)?)",
-        "{DUE}" to "(?<due>$NUMDATE|$WORDDATE)",
+        "{DUE}" to "(?<due>$NUMDATE|$WORDDATE|$DAYMONTH)",
         "{STMTDATE}" to "(?<stmtdate>$NUMDATE|$WORDDATE)",
     )
 
@@ -788,9 +790,20 @@ object SmsParser {
             statementBalance = parseAmount(m.g("total") ?: error("no total")),
             minimumDue = m.g("min")?.let { parseAmount(it) },
             currency = normalizeCurrency(m.g("currency")),
-            dueDate = parseDateTime(dueText)?.first?.toLocalDate() ?: error("bad due date '$dueText'"),
+            dueDate = dueDateOf(dueText, receivedAt, zone) ?: error("bad due date '$dueText'"),
             statementDate = m.g("stmtdate")?.let { parseDateTime(it)?.first?.toLocalDate() },
         )
+    }
+
+    /** A due date with a year, or a day and month only: then this year, or next year if that day has already passed. */
+    private fun dueDateOf(text: String, receivedAt: Long, zone: Int): CalendarDate? {
+        parseDateTime(text)?.first?.toLocalDate()?.let { return it }
+        val m = Regex("""^(\d{1,2})[-/ ]?([A-Za-z]{3,9})$""").matchEntire(text.trim()) ?: return null
+        val mo = monthIndex(m.groupValues[2]) ?: return null
+        val day = m.groupValues[1].toInt()
+        val today = CalendarDate.fromEpochMillis(receivedAt, zone)
+        val thisYear = runCatching { CalendarDate.of(today.year, mo, day) }.getOrNull() ?: return null
+        return if (thisYear < today) runCatching { CalendarDate.of(today.year + 1, mo, day) }.getOrNull() else thisYear
     }
 
     /**
