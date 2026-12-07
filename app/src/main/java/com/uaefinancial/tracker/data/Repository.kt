@@ -1807,7 +1807,8 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
                 is com.uaefinancial.tracker.parser.ParseResult.Statement -> "STATEMENT"
                 // Say why nothing was read (an ignore rule's public label, or the result type), so a miss can be traced from the export.
                 is com.uaefinancial.tracker.parser.ParseResult.Ignored -> "none:" + r.reason.replace(Regex("[\\s\\t]+"), " ").take(40)
-                else -> "none:" + r::class.simpleName
+                is com.uaefinancial.tracker.parser.ParseResult.Failed -> "none:Failed" // fixed text: a class name would be scrambled by R8
+                else -> "none:NotBank"
             }
             val nowResult = runCatching { SmsParser.parse(sms.sender, sms.body, sms.receivedAt) }.getOrNull()
             val genericResult = runCatching { SmsParser.parseAsBank("Unknown Test Bank", sms.body, sms.receivedAt) }.getOrNull()

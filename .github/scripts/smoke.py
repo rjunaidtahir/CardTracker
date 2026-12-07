@@ -3,7 +3,7 @@
 import re, subprocess, sys, time, os
 import xml.etree.ElementTree as ET
 
-PKG = "com.filsspend.tracker"
+PKG = os.environ.get("FILS_PKG", "com.filsspend.tracker")
 ACT = PKG + "/com.uaefinancial.tracker.ui.MainActivity"
 LISTENER = PKG + "/com.uaefinancial.tracker.notify.BankNotificationService"
 os.makedirs("shots", exist_ok=True)

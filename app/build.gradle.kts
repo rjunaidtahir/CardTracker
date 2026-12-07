@@ -59,8 +59,21 @@ android {
             matchingFallbacks += listOf("debug")
         }
         release {
-            isMinifyEnabled = false
+            // 2.9.2: R8 shrinks, optimises and obfuscates the code (Google Play "DEX code optimization"). The bundle carries
+            // the mapping file, so Play can read crash reports. Keep rules are in proguard-rules.pro.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfigs.findByName("release")?.let { signingConfig = it }
+        }
+        // The release build with the debug key and its own app id, so it installs next to the Play copy and can be tested
+        // on an emulator and on a phone before a release (CI: r8-check.yml).
+        create("r8check") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".r8check"
+            versionNameSuffix = "-r8check"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
         }
     }
     compileOptions {
