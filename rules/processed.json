@@ -1,12 +1,13 @@
 {
-  "lastTimestamp": "2026-12-06T06:36:12",
+  "lastTimestamp": "2026-12-07T16:31:14",
   "lastRun": {
-    "timestamp": "2026-12-07T00:00:00Z",
-    "packVersion": 69,
-    "newRules": 7,
+    "timestamp": "2026-12-07T20:35:00Z",
+    "packVersion": 70,
+    "newRules": 2,
     "newIgnores": 4,
-    "newWords": 0,
+    "newWords": 11,
     "sendMore": 0,
-    "note": "Pack v69: nine owner-reviewed candidates (HDFC UPI Amt Sent, ADCB direct debit, CBD debit card, Emirates Islamic double colon, PNB mandate credit, SAB Arabic purchase, ADCB over-limit ignore, card payment reminder ignore, Salik ignore) plus Wio Family advert ignore and PNB UPI merchant read"
+    "note": "Pack v70 (7 Dec 21:21 loop, run after the 2.9.1 baseline): Al Hilal amount-first transfer out, Liv transfer received (money in, was read as out), ignores for ICICI SMS-alert notice, ENBD Nissan advert, card payment reminder dd/mm date form, DIB covered card overdue reminder; 11 shop-name category words",
+    "commit": "a965d03"
   }
 }
