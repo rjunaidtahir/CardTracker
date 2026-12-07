@@ -11,6 +11,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -54,20 +55,22 @@ class WalletCardNameDbTest {
     private val w = "Debit Mastercard. SOME CAFE AED 45.00"
     private val b = "Purchase of AED 45.00 on credit card XXXX1234 at SOME CAFE DUBAI. Avl limit AED 955.00"
 
-    @Test fun name_only_wallet_message_is_read_with_the_money_right() {
-        assertEquals(IngestOutcome.TRANSACTION, notif(w, at(10)))
-        val t = txns().single()
-        assertEquals(4_500L, t.amountMinor); assertEquals("AED", t.currency); assertEquals("PURCHASE", t.type)
-        assertNull("no card digits are invented", t.cardLast4)
-        assertEquals("kept once, with its source message", 1, txns().size)
+    @Test fun name_only_wallet_message_waits_for_the_bank_message_and_is_not_counted() {
+        // 2.9.1: a wallet text is secondary. Read right (the money is in the message) but never counted on its own.
+        assertEquals(IngestOutcome.IGNORED, notif(w, at(10)))
+        assertTrue("no row, so in no total", txns().isEmpty())
+        val m = runBlocking { db.dao().allSms() }.single()
+        assertEquals(SmsStatus.WAITING, m.status)
+        assertFalse("never an account of its own", runBlocking { db.dao().allCards() }.any { it.bank == "Wallet" })
     }
 
     @Test fun wallet_then_bank_sms_is_one_transaction_on_the_banks_card() {
         notif(w, at(10))
-        assertEquals(IngestOutcome.MERGED, sms(b, at(10, 1)))
+        assertEquals(IngestOutcome.TRANSACTION, sms(b, at(10, 1)))
         val t = txns().single()
         assertEquals(4_500L, t.amountMinor); assertEquals("1234", t.cardLast4); assertEquals("CBD", t.bank)
         assertFalse(runBlocking { db.dao().allCards() }.any { it.bank == "Wallet" })
+        assertTrue("the wallet text is no longer waiting", runBlocking { db.dao().allSms() }.none { it.status == SmsStatus.WAITING })
     }
 
     @Test fun bank_sms_then_wallet_is_one_transaction() {
@@ -84,6 +87,7 @@ class WalletCardNameDbTest {
 
     @Test fun a_different_amount_is_never_merged() {
         notif(w, at(10)); sms(b.replace("45.00", "54.00"), at(10, 1))
-        assertEquals(setOf(4_500L, 5_400L), txns().map { it.amountMinor }.toSet())
+        assertEquals("only the bank's money counts; the wallet text keeps waiting", setOf(5_400L), txns().map { it.amountMinor }.toSet())
+        assertEquals(1, runBlocking { db.dao().allSms() }.count { it.status == SmsStatus.WAITING })
     }
 }

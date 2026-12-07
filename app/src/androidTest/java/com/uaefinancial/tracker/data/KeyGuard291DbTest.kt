@@ -151,6 +151,9 @@ class KeyGuard291DbTest {
     private val spendBody = "You spent AED 30.00 at NOON. Your Tabby Card limit is now AED 970.00"
 
     private fun tabbyOnOneKey() {
+        // These tests are about the re-read guard on rows already filed under the shared not-named key (the state before the
+        // "Which account?" question existed), so the question is switched off while that state is built.
+        repo.whichAccountPrompt = false
         Pack28.apply(emptyList(), listOf(cash, spend("")))
         ingest("Tabby", cashBody, at(10))
         ingest("Tabby", spendBody, at(11))

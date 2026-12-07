@@ -62,6 +62,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -386,7 +387,11 @@ fun SettingSwitchRow(title: String, subtitle: String, checked: Boolean, onChange
 
 @Composable
 fun ReviewScreen(vm: MainViewModel, onShare: () -> Unit) {
-    val failed by vm.failedSms.collectAsStateWithLifecycle()
+    val failedAll by vm.failedSms.collectAsStateWithLifecycle()
+    // 2.9.1: money that names no account or card waits here as "Which account?" (not an unread message).
+    val whichItems = remember(failedAll) { failedAll.filter { it.note?.startsWith(com.uaefinancial.tracker.data.Repository.WHICH_PREFIX) == true } }
+    val failed = remember(failedAll) { failedAll.filter { it.note?.startsWith(com.uaefinancial.tracker.data.Repository.WHICH_PREFIX) != true } }
+    val walletOnly by vm.walletOnly.collectAsStateWithLifecycle()
     val counts by vm.smsCounts.collectAsStateWithLifecycle()
     var fixing by remember { mutableStateOf<SmsEntity?>(null) }
     var notTxn by remember { mutableStateOf<SmsEntity?>(null) }
@@ -521,8 +526,41 @@ fun ReviewScreen(vm: MainViewModel, onShare: () -> Unit) {
                 }
             }
         }
-        if (failed.isEmpty() && held.isEmpty() && unknown.isEmpty()) {
+        if (failed.isEmpty() && held.isEmpty() && unknown.isEmpty() && whichItems.isEmpty()) {
             item { Muted("Nothing to review. Every bank message was read.", Modifier.padding(8.dp)) }
+        }
+        if (whichItems.isNotEmpty()) {
+            item {
+                Panel(Modifier.fillMaxWidth()) {
+                    Text("${whichItems.size} to place on an account", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "These messages don't say which account or card. They are not counted anywhere until you choose.",
+                        style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+            }
+            items(whichItems, key = { "which-" + it.id }) { s -> WhichAccountPanel(vm, s, onIgnore = { notTxn = s }) }
+        }
+        if (walletOnly.isNotEmpty()) {
+            item {
+                Panel(Modifier.fillMaxWidth()) {
+                    Text("Wallet only (${walletOnly.size})", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Wallet messages still waiting for the bank's message. They are not counted. If the bank message comes, they join it by themselves.",
+                        style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(top = 4.dp),
+                    )
+                    walletOnly.forEach { w ->
+                        val line by produceState("", w.id) { value = vm.walletLine(w) ?: "" }
+                        Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Column(Modifier.weight(1f)) {
+                                Text(line.ifEmpty { w.bank ?: w.sender }, style = MaterialTheme.typography.bodyMedium)
+                                Text("${w.bank ?: w.sender} · ${fmtDateTime(w.receivedAt)}", style = MaterialTheme.typography.bodySmall, color = Ink.faint)
+                            }
+                            TextButton(onClick = { vm.dismiss(w.id) }) { Text("Hide", color = Ink.muted) }
+                        }
+                    }
+                }
+            }
         }
         items(failed, key = { it.id }) { s ->
             Panel(Modifier.fillMaxWidth()) {
@@ -543,6 +581,54 @@ fun ReviewScreen(vm: MainViewModel, onShare: () -> Unit) {
                     TextButton(onClick = { vm.dismiss(s.id) }) { Text("Dismiss", color = Ink.muted) }
                 }
             }
+        }
+    }
+}
+
+/** 2.9.1 "Which account?" / "Which card?": amount, direction, date and bank; your accounts at that bank; one tap to answer. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WhichAccountPanel(vm: MainViewModel, sms: SmsEntity, onIgnore: () -> Unit) {
+    val info by produceState<com.uaefinancial.tracker.data.Repository.WhichInfo?>(null, sms.id, sms.note) { value = vm.whichInfo(sms) }
+    var pick by remember(sms.id) { mutableStateOf<String?>(null) }
+    var adding by remember(sms.id) { mutableStateOf(false) }
+    var digits by remember(sms.id) { mutableStateOf("") }
+    var similar by remember(sms.id) { mutableStateOf(false) }
+    val i = info
+    Panel(Modifier.fillMaxWidth()) {
+        Text(sms.note ?: "Which account?", style = MaterialTheme.typography.titleSmall)
+        if (i != null) {
+            Text(
+                (if (i.moneyIn) "Money in " else "Money out ") + fmtMoney(i.amountMinor, i.currency) + " · ${i.bank} · ${fmtDateTime(i.receivedAt)}",
+                style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp),
+            )
+            val chosen = pick ?: i.suggestedKey
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 8.dp)) {
+                i.options.forEach { c ->
+                    Pill(c.nickname?.takeIf { it.isNotBlank() } ?: (c.bank + " ·" + (c.last4 ?: "")), !adding && chosen == c.cardKey, onClick = { pick = c.cardKey; adding = false })
+                }
+                Pill(if (i.isCard) "Add a card" else "Add an account", adding, onClick = { adding = true })
+            }
+            if (adding) {
+                OutlinedTextField(
+                    digits, { digits = it.filter { ch -> ch.isDigit() }.take(4) }, label = { Text("Last 4 digits") }, singleLine = true,
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                )
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Checkbox(checked = similar, onCheckedChange = { similar = it })
+                Text("Use this for similar messages from this bank", style = MaterialTheme.typography.bodySmall, color = Ink.muted)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(
+                    enabled = if (adding) digits.length >= 3 else chosen != null,
+                    onClick = { if (adding) vm.answerWhich(sms, null, digits, similar) else vm.answerWhich(sms, chosen, null, similar) },
+                ) { Text(if (adding) "Add and use" else "Use this") }
+                TextButton(onClick = onIgnore) { Text("Not mine / ignore", color = Ink.muted) }
+            }
+        } else {
+            Text("Money from ${sms.bank ?: sms.sender} · ${fmtDateTime(sms.receivedAt)}", style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(top = 4.dp))
+            TextButton(onClick = onIgnore) { Text("Not mine / ignore", color = Ink.muted) }
         }
     }
 }

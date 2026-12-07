@@ -64,6 +64,16 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
     private val fresh = mutableListOf<TransactionEntity>()
     @Volatile private var reparsing = false
 
+    /** 2.9.1: messages that had a row before the current re-read started. */
+    @Volatile private var reparseHadRow: Set<Long> = emptySet()
+
+    /**
+     * 2.9.1 switches (on by default; tests turn them off to build the older state). [whichAccountPrompt]: money whose message names no
+     * account or card is not filed, it asks "Which account?". [walletSecondary]: a wallet text never counts on its own.
+     */
+    @Volatile var whichAccountPrompt = true
+    @Volatile var walletSecondary = true
+
     fun drainFresh(): List<TransactionEntity> = synchronized(fresh) { fresh.toList().also { fresh.clear() } }
 
     // ------------------------------------------------------------ setup
@@ -240,6 +250,74 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
     private fun fieldLetters(merchant: String, last4: String?, availMinor: Long?, exactTime: Boolean): String =
         "AC" + (if (last4 != null) "K" else "") + (if (realMerchant(merchant)) "M" else "") + (if (availMinor != null) "B" else "") + (if (exactTime) "T" else "")
 
+    /** True for a wallet or other aggregator "bank" (its texts are secondary to the bank's own message). */
+    private fun isAggBank(b: String?): Boolean = b != null && b.trim().lowercase() in (SmsParser.aggregatorBanks + "wallet")
+
+    /** True when a wallet text is already part of this row (a second one never joins it). */
+    private suspend fun rowHasWallet(o: TransactionEntity): Boolean {
+        for (id in listOfNotNull(o.smsId, o.pairedSmsId)) if (isAggBank(dao.smsById(id)?.bank)) return true
+        return dao.smsByNote("Same transaction as #${o.id} (merged)").any { isAggBank(it.bank ?: it.sender) }
+    }
+
+    /**
+     * The one account of this bank that holds the other half of a transfer message that names no account (a pair-group rule:
+     * built-in or rules-file), or null when none or more than one does. This is pairing, not a guess: the other message names it.
+     */
+    private suspend fun partnerAccountKey(ruleId: String?, bank: String, amountMinor: Long, ts: Long): String? {
+        val pack = SmsParser.packRuleById(ruleId)
+        val rule = BankRules.ruleById(ruleId) ?: pack ?: return null
+        val group = rule.pairGroup ?: return null
+        if (pack != null && !leverOn(com.uaefinancial.tracker.parser.RulesPack.Lever.PAIRS)) return null
+        val ids = (BankRules.banks.flatMap { it.rules } + (if (pack != null) SmsParser.packRuleIdsInGroup(group).mapNotNull { SmsParser.packRuleById(it) } else emptyList()))
+            .filter { it.pairGroup == group && it.namesDestination != rule.namesDestination }.map { it.id }.distinct()
+        if (ids.isEmpty()) return null
+        val window = if (pack != null) pack.pairWindowMinutes.coerceIn(1, 1440) * 60 * 1000L else 24 * 60 * 60 * 1000L
+        return dao.pairCandidates(bank, amountMinor, ids, ruleId ?: "", ts - window, ts + window, ts).mapNotNull { it.cardKey }.distinct().singleOrNull()
+    }
+
+    /** Money waiting for "Which account?" that is the other half of the new row [txnId]: exactly one fits, and it is joined (never counted twice). */
+    private suspend fun bindWaitingQuestion(txnId: Long, smsId: Long, t: com.uaefinancial.tracker.parser.ParsedTransaction, amountMinor: Long, rowMerchantKey: String?) {
+        val me = dao.smsById(smsId) ?: return
+        val day = 24 * 60 * 60 * 1000L
+        val fits = dao.whichWaiting(t.bank, me.receivedAt - day, me.receivedAt + day).filter { it.id != smsId }.mapNotNull { m ->
+            val p = SmsParser.parse(m.sender, m.body, m.receivedAt) as? ParseResult.Transaction ?: return@mapNotNull null
+            val x = p.txn
+            if (Money.toMinor(x.amount) != amountMinor || x.currency != t.currency || x.type != t.type) return@mapNotNull null
+            val pack = SmsParser.packRuleById(p.ruleId)
+            val group = (BankRules.ruleById(p.ruleId) ?: pack)?.pairGroup
+            val win = if (group == null) TEN_MINUTES else if (pack != null) pack.pairWindowMinutes.coerceIn(1, 1440) * 60 * 1000L else day
+            if (kotlin.math.abs(m.receivedAt - me.receivedAt) > win) return@mapNotNull null
+            Triple(m, p, x)
+        }
+        val (m, p, x) = fits.singleOrNull() ?: return
+        // The row keeps its card, money and date; a text that names the destination keeps its label.
+        val merchant = if (x.toLast4 != null && realMerchant(x.merchant)) x.merchant else t.merchant
+        dao.mergeWallet(txnId, merchant, CategoryRules.merchantKey(merchant), t.timestamp)
+        dao.setSmsResult(m.id, SmsStatus.TRANSACTION, m.bank, p.ruleId, "Same transaction as #$txnId (merged)")
+    }
+
+    /** A wallet text waiting for its bank message joins the new bank row [txnId] when exactly one waiting text fits it. */
+    private suspend fun bindWaitingWallet(txnId: Long, smsId: Long, t: com.uaefinancial.tracker.parser.ParsedTransaction, amountMinor: Long) {
+        val me = dao.smsById(smsId) ?: return
+        val w = 10 * 60 * 1000L
+        val fits = dao.waitingWallets(me.receivedAt - w, me.receivedAt + w).filter { it.id != smsId }.mapNotNull { m ->
+            val p = SmsParser.parse(m.sender, m.body, m.receivedAt) as? ParseResult.Transaction ?: return@mapNotNull null
+            val x = p.txn
+            if (Money.toMinor(x.amount) != amountMinor || x.currency != t.currency || x.type != t.type) return@mapNotNull null
+            if (x.cardLast4 != null && t.cardLast4 != null && x.cardLast4 != t.cardLast4) return@mapNotNull null
+            if (realMerchant(x.merchant) && realMerchant(t.merchant) && merchantSimilarity(x.merchant, t.merchant) < 0.5) return@mapNotNull null
+            Triple(m, p, x)
+        }
+        if (fits.size == 1) {
+            val (m, p, x) = fits[0]
+            val merchant = if (realMerchant(x.merchant)) x.merchant else t.merchant
+            dao.mergeWallet(txnId, merchant, CategoryRules.merchantKey(merchant), t.timestamp)
+            dao.setSmsResult(m.id, SmsStatus.TRANSACTION, m.bank, p.ruleId, "Same transaction as #$txnId (merged)")
+        } else if (fits.size > 1) {
+            for ((m, p, _) in fits) dao.setSmsResult(m.id, SmsStatus.WAITING, m.bank, p.ruleId, WAIT_AMBIGUOUS_NOTE)
+        }
+    }
+
     /** A "needsTwin" message waiting for [bank]'s transfer-out of this money joins the new row [txnId] (the nearest one only). */
     private suspend fun bindWaitingTwin(txnId: Long, bank: String, amountMinor: Long, currency: String, at: Long) {
         val day = 7 * 24 * 60 * 60 * 1000L
@@ -287,7 +365,7 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
 
     /** Offers the masked shape of every message waiting in Needs review (nothing is sent unless sharing is on). */
     suspend fun queueUnreadForLearning(again: Boolean = false) {
-        for (m in dao.failedSmsList()) if (m.ruleId != SI_RULE) onShape?.invoke(m.sender, m.bank, m.body, if (again) "unread-again" else "unread", null)
+        for (m in dao.failedSmsList()) if (m.ruleId != SI_RULE && m.note?.startsWith(WHICH_PREFIX) != true) onShape?.invoke(m.sender, m.bank, m.body, if (again) "unread-again" else "unread", null)
         if (!again) queueHiddenForLearning()
     }
 
@@ -306,7 +384,7 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
     }
 
     /** The messages in Needs review that are still unread (a standing instruction waiting for its account is not one). */
-    suspend fun unreadMessages(): List<SmsEntity> = dao.failedSmsList().filter { it.ruleId != SI_RULE }
+    suspend fun unreadMessages(): List<SmsEntity> = dao.failedSmsList().filter { it.ruleId != SI_RULE && it.note?.startsWith(WHICH_PREFIX) != true }
 
     suspend fun queueHiddenForLearning() {
         val version = "v1-e${SmsParser.ENGINE_VERSION}"
@@ -420,6 +498,8 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
             val oldTxns = dao.allTxns().filter { it.smsId != null && !it.inferred }.groupBy { it.smsId!! }
             val oldStmts = dao.allStatements().filter { it.smsId > 0 }.groupBy { it.smsId }
             val oldCards = dao.allCards()
+            // 2.9.1: a message that already has a row keeps the old filing rules (a re-read never removes a row to ask a question).
+            reparseHadRow = oldTxns.keys.toSet()
             // Rebuild every SMS-based row from scratch, in time order, so two-SMS transfers pair up cleanly.
             // (Typed entries are untouched; card settings are kept.)
             dao.deleteAllSmsTxns()
@@ -447,7 +527,7 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
         } catch (e: GuardRollback) {
             if (!cardSteps) throw e
             cardSteps = false
-        } } } finally { reparsing = false; readMeta.clear() }
+        } } } finally { reparsing = false; readMeta.clear(); reparseHadRow = emptySet() }
         lastReadingChanged += readingChangedPass
         // 2.9.1: reports of what the guard did go out only once the re-read is saved (a rolled-back pass reports nothing).
         for (g in guardOut) runCatching {
@@ -460,6 +540,14 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
         guardEvents.clear()
         // Counts only (bank is a public bank name); the app sends it only when sharing is on.
         for ((b, n) in keyChangesByBank) runCatching { onEvent?.invoke("event:key-change|bank=$b|n=$n", "key-change|$b|${SmsParser.ENGINE_VERSION}|$n") }
+        // 2.9.1: counts only (no digits, no text) of money waiting for an answer or for its bank message.
+        runCatching {
+            val c = pairingCounts()
+            if (c.waiting + c.merged + c.ambiguous + c.which > 0) onEvent?.invoke(
+                "event:pairing|waiting=${c.waiting}|merged=${c.merged}|ambiguous=${c.ambiguous}|which=${c.which}",
+                "pairing|${SmsParser.ENGINE_VERSION}|${c.waiting}|${c.merged}|${c.ambiguous}|${c.which}",
+            )
+        }
         if (keyChangesByBank.isNotEmpty()) refreshKnownCards()
         counts
     }
@@ -499,13 +587,31 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
     }
 
     /** Counts for the daily health report (2.8 event:health): messages received in the last day, by outcome and by public bank. */
-    data class Health(val seen: Int, val confident: Int, val review: Int, val held: Int, val hidden: Int, val merged: Int, val byBank: Map<String, Int>)
+    data class Health(
+        val seen: Int, val confident: Int, val review: Int, val held: Int, val hidden: Int, val merged: Int, val byBank: Map<String, Int>,
+        /** 2.9.1: counts only. Money waiting for "Which account?", wallet texts waiting for a bank message, wallet texts merged, wallet texts with several candidates. */
+        val which: Int = 0, val walletWaiting: Int = 0, val walletMerged: Int = 0, val walletAmbiguous: Int = 0,
+    )
+
+    /** 2.9.1: masked counts for reports and the health event. */
+    data class PairingCounts(val waiting: Int, val merged: Int, val ambiguous: Int, val which: Int)
+
+    suspend fun pairingCounts(since: Long = 0): PairingCounts {
+        val sms = dao.allSms().filter { it.receivedAt >= since }
+        return PairingCounts(
+            waiting = sms.count { it.status == SmsStatus.WAITING },
+            merged = sms.count { it.status == SmsStatus.TRANSACTION && it.note?.startsWith("Same transaction as #") == true && isAggBank(it.bank ?: it.sender) },
+            ambiguous = sms.count { it.status == SmsStatus.WAITING && it.note == WAIT_AMBIGUOUS_NOTE },
+            which = sms.count { it.status == SmsStatus.FAILED && it.note?.startsWith(WHICH_PREFIX) == true },
+        )
+    }
 
     suspend fun healthCounts(since: Long, publicBank: (String, String?) -> String?): Health {
         val sms = dao.allSms().filter { it.receivedAt >= since }
         val ids = sms.map { it.id }.toSet()
         val txns = dao.allTxns().filter { it.smsId != null && it.smsId in ids }
         val checked = txns.filter { !it.checkNote.isNullOrBlank() }.mapNotNull { it.smsId }.toSet()
+        val pc = pairingCounts(since)
         return Health(
             seen = sms.size,
             confident = sms.count { (it.status == SmsStatus.TRANSACTION || it.status == SmsStatus.STATEMENT) && it.id !in checked },
@@ -514,6 +620,7 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
             hidden = sms.count { it.status == SmsStatus.IGNORED },
             merged = txns.count { it.pairedSmsId != null },
             byBank = sms.mapNotNull { publicBank(it.sender, it.bank) }.groupingBy { it }.eachCount(),
+            which = pc.which, walletWaiting = pc.waiting, walletMerged = pc.merged, walletAmbiguous = pc.ambiguous,
         )
     }
 
@@ -1087,11 +1194,19 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
         val product = if (placement == null && t.cardLast4 == null) SmsParser.packRuleById(r.ruleId)?.productName else null
         // 2.9.1: true when the card or account below is filled in by the app, not read from the message (the re-read guard holds those).
         var assumedKey = placement != null
-        // The SMS doesn't name the account (e.g. some bill payments): use your only account at that bank.
+        // 2.9.1 "Which account?": what the message itself names, and the account the app would have guessed (never filed, only offered).
+        val read0 = r.txn
+        val walletIncoming = isAggBank(read0.bank)
+        val hadRowBefore = reparsing && smsId in reparseHadRow
+        var shortcutLast4: String? = null
+        // The SMS doesn't name the account (e.g. some bill payments): the app does not guess. Pairing first, then it asks (see below).
         if (placement != null) {
             t = t.copy(cardLast4 = placement.last4, cardType = CardType.ACCOUNT, timestamp = placement.timestamp)
         } else if (t.cardLast4 == null && t.accountNotNamed && product == null) {
-            dao.cardsOfBank(t.bank, CardTypes.ACCOUNT).singleOrNull()?.let { t = t.copy(cardLast4 = it.last4, cardType = CardType.ACCOUNT); if (it.last4 != null) assumedKey = true }
+            dao.cardsOfBank(t.bank, CardTypes.ACCOUNT).singleOrNull()?.let {
+                t = t.copy(cardLast4 = it.last4, cardType = CardType.ACCOUNT)
+                if (it.last4 != null) { assumedKey = true; shortcutLast4 = it.last4 }
+            }
         }
         // No pattern found a merchant (it would read "Card purchase"): the small on-device reader may fill it, only with words that
         // are in the message, and the row is marked "Check this" so you confirm it. Never for a rule-read or fixed transaction.
@@ -1115,6 +1230,7 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
                 val c = dao.allCards().firstOrNull { it.cardKey == keys[0] }
                 t = t.copy(cardLast4 = c?.last4, cardType = CardType.ACCOUNT)
                 assumedKey = true
+                shortcutLast4 = null   // paired with the debit message: that message named the account
             } else if (pairOnly) {
                 dao.setSmsResult(smsId, SmsStatus.TRANSACTION, t.bank, r.ruleId, "Already counted from the debit message")
                 return IngestOutcome.DUPLICATE
@@ -1127,18 +1243,88 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
         // A card payment that doesn't say which card ("You have made a credit repayment of AED 80.74"): your only
         // credit card at that bank, if you have exactly one.
         if (t.cardLast4 == null && t.type == TxnType.PAYMENT && t.cardType == CardType.CREDIT && product == null) {
-            dao.cardsOfBank(t.bank, CardTypes.CREDIT).singleOrNull()?.last4?.let { t = t.copy(cardLast4 = it); assumedKey = true }
+            dao.cardsOfBank(t.bank, CardTypes.CREDIT).singleOrNull()?.last4?.let { t = t.copy(cardLast4 = it); assumedKey = true; shortcutLast4 = it }
         }
         // No card/account number: bank-account money goes on a "Bank ·????" account (not counted as spending by
         // default); anything else has no card, like a typed entry.
         // If the message doesn't name the account but you have exactly one account at that bank, it is that one
         // (no second "Bank ·????" account).
         if (t.cardLast4 == null && (t.accountNotNamed || t.cardType == CardType.ACCOUNT) && product == null) {
-            dao.cardsOfBank(t.bank, CardTypes.ACCOUNT).singleOrNull { it.last4 != null }?.last4?.let { t = t.copy(cardLast4 = it); assumedKey = true }
+            dao.cardsOfBank(t.bank, CardTypes.ACCOUNT).singleOrNull { it.last4 != null }?.last4?.let { t = t.copy(cardLast4 = it); assumedKey = true; shortcutLast4 = it }
+        }
+        // 2.9.1 wallet texts are secondary: join the bank's row when exactly one fits; never count on their own, never open an account.
+        if (placement == null && r.ruleId != FIX_RULE && walletIncoming && !hadRowBefore && walletSecondary &&
+            leverOn(com.uaefinancial.tracker.parser.RulesPack.Lever.CROSS_SOURCE_MERGE) &&
+            com.uaefinancial.tracker.core.Pairing.walletMoneyOut(t.type)
+        ) {
+            val me = dao.smsById(smsId)
+            if (me != null) {
+                val w = 10 * 60 * 1000L
+                val cands = dao.walletCandidates(amountForPair, t.currency, t.type.name, me.receivedAt - w, me.receivedAt + w, smsId)
+                    .filter { o ->
+                        !isAggBank(o.bank) &&
+                            (o.cardLast4 == null || t.cardLast4 == null || o.cardLast4 == t.cardLast4) &&
+                            (!realMerchant(o.merchant) || !realMerchant(t.merchant) || merchantSimilarity(o.merchant, t.merchant) >= 0.5) &&
+                            !rowHasWallet(o)
+                    }
+                val certain = t.cardLast4?.takeIf { cands.isEmpty() }?.let { l4 -> dao.cardsByLast4(l4).filter { !isAggBank(it.bank) && !it.archived }.singleOrNull() }
+                val step = com.uaefinancial.tracker.core.Pairing.walletStep(cands.size, certain != null)
+                if (step == com.uaefinancial.tracker.core.Pairing.WalletStep.MERGE) {
+                    val o = cands[0]
+                    // Card, account, bank and balance stay the bank's; the wallet's real merchant name is used; money never changes.
+                    val merchant = if (realMerchant(t.merchant)) t.merchant else o.merchant
+                    dao.mergeWallet(o.id, merchant, CategoryRules.merchantKey(merchant), o.timestamp)
+                    dao.setSmsResult(smsId, SmsStatus.TRANSACTION, t.bank, r.ruleId, "Same transaction as #${o.id} (merged)")
+                    return IngestOutcome.MERGED
+                }
+                if (step == com.uaefinancial.tracker.core.Pairing.WalletStep.AMBIGUOUS) {
+                    dao.setSmsResult(smsId, SmsStatus.WAITING, t.bank, r.ruleId, WAIT_AMBIGUOUS_NOTE)
+                    return IngestOutcome.IGNORED
+                }
+                // No bank message yet. Card digits in the wallet text count only when they are one card of yours at a bank (not a wallet).
+                if (certain != null) {
+                    t = t.copy(
+                        bank = certain.bank,
+                        cardType = when (certain.cardType) { CardTypes.ACCOUNT -> CardType.ACCOUNT; CardTypes.DEBIT -> CardType.DEBIT; else -> CardType.CREDIT },
+                    )
+                } else {
+                    dao.setSmsResult(smsId, SmsStatus.WAITING, t.bank, r.ruleId, WAIT_NOTE)
+                    return IngestOutcome.IGNORED
+                }
+            }
+        }
+        // 2.9.1 "Which account?" (pairing was tried above for pairs, below for the same money from another source). The message reads right
+        // but names no account or card: it is not filed under an unnamed or a guessed account. Rows a re-read already has are left alone.
+        val askKind: String? = if (placement != null || r.ruleId == FIX_RULE) null else com.uaefinancial.tracker.core.Pairing.note(
+            com.uaefinancial.tracker.core.Pairing.ask(
+                namedByMessage = read0.cardLast4 != null, cardType = read0.cardType, accountNotNamed = read0.accountNotNamed, type = read0.type,
+                hasProduct = product != null, isWallet = walletIncoming, alreadyFiled = hadRowBefore, enabled = whichAccountPrompt,
+            ),
+        )
+        var needsAnswer = askKind != null && (t.cardLast4 == null || shortcutLast4 != null)
+        if (needsAnswer) {
+            // Pairing first: the other half of a transfer (a debit message that names the account) supplies it when exactly one account fits.
+            val pairedKey = partnerAccountKey(r.ruleId, t.bank, amountForPair, t.timestamp)
+            if (pairedKey != null) {
+                val c = dao.allCards().firstOrNull { it.cardKey == pairedKey && it.last4 != null }
+                if (c != null) {
+                    t = t.copy(cardLast4 = c.last4, cardType = CardType.ACCOUNT)
+                    assumedKey = true; shortcutLast4 = null; needsAnswer = false
+                }
+            }
+        }
+        if (needsAnswer) {
+            // "Use this account for similar messages from this bank": your earlier answer for the same rule (off unless you ticked it).
+            val saved = prefs?.whichDefaults?.firstOrNull { it.substringBefore('|') == r.ruleId }?.substringAfter('|')
+            val chosen = saved?.let { k -> dao.allCards().firstOrNull { it.cardKey == k && it.last4 != null && it.bank.equals(t.bank, ignoreCase = true) && !it.archived } }
+            if (chosen != null) {
+                t = t.copy(cardLast4 = chosen.last4, cardType = when (chosen.cardType) { CardTypes.ACCOUNT -> CardType.ACCOUNT; CardTypes.DEBIT -> CardType.DEBIT; else -> CardType.CREDIT })
+                assumedKey = true; shortcutLast4 = null; needsAnswer = false
+            }
         }
         val rawKey = com.uaefinancial.tracker.core.CardKeys.forReading(t.bank, t.cardLast4, product, t.accountNotNamed || t.cardType == CardType.ACCOUNT)
         val key = rawKey?.let { canonicalKey(it) }
-        if (key != null) ensureCard(key, t.bank, t.cardLast4, t.cardType, nickname = product)
+        if (key != null && !needsAnswer) ensureCard(key, t.bank, t.cardLast4, t.cardType, nickname = product)
         if (reparsing) readMeta[smsId] = ReadMeta(t.cardType.dbName(), assumedKey, SmsParser.packRuleById(r.ruleId)?.verifiedCorrection == true)
         val card = key?.let { k -> dao.allCards().firstOrNull { it.cardKey == k } }
         val aed = Money.toAedMinor(t.amount, t.currency, rates)
@@ -1236,10 +1422,13 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
                 val incomingNotif = me.source == SmsSource.NOTIF
                 val agg = SmsParser.aggregatorBanks + "wallet"
                 fun isAgg(b: String) = b.trim().lowercase() in agg
+                // 2.9.1: an account the app would only have guessed is not a name: the other message must supply it.
+                val myLast4 = if (needsAnswer) null else t.cardLast4
                 val cands = dao.crossSourceCandidates(amountMinor, t.currency, t.type.name, me.receivedAt - w, me.receivedAt + w, if (incomingNotif) 1 else 0, smsId)
                     .filter { o ->
                         (o.bank.equals(t.bank, ignoreCase = true) || isAgg(o.bank) || isAgg(t.bank)) &&
-                            (o.cardLast4 == null || t.cardLast4 == null || o.cardLast4 == t.cardLast4) &&
+                            (!needsAnswer || o.cardLast4 != null) &&
+                            (o.cardLast4 == null || myLast4 == null || o.cardLast4 == myLast4) &&
                             (!realMerchant(o.merchant) || !realMerchant(t.merchant) || merchantSimilarity(o.merchant, t.merchant) >= 0.5) &&
                             (o.counterpartyKey == null || counterpartyKey == null || o.counterpartyKey == counterpartyKey)
                     }
@@ -1247,7 +1436,7 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
                     val o = cands[0]
                     // Card or account from the side that names one (a bank over a wallet); merchant from a real name (the
                     // wallet's when both have one); balance from the side that has it; the earliest time. Money never changes.
-                    val takeMine = t.cardLast4 != null && (o.cardLast4 == null || (isAgg(o.bank) && !isAgg(t.bank)))
+                    val takeMine = myLast4 != null && (o.cardLast4 == null || (isAgg(o.bank) && !isAgg(t.bank)))
                     val mineAgg = isAgg(t.bank)
                     val merchant = when {
                         realMerchant(t.merchant) && !realMerchant(o.merchant) -> t.merchant
@@ -1271,6 +1460,13 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
                 }
                 if (cands.size > 1 && !reparsing) runCatching { onShape?.invoke(me.sender, me.bank, me.body, "merged:ambiguous|n=${cands.size}", null) }
             }
+        }
+
+        if (needsAnswer) {
+            // Not saved to any account: it waits in Needs review as "Which account?" / "Which card?" and is in no total until you answer.
+            dao.setSmsResult(smsId, SmsStatus.FAILED, t.bank, r.ruleId, askKind)
+            parkedStanding = true
+            return IngestOutcome.FAILED
         }
 
         val override = dao.overrideFor(dedupKey)
@@ -1304,6 +1500,12 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
             )
         val newId = dao.insertTxn(entity)
         availMinor?.let { noteBalance(t.bank, t.cardLast4, t.currency, t.timestamp, it) }
+        // 2.9.1: a wallet text that was waiting for this bank message joins this row (exactly one fits; otherwise nothing is merged).
+        if (!walletIncoming && placement == null && walletSecondary && com.uaefinancial.tracker.core.Pairing.walletMoneyOut(t.type) &&
+            leverOn(com.uaefinancial.tracker.parser.RulesPack.Lever.CROSS_SOURCE_MERGE)
+        ) bindWaitingWallet(newId, smsId, t, amountMinor)
+        // 2.9.1: money that was waiting for "Which account?" and is the other half of this row (same transfer) joins it.
+        if (!walletIncoming && placement == null && whichAccountPrompt) bindWaitingQuestion(newId, smsId, t, amountMinor, merchantKey)
         // 2.8 `needsTwin`: a "now on its way" message that was waiting for this transfer joins it now (nearest one only).
         if (t.type == TxnType.TRANSFER_OUT && leverOn(com.uaefinancial.tracker.parser.RulesPack.Lever.NEEDS_TWIN)) bindWaitingTwin(newId, t.bank, amountMinor, t.currency, t.timestamp)
         if (entity.categoryId == CategoryRules.OTHER && !entity.categoryUserSet && !reparsing) onOtherMerchant?.invoke(entity.merchant, t.type)
@@ -1676,6 +1878,78 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
         n
     }
 
+    /**
+     * 2.9.1 "Which account?" / "Which card?": what Needs review shows for money that names no account or card. [options] are your
+     * accounts (or cards) at that bank; [suggestedKey] is the one the app would have guessed (the only one), preselected.
+     * Amount, direction, date and bank only: the payee text is not part of it.
+     */
+    data class WhichInfo(
+        val smsId: Long, val isCard: Boolean, val bank: String, val amountMinor: Long, val currency: String, val moneyIn: Boolean,
+        val receivedAt: Long, val ruleId: String?, val options: List<CardEntity>, val suggestedKey: String?,
+    )
+
+    suspend fun whichInfo(sms: SmsEntity): WhichInfo? {
+        if (sms.status != SmsStatus.FAILED || sms.note?.startsWith(WHICH_PREFIX) != true) return null
+        val t = (SmsParser.parse(sms.sender, sms.body, sms.receivedAt) as? ParseResult.Transaction)?.txn ?: return null
+        val isCard = sms.note == WHICH_CARD
+        val bank = sms.bank ?: t.bank
+        val options = dao.allCards().filter {
+            it.bank.equals(bank, ignoreCase = true) && it.last4 != null && !it.archived &&
+                (if (isCard) it.cardType != CardTypes.ACCOUNT else it.cardType == CardTypes.ACCOUNT)
+        }
+        return WhichInfo(
+            sms.id, isCard, bank, Money.toMinor(t.amount), t.currency, t.type == TxnType.REFUND || t.type == TxnType.TRANSFER_IN,
+            sms.receivedAt, sms.ruleId, options, options.singleOrNull()?.cardKey,
+        )
+    }
+
+    /** One line for a waiting wallet text ("AED 45.00 · SOME CAFE"); stays on the phone. */
+    suspend fun walletLine(sms: SmsEntity): String? {
+        val t = (SmsParser.parse(sms.sender, sms.body, sms.receivedAt) as? ParseResult.Transaction)?.txn ?: return null
+        return "${t.currency} ${t.amount.toPlainString()} · ${t.merchant}"
+    }
+
+    /**
+     * Your answer to "Which account?": the chosen account or card (by [cardKey]), or a new one by its last digits ([newLast4]).
+     * Saved as your own fix of the card field only (so it survives every re-read and a backup); the amount, direction and date
+     * stay what the message says. [similar] also remembers the choice for later messages of the same rule at this bank (off by default).
+     * Returns false when the answer could not be used.
+     */
+    suspend fun answerWhich(smsId: Long, cardKey: String?, newLast4: String?, similar: Boolean): Boolean = lock.withLock {
+        ensureLearned()
+        val sms = dao.smsById(smsId) ?: return@withLock false
+        if (sms.status != SmsStatus.FAILED || sms.note?.startsWith(WHICH_PREFIX) != true) return@withLock false
+        val t = (SmsParser.parse(sms.sender, sms.body, sms.receivedAt) as? ParseResult.Transaction)?.txn ?: return@withLock false
+        val isCard = sms.note == WHICH_CARD
+        val chosen = cardKey?.let { k -> dao.allCards().firstOrNull { it.cardKey == k && it.last4 != null } }
+        val last4 = chosen?.last4 ?: newLast4?.trim()?.takeIf { Regex("""\d{3,4}""").matches(it) } ?: return@withLock false
+        val type = chosen?.cardType?.let { ct -> runCatching { CardType.valueOf(ct) }.getOrNull() } ?: if (isCard) CardType.CREDIT else CardType.ACCOUNT
+        db.withTransaction {
+            dao.upsertFixes(
+                listOf(
+                    SmsFixEntity(
+                        dedupKey = sms.dedupKey, type = t.type.name, amountMinor = Money.toMinor(t.amount), currency = t.currency.uppercase(),
+                        merchant = t.merchant.trim().ifEmpty { "Transaction" }, cardLast4 = last4, cardType = type.name, timestamp = t.timestamp,
+                        lockedFields = "CARD",
+                    ),
+                ),
+            )
+            if (similar && sms.ruleId != null) {
+                val key = chosen?.cardKey ?: com.uaefinancial.tracker.core.CardKeys.of(sms.bank ?: t.bank, last4)
+                prefs?.let { p -> p.whichDefaults = p.whichDefaults.filterNot { it.substringBefore('|') == sms.ruleId }.toSet() + "${sms.ruleId}|$key" }
+            }
+            applyParse(sms.id, sms.dedupKey, SmsParser.parse(sms.sender, sms.body, sms.receivedAt), sms.receivedAt, sms.bank ?: sms.sender)
+            if (similar && sms.ruleId != null) {
+                // The other waiting messages of the same rule at this bank take the same answer.
+                for (o in dao.failedSmsList()) {
+                    if (o.id == sms.id || o.ruleId != sms.ruleId || o.note?.startsWith(WHICH_PREFIX) != true || (o.bank ?: o.sender) != (sms.bank ?: sms.sender)) continue
+                    applyParse(o.id, o.dedupKey, SmsParser.parse(o.sender, o.body, o.receivedAt), o.receivedAt, o.bank)
+                }
+            }
+        }
+        true
+    }
+
     /** What saving a fix did: its own outcome, and how many other messages in Needs review it also read. */
     data class FixResult(val outcome: IngestOutcome, val similar: Int)
 
@@ -1756,6 +2030,14 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
         const val FIX_STATEMENT = "STATEMENT"
         const val FIX_RULE = "fixed-by-you"
         /** The FAB "standing instructions ... processed" rule (names the payee, not the account). */
+        /** 2.9.1: the note of money that names no account or card: it waits in Needs review and is in no total until you answer. */
+        const val WHICH_PREFIX = "Which "
+        const val WHICH_ACCOUNT = "Which account?"
+        const val WHICH_CARD = "Which card?"
+        /** 2.9.1: a wallet text waiting for the bank message (status WAITING): not counted. */
+        const val WAIT_NOTE = "Waiting for the bank message. Not counted."
+        const val WAIT_AMBIGUOUS_NOTE = "More than one bank message could match, so none was joined. Not counted."
+        private const val TEN_MINUTES = 10 * 60 * 1000L
         const val SI_RULE = "fab-standing-instruction"
         const val SI_PENDING_NOTE_PREFIX = "Money left one of your accounts"
         const val SI_PENDING_NOTE = "$SI_PENDING_NOTE_PREFIX, but the messages can't tell which one or when yet. It is placed automatically if a later message settles it; otherwise check your statement and use Fix."

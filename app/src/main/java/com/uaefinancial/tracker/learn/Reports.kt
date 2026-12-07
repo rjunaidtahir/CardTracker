@@ -69,7 +69,7 @@ object Reports {
         val behind = RulesUpdater.versionsBehind(prefs)?.let { "|lv=${prefs.liveRulesVersion}|behind=$it" } ?: ""
         val queued = Learning.queueReport(
             context, prefs,
-            "event:health|day=$date|pv=${prefs.packVersion}|ev=${SmsParser.ENGINE_VERSION}|seen=${h.seen}|confident=${h.confident}|review=${h.review}|held=${h.held}|hidden=${h.hidden}|merged=${h.merged}|byBank=$byBank$behind",
+            "event:health|day=$date|pv=${prefs.packVersion}|ev=${SmsParser.ENGINE_VERSION}|seen=${h.seen}|confident=${h.confident}|review=${h.review}|held=${h.held}|hidden=${h.hidden}|merged=${h.merged}|which=${h.which}|walletWaiting=${h.walletWaiting}|walletMerged=${h.walletMerged}|walletAmbiguous=${h.walletAmbiguous}|byBank=$byBank$behind",
             "health", dedupe = "health|$day",
         )
         if (queued) prefs.healthDay = day

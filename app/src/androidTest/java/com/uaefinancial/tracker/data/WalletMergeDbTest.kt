@@ -42,6 +42,7 @@ class WalletMergeDbTest {
     private fun notif(body: String, t: Long) = runBlocking { repo.ingestSms("WALLET", body, t, null, SmsSource.NOTIF) }
     private fun txns() = runBlocking { db.dao().txnsListBetween(0L, Long.MAX_VALUE) }.sortedBy { it.id }
     private fun cards() = runBlocking { db.dao().allCards() }
+    private fun waiting() = runBlocking { db.dao().allSms() }.filter { it.status == SmsStatus.WAITING }
 
     private val wallet = Pack28.rule("Wallet", "w-visa", """^\s*{MERCHANT}\.\s*{CUR}\s*{AMOUNT}\s+with\s+Visa\s+Signature\s+{CARD}\s*$""", "PURCHASE", "CREDIT")
     private val bankSms = Pack28.rule("CBD", "cbd-cc", """Purchase of {CUR} {AMOUNT} on credit card {CARD} at {MERCHANT}\. Avl limit {ANYCUR} {AVAIL}""", "PURCHASE", "CREDIT")
@@ -65,8 +66,10 @@ class WalletMergeDbTest {
 
     @Test fun wallet_notification_then_sms_is_one_transaction() {
         on()
-        assertEquals(IngestOutcome.TRANSACTION, notif(walletBody, at(10)))
-        assertEquals(IngestOutcome.MERGED, sms(smsBody, at(10, 1)))
+        // 2.9.1: the wallet text waits (never counted on its own); the bank's SMS is the row and takes the wallet's merchant.
+        assertEquals(IngestOutcome.IGNORED, notif(walletBody, at(10)))
+        assertTrue(txns().isEmpty())
+        assertEquals(IngestOutcome.TRANSACTION, sms(smsBody, at(10, 1)))
         assertOneMerged()
     }
 
@@ -88,29 +91,35 @@ class WalletMergeDbTest {
         on()
         notif("GARDEN TOOLS. AED 45.00 with Visa Signature 1234", at(10))
         sms(smsBody, at(10, 1))
-        assertEquals(2, txns().size)
+        // 2.9.1: the bank's row is the money; the wallet text of another merchant is not joined and is not counted.
+        assertEquals(1, txns().size)
+        assertEquals("SOME CAFE", txns().single().merchant.take(9))
+        assertEquals(1, waiting().size)
     }
 
     @Test fun purchase_and_refund_of_the_same_amount_stay_two() {
         on()
         notif(walletBody, at(10))
         sms("Refund of AED 45.00 on credit card XXXX1234 from SOME CAFE.", at(10, 1))
-        assertEquals(2, txns().size)
+        // A refund is money in: never joined with a purchase. Only the bank's refund is a row.
+        assertEquals(listOf("REFUND"), txns().map { it.type })
+        assertEquals(1, waiting().size)
     }
 
     @Test fun the_same_purchase_an_hour_apart_stays_two() {
         on()
         notif(walletBody, at(10))
         sms(smsBody, at(11, 5))
-        assertEquals(2, txns().size)
+        assertEquals(1, txns().size)
+        assertEquals("outside the window: not joined", 1, waiting().size)
     }
 
     @Test fun different_amounts_keep_both() {
         on()
         notif(walletBody, at(10))
         sms(smsBody.replace("45.00", "54.00"), at(10, 1))
-        assertEquals(2, txns().size)
-        assertEquals(setOf(4_500L, 5_400L), txns().map { it.amountMinor }.toSet())
+        assertEquals(listOf(5_400L), txns().map { it.amountMinor })
+        assertEquals(1, waiting().size)
     }
 
     @Test fun two_candidates_merge_nothing() {
@@ -118,7 +127,9 @@ class WalletMergeDbTest {
         notif(walletBody, at(10))
         notif(walletBody.replace("SOME CAFE", "SOME CAFE TWO"), at(10, 3))
         sms(smsBody, at(10, 4))
-        assertEquals("ambiguous: keep all three", 3, txns().size)
+        assertEquals("ambiguous: the bank's row only, nothing joined by guess", 1, txns().size)
+        assertEquals("both wallet texts keep waiting", 2, waiting().size)
+        assertTrue(waiting().all { it.note == Repository.WAIT_AMBIGUOUS_NOTE })
     }
 
     @Test fun lever_off_keeps_the_2_7_behaviour() {
@@ -132,19 +143,27 @@ class WalletMergeDbTest {
     // ---- section 15: wallet money-in with no account or card
     private val moneyIn = Pack28.rule("e& money", "eand-in", """Good news! {CUR} {AMOUNT} from {MERCHANT} in your account\.""", "TRANSFER_IN", "ACCOUNT", ",\"accountNotNamed\":true")
 
-    @Test fun wallet_money_in_goes_on_one_account_and_is_not_spending() {
+    @Test fun money_in_that_names_no_account_asks_which_account_and_is_filed_nowhere() {
+        // 2.9.1: never a shared "e& money ·????" account. The message waits in Needs review, counted nowhere, until you answer.
         Pack28.apply(emptyList(), listOf(moneyIn), listOf(Pack28.bank("e& money", "EANDMONEY")))
         runBlocking {
             repo.ingestSms("EANDMONEY", "Good news! AED 200.00 from SOME FRIEND in your account. Check your new balance in the app.", at(9), null, SmsSource.LIVE)
             repo.ingestSms("EANDMONEY", "Good news! AED 75.00 from OTHER FRIEND in your account. Check your new balance in the app.", at(12), null, SmsSource.LIVE)
         }
+        assertTrue(txns().isEmpty())
+        assertTrue("no unnamed account is made", cards().none { it.bank == "e& money" })
+        val asked = runBlocking { db.dao().allSms() }
+        assertEquals(2, asked.size)
+        assertTrue(asked.all { it.status == SmsStatus.FAILED && it.note == Repository.WHICH_ACCOUNT })
+        // The answer: a new account by its last digits. It is filed there, is money in, and is not spending.
+        assertTrue(runBlocking { repo.answerWhich(asked.first().id, null, "5566", false) })
         val rows = txns()
-        assertEquals(2, rows.size)
-        assertTrue(rows.all { it.type == "TRANSFER_IN" })
+        assertEquals(1, rows.size)
+        assertEquals("TRANSFER_IN", rows.single().type); assertEquals(20_000L, rows.single().amountMinor)
         val accounts = cards().filter { it.bank == "e& money" }
-        assertEquals("exactly one account per wallet, never one per message", 1, accounts.size)
+        assertEquals(1, accounts.size)
         assertEquals(CardTypes.ACCOUNT, accounts.single().cardType)
         assertFalse("an account is not counted as spending by default", accounts.single().countInSpending)
-        assertTrue(rows.all { it.cardKey == accounts.single().cardKey })
+        assertEquals(accounts.single().cardKey, rows.single().cardKey)
     }
 }

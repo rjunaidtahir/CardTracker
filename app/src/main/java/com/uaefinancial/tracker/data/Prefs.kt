@@ -180,6 +180,14 @@ class Prefs(context: Context) {
         get() = sp.getStringSet("learned_fix_keys", emptySet())?.toSet() ?: emptySet()
         set(v) { sp.edit { putStringSet("learned_fix_keys", v) } }
 
+    /**
+     * 2.9.1 "Which account?": your choice of "use this account for similar messages from this bank". Entries "ruleId|cardKey"; one per
+     * rule. Off unless you ticked it for that answer; applied only to messages read by the same rule.
+     */
+    var whichDefaults: Set<String>
+        get() = sp.getStringSet("which_defaults", emptySet())?.toSet() ?: emptySet()
+        set(v) { sp.edit { putStringSet("which_defaults", v) } }
+
     /** Banks you chose not to track (by bank name), e.g. unticked in setup. Needed before any SMS is looked at. */
     var excludedBanks: Set<String>
         get() = sp.getStringSet("excluded_banks", emptySet())?.toSet() ?: emptySet()

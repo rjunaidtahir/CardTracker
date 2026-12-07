@@ -26,6 +26,8 @@ object SmsStatus {
     const val STATEMENT = "STATEMENT"
     const val IGNORED = "IGNORED"
     const val FAILED = "FAILED"
+    /** 2.9.1: a wallet text waiting for its bank message. Quiet: not in Needs review, never counted. */
+    const val WAITING = "WAITING"
     /** Failed SMS you chose to dismiss on the Review tab. Re-parse skips these. */
     const val DISMISSED = "DISMISSED"
 }
@@ -396,6 +398,39 @@ interface AppDao {
             "AND ((:incomingNotif = 1 AND s.source != 'NOTIF') OR (:incomingNotif = 0 AND s.source = 'NOTIF'))",
     )
     suspend fun crossSourceCandidates(amountMinor: Long, currency: String, type: String, from: Long, to: Long, incomingNotif: Int, smsId: Long): List<TransactionEntity>
+
+    /**
+     * 2.9.1 wallet pairing: every row of the same money in the window, from any source (a bank SMS, a bank-app notification, or
+     * the two already merged). The wallet text never adds money: it only joins a row that is already counted. Checked in code.
+     */
+    @Query(
+        "SELECT t.* FROM transactions t JOIN sms s ON s.id = t.smsId " +
+            "WHERE t.amountMinor = :amountMinor AND t.currency = :currency AND t.type = :type AND t.inferred = 0 " +
+            "AND s.receivedAt BETWEEN :from AND :to AND t.smsId != :smsId",
+    )
+    suspend fun walletCandidates(amountMinor: Long, currency: String, type: String, from: Long, to: Long, smsId: Long): List<TransactionEntity>
+
+    /**
+     * A wallet text (or a waiting question) joins an existing row: the row keeps its money, card and balance. The pairing link is not
+     * touched, so the bank's own second message can still join the row; the joined message records "Same transaction as #id (merged)".
+     */
+    @Query("UPDATE transactions SET merchant = :merchant, merchantKey = :merchantKey, timestamp = :timestamp WHERE id = :id")
+    suspend fun mergeWallet(id: Long, merchant: String, merchantKey: String?, timestamp: Long)
+
+    /** Wallet texts waiting for their bank message (status WAITING): quiet, never counted. */
+    @Query("SELECT * FROM sms WHERE status = 'WAITING' AND receivedAt BETWEEN :from AND :to ORDER BY receivedAt ASC")
+    suspend fun waitingWallets(from: Long, to: Long): List<SmsEntity>
+
+    @Query("SELECT * FROM sms WHERE status = 'WAITING' ORDER BY receivedAt DESC")
+    fun waitingSms(): Flow<List<SmsEntity>>
+
+    /** Money waiting for "Which account?" / "Which card?" at a bank, near a time (checked in code). */
+    @Query("SELECT * FROM sms WHERE status = 'FAILED' AND note IN ('Which account?', 'Which card?') AND bank = :bank AND receivedAt BETWEEN :from AND :to ORDER BY receivedAt ASC")
+    suspend fun whichWaiting(bank: String, from: Long, to: Long): List<SmsEntity>
+
+    /** Messages recorded as merged into transaction [note] ("Same transaction as #id (merged)"). */
+    @Query("SELECT * FROM sms WHERE status = 'TRANSACTION' AND note = :note")
+    suspend fun smsByNote(note: String): List<SmsEntity>
 
     /** 2.8 merge of two messages into one row: the row keeps its money, takes the best of the other fields, and records both sources. */
     @Query(

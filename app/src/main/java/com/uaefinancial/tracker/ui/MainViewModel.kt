@@ -796,6 +796,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val failedSms: StateFlow<List<SmsEntity>> =
         dao.failedSms().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    /** 2.9.1: wallet texts waiting for their bank message (quiet; never counted). */
+    val walletOnly: StateFlow<List<SmsEntity>> =
+        dao.waitingSms().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    suspend fun whichInfo(sms: SmsEntity) = repo.whichInfo(sms)
+
+    suspend fun walletLine(sms: SmsEntity) = repo.walletLine(sms)
+
+    /** "Which account?": saves your answer (an account you have, or a new one by its last digits). */
+    fun answerWhich(sms: SmsEntity, cardKey: String?, newLast4: String?, similar: Boolean) = viewModelScope.launch {
+        val l4 = newLast4?.trim()?.takeIf { it.isNotEmpty() }
+        if (cardKey == null && (l4 == null || !Regex("""\d{3,4}""").matches(l4))) { message.value = "Enter the last 4 digits"; return@launch }
+        val ok = repo.answerWhich(sms.id, cardKey, l4, similar)
+        message.value = if (ok) "Saved. It now counts on that account." else "Couldn't save that answer."
+        if (ok) refreshWidget()
+    }
+
     val smsCounts: StateFlow<Map<String, Int>> =
         dao.smsStatusCounts().map { l -> l.associate { it.status to it.n } }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
