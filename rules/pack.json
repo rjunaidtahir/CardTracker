@@ -1,5 +1,5 @@
 {
-  "version": 69,
+  "version": 70,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -1110,6 +1110,24 @@
       "label": "Request: ENBD Aani money request sent",
       "bank": "emirates nbd",
       "pattern": "you have sent an Aani money request to\\s+.{1,60}?\\s+for the amount of\\s+[A-Z]{3}\\s*[\\d,.]+"
+    },
+    {
+      "label": "Reminder: card payment due (dd/mm/yy)",
+      "pattern": "^Reminder for Credit Card Payment\\s+Card Starting:\\s*\\d{6}\\s+Due Date:\\s*\\d{1,2}/\\d{1,2}/\\d{2,4}\\s+Minimum Amount Due:\\s*AED\\s*[\\d,.]+\\s+Amount to be paid to avoid charges:\\s*AED\\s*[\\d,.]+\\s+Please pay on or before due date to avoid commitment to donate amount\\.?\\s*$"
+    },
+    {
+      "label": "Notice: ICICI SMS alerts discontinued",
+      "bank": "icici bank",
+      "pattern": "^From\\s+[^,]{1,30},\\s+SMS alerts for Electronic Banking transactions of\\s+[^\\d\\s]{1,4}\\s*[\\d,.]+\\s+and below will be discontinued\\.\\s+Email alerts will continue for all amounts\\.[^.]{0,30}$"
+    },
+    {
+      "label": "Advert: ENBD Nissan auto loan",
+      "bank": "emirates nbd",
+      "pattern": "^Save up to\\s+[A-Z]{3}\\s*[\\d,.]+\\s+on Nissan\\.\\s+Get complimentary window tinting and paint protection, plus exclusive Emirates NBD auto loan benefits\\.\\s+Visit any AWR Automotive Nissan showroom from\\s+[^.]{1,40}\\.?\\s*$"
+    },
+    {
+      "label": "Reminder: covered card payment overdue",
+      "pattern": "^Dear Customer, your Covered Card payment of\\s+[A-Z]{3}\\s*[\\d,.]+\\s+is overdue\\. Please settle the amount within\\s+\\d{1,3}\\s+hours to avoid your rating being downgraded with the Central Bank and\\s[^.]{1,40}\\.\\s+For more details, call\\s+\\d+\\.\\s+Please ignore if already paid\\.[^.]{0,200}\\.?\\s*$"
     }
   ],
   "categories": [
@@ -1914,6 +1932,25 @@
         "cardType": "ACCOUNT",
         "direction": "OUT",
         "pattern": "A/c\\s+[Xx*]*{CARD}\\s+debited\\s+{CUR}\\s*{AMOUNT}\\s+Dt\\s+\\S+\\s+\\d{1,2}:\\d{2}(?::\\d{2})?\\s*to\\s+{MERCHANT}\\s+thru\\s+UPI:\\d+"
+      },
+      {
+        "bank": "Al Hilal",
+        "id": "alhilal-transfer-out-amount-first-20261207",
+        "kind": "TRANSACTION",
+        "type": "TRANSFER_OUT",
+        "cardType": "ACCOUNT",
+        "direction": "OUT",
+        "pattern": "Transfer of\\s+{AMOUNT}\\s*{CUR}\\s+to\\s+{MERCHANT}\\s+from account ending with\\s+{CARD}\\.\\s*New balance:"
+      },
+      {
+        "bank": "Liv",
+        "id": "liv-transferred-to-your-account-20261207",
+        "kind": "TRANSACTION",
+        "type": "TRANSFER_IN",
+        "cardType": "ACCOUNT",
+        "direction": "IN",
+        "fixedMerchant": "Transfer received",
+        "pattern": "{CUR}\\s*{AMOUNT}\\s+has been transferred to your account\\s+{ACCT}\\.\\s*The available balance is\\s+{ANYCUR}\\s*{AVAIL}"
       }
     ],
     "ignore": [
