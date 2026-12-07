@@ -68,6 +68,13 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
     @Volatile private var reparseHadRow: Set<Long> = emptySet()
 
     /**
+     * 2.9.1: messages that were set to "waiting", "merged" or "Which account?" in the current re-read pass. A re-read rebuilds in time
+     * order, so states left from an earlier pass are not used to pair anything ([stateOf]).
+     */
+    private val passTouched = HashSet<Long>()
+    private fun stateOf(id: Long) = !reparsing || id in passTouched
+
+    /**
      * 2.9.1 switches (on by default; tests turn them off to build the older state). [whichAccountPrompt]: money whose message names no
      * account or card is not filed, it asks "Which account?". [walletSecondary]: a wallet text never counts on its own.
      */
@@ -256,7 +263,7 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
     /** True when a wallet text is already part of this row (a second one never joins it). */
     private suspend fun rowHasWallet(o: TransactionEntity): Boolean {
         for (id in listOfNotNull(o.smsId, o.pairedSmsId)) if (isAggBank(dao.smsById(id)?.bank)) return true
-        return dao.smsByNote("Same transaction as #${o.id} (merged)").any { isAggBank(it.bank ?: it.sender) }
+        return dao.smsByNote("Same transaction as #${o.id} (merged)").any { isAggBank(it.bank ?: it.sender) && stateOf(it.id) }
     }
 
     /**
@@ -279,7 +286,7 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
     private suspend fun bindWaitingQuestion(txnId: Long, smsId: Long, t: com.uaefinancial.tracker.parser.ParsedTransaction, amountMinor: Long, rowMerchantKey: String?) {
         val me = dao.smsById(smsId) ?: return
         val day = 24 * 60 * 60 * 1000L
-        val fits = dao.whichWaiting(t.bank, me.receivedAt - day, me.receivedAt + day).filter { it.id != smsId }.mapNotNull { m ->
+        val fits = dao.whichWaiting(t.bank, me.receivedAt - day, me.receivedAt + day).filter { it.id != smsId && stateOf(it.id) }.mapNotNull { m ->
             val p = SmsParser.parse(m.sender, m.body, m.receivedAt) as? ParseResult.Transaction ?: return@mapNotNull null
             val x = p.txn
             if (Money.toMinor(x.amount) != amountMinor || x.currency != t.currency || x.type != t.type) return@mapNotNull null
@@ -293,6 +300,7 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
         // The row keeps its card, money and date; a text that names the destination keeps its label.
         val merchant = if (x.toLast4 != null && realMerchant(x.merchant)) x.merchant else t.merchant
         dao.mergeWallet(txnId, merchant, CategoryRules.merchantKey(merchant), t.timestamp)
+        passTouched += m.id
         dao.setSmsResult(m.id, SmsStatus.TRANSACTION, m.bank, p.ruleId, "Same transaction as #$txnId (merged)")
     }
 
@@ -300,7 +308,7 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
     private suspend fun bindWaitingWallet(txnId: Long, smsId: Long, t: com.uaefinancial.tracker.parser.ParsedTransaction, amountMinor: Long) {
         val me = dao.smsById(smsId) ?: return
         val w = 10 * 60 * 1000L
-        val fits = dao.waitingWallets(me.receivedAt - w, me.receivedAt + w).filter { it.id != smsId }.mapNotNull { m ->
+        val fits = dao.waitingWallets(me.receivedAt - w, me.receivedAt + w).filter { it.id != smsId && stateOf(it.id) }.mapNotNull { m ->
             val p = SmsParser.parse(m.sender, m.body, m.receivedAt) as? ParseResult.Transaction ?: return@mapNotNull null
             val x = p.txn
             if (Money.toMinor(x.amount) != amountMinor || x.currency != t.currency || x.type != t.type) return@mapNotNull null
@@ -312,6 +320,7 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
             val (m, p, x) = fits[0]
             val merchant = if (realMerchant(x.merchant)) x.merchant else t.merchant
             dao.mergeWallet(txnId, merchant, CategoryRules.merchantKey(merchant), t.timestamp)
+            passTouched += m.id
             dao.setSmsResult(m.id, SmsStatus.TRANSACTION, m.bank, p.ruleId, "Same transaction as #$txnId (merged)")
         } else if (fits.size > 1) {
             for ((m, p, _) in fits) dao.setSmsResult(m.id, SmsStatus.WAITING, m.bank, p.ruleId, WAIT_AMBIGUOUS_NOTE)
@@ -488,6 +497,7 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
         var cardSteps = !db.inTransaction()
         try { while (true) {
         pendingOtp.clear()
+        passTouched.clear()
         keyChangesByBank.clear()
         readMeta.clear()
         guardOut.clear()
@@ -1274,10 +1284,12 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
                     // Card, account, bank and balance stay the bank's; the wallet's real merchant name is used; money never changes.
                     val merchant = if (realMerchant(t.merchant)) t.merchant else o.merchant
                     dao.mergeWallet(o.id, merchant, CategoryRules.merchantKey(merchant), o.timestamp)
+                    passTouched += smsId
                     dao.setSmsResult(smsId, SmsStatus.TRANSACTION, t.bank, r.ruleId, "Same transaction as #${o.id} (merged)")
                     return IngestOutcome.MERGED
                 }
                 if (step == com.uaefinancial.tracker.core.Pairing.WalletStep.AMBIGUOUS) {
+                    passTouched += smsId
                     dao.setSmsResult(smsId, SmsStatus.WAITING, t.bank, r.ruleId, WAIT_AMBIGUOUS_NOTE)
                     return IngestOutcome.IGNORED
                 }
@@ -1288,6 +1300,7 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
                         cardType = when (certain.cardType) { CardTypes.ACCOUNT -> CardType.ACCOUNT; CardTypes.DEBIT -> CardType.DEBIT; else -> CardType.CREDIT },
                     )
                 } else {
+                    passTouched += smsId
                     dao.setSmsResult(smsId, SmsStatus.WAITING, t.bank, r.ruleId, WAIT_NOTE)
                     return IngestOutcome.IGNORED
                 }
@@ -1464,6 +1477,7 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
 
         if (needsAnswer) {
             // Not saved to any account: it waits in Needs review as "Which account?" / "Which card?" and is in no total until you answer.
+            passTouched += smsId
             dao.setSmsResult(smsId, SmsStatus.FAILED, t.bank, r.ruleId, askKind)
             parkedStanding = true
             return IngestOutcome.FAILED
