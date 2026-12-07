@@ -1,5 +1,5 @@
 {
-  "lastTimestamp": "12/6/2026 5:55:59",
+  "lastTimestamp": "12/7/2026 20:31:14",
   "examples": [
     {
       "name": "SUNRISE CITY SPMKT OUD",
@@ -1232,6 +1232,50 @@
     {
       "name": "DR SIRAJUDDIN M,AE",
       "category": "Health"
+    },
+    {
+      "name": "FALOODA NATION ICE CRE",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "BONBIRD CHICKEN,AE",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "ISLAND BOBA CAF,AE",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "FRESH MILK KARAK CHAI",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "AL YASMEEN ICE CREAM",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "D586TEXAS RHOUS,AE",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "HERE O DONUTS L,AE",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "MASSIMO DUTTI",
+      "category": "Shopping"
+    },
+    {
+      "name": "LOUIS VUITTON TERMINAL 2",
+      "category": "Shopping"
+    },
+    {
+      "name": "JOHN LEWIS STORES",
+      "category": "Shopping"
+    },
+    {
+      "name": "PEGASUS HAVA TASIMACIL",
+      "category": "Travel"
     }
   ],
   "skipped": [
