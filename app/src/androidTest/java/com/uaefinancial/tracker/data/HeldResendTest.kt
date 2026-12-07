@@ -31,8 +31,10 @@ class HeldResendTest {
 
     /** What the sender worker does after a successful post: the queued hashes become "sent". */
     private fun send(): List<String> {
-        val q = prefs.shapeQueue
-        prefs.sentShapeHashes = prefs.sentShapeHashes + q.map { it.substringBefore(us) }
+        // The app's own startup queues a daily event:health row at the same moment; this test is about held rows only.
+        val all = prefs.shapeQueue
+        val q = all.filterNot { it.split(us).getOrElse(3) { "" }.startsWith("event:") }
+        prefs.sentShapeHashes = prefs.sentShapeHashes + all.map { it.substringBefore(us) }
         prefs.shapeQueue = emptyList()
         return q
     }
@@ -57,7 +59,7 @@ class HeldResendTest {
         }
         prefs.packVersion = 54
         assertFalse("capped at ${Learning.MAX_RESENDS} resends", queue())
-        assertEquals(emptyList<String>(), prefs.shapeQueue)
+        assertEquals(emptyList<String>(), prefs.shapeQueue.filterNot { it.split(us).getOrElse(3) { "" }.startsWith("event:") })
     }
 
     @Test fun without_sharing_nothing_is_queued() {

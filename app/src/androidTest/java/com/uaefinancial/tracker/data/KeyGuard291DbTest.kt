@@ -179,10 +179,10 @@ class KeyGuard291DbTest {
     @Test fun a_split_that_would_change_totals_without_a_verified_rule_is_rolled_back_and_held() {
         tabbyOnOneKey()
         Pack28.apply(emptyList(), listOf(cash, spend(",\"productName\":\"Tabby Card\"")))
-        val before = txns().map { it.copy(id = 0) }; val home = homeTotal()
+        val before = txns().map { it.copy(id = 0) }.sortedBy { it.smsId }; val home = homeTotal()
         reread()
         assertEquals(1, held().size)
-        assertEquals(before, txns().map { it.copy(id = 0) })
+        assertEquals(before, txns().map { it.copy(id = 0) }.sortedBy { it.smsId })
         assertEquals(home, homeTotal())
         assertFalse("no orphan product card left", cards().any { it.cardKey == "Tabby ·Tabby Card" })
         assertTrue(reports.any { it.first == "held:verify-totals" })
