@@ -1,13 +1,14 @@
 {
-  "lastTimestamp": "2026-12-07T16:31:14",
+  "lastTimestamp": "2026-12-08T07:06:23",
   "lastRun": {
-    "timestamp": "2026-12-07T20:35:00Z",
-    "packVersion": 70,
-    "newRules": 2,
-    "newIgnores": 4,
-    "newWords": 11,
+    "timestamp": "2026-12-08T07:50:00Z",
+    "packVersion": 71,
+    "newRules": 0,
+    "newIgnores": 2,
+    "newWords": 7,
     "sendMore": 0,
-    "note": "Pack v70 (7 Dec 21:21 loop, run after the 2.9.1 baseline): Al Hilal amount-first transfer out, Liv transfer received (money in, was read as out), ignores for ICICI SMS-alert notice, ENBD Nissan advert, card payment reminder dd/mm date form, DIB covered card overdue reminder; 11 shop-name category words",
-    "commit": "a965d03"
+    "askGatedEntries": 2,
+    "note": "Pack v71 (8 Dec 11:23 loop): ignores for the 'disregard incorrect overdue SMS' notice and the Emirates Islamic card overdue reminder; gated ask entries (currency, dateShape, accountForm, senderId for all banks; localEvidence for ADCB, minEngine 9); 7 shop-name category words. Wio own-funds rule held back (card type not proven).",
+    "commit": "09c3079"
   }
 }
