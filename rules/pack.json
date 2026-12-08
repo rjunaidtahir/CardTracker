@@ -1,5 +1,5 @@
 {
-  "version": 71,
+  "version": 72,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -1968,6 +1968,16 @@
         "direction": "IN",
         "fixedMerchant": "Transfer received",
         "pattern": "{CUR}\\s*{AMOUNT}\\s+has been transferred to your account\\s+{ACCT}\\.\\s*The available balance is\\s+{ANYCUR}\\s*{AVAIL}"
+      },
+      {
+        "bank": "ADIB",
+        "id": "adib-cheque-cleared-deposit-20261208",
+        "kind": "TRANSACTION",
+        "type": "TRANSFER_IN",
+        "cardType": "ACCOUNT",
+        "direction": "IN",
+        "fixedMerchant": "Cheque deposited",
+        "pattern": "^Dear Customer,\\s*Chq No\\.?\\s*\\d{4,12}\\s+{CUR}\\s*{AMOUNT}\\s+is cleared and deposited to a/c\\.?\\s*{ACCT}\\.?\\s*For further information please contact ADIB\\.\\s*T&C apply\\.?\\s*$"
       }
     ],
     "ignore": [
