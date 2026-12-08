@@ -1,5 +1,5 @@
 {
-  "lastTimestamp": "12/7/2026 20:31:14",
+  "lastTimestamp": "12/8/2026 11:06:23",
   "examples": [
     {
       "name": "SUNRISE CITY SPMKT OUD",
@@ -1272,6 +1272,34 @@
     {
       "name": "PEGASUS HAVA TASIMACIL",
       "category": "Travel"
+    },
+    {
+      "name": "CHOPSTIX",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "BARBURRITO TRAFFORD KI",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "KARAKCCINO PRIM",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "SPILL THE BEAN",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "LAVA CAKE",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "HARRODS",
+      "category": "Shopping"
+    },
+    {
+      "name": "AQUAVENTURE DUB",
+      "category": "Entertainment"
     }
   ],
   "skipped": [

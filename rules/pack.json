@@ -1,5 +1,5 @@
 {
-  "version": 70,
+  "version": 71,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -1277,7 +1277,12 @@
         "ISLAND BOBA",
         "FRESH MILK KARAK",
         "AL YASMEEN ICE",
-        "HERE O DONUTS"
+        "HERE O DONUTS",
+        "CHOPSTIX",
+        "BARBURRITO",
+        "KARAKCCINO",
+        "SPILL THE BEAN",
+        "LAVA CAKE"
       ]
     },
     {
@@ -1368,7 +1373,8 @@
         "UHLSPORT",
         "MASSIMO DUTTI",
         "LOUIS VUITTON",
-        "JOHN LEWIS"
+        "JOHN LEWIS",
+        "HARRODS"
       ]
     },
     {
@@ -1470,7 +1476,8 @@
         "NETEASE INTERACTIVE",
         "JARGEE ARCADE",
         "PLAYTOMIC",
-        "CLIP N CLIMB"
+        "CLIP N CLIMB",
+        "AQUAVENTURE"
       ]
     },
     {
@@ -1961,6 +1968,15 @@
         "direction": "IN",
         "fixedMerchant": "Transfer received",
         "pattern": "{CUR}\\s*{AMOUNT}\\s+has been transferred to your account\\s+{ACCT}\\.\\s*The available balance is\\s+{ANYCUR}\\s*{AVAIL}"
+      },
+      {
+        "bank": "Wio",
+        "id": "wio-payment-was-done-own-aed-funds-20261208",
+        "kind": "TRANSACTION",
+        "type": "PURCHASE",
+        "cardType": "DEBIT",
+        "direction": "OUT",
+        "pattern": "Payment of\\s+{CUR}\\s*{AMOUNT}(?:\\s*\\(\\s*{ANYCUR}\\s*[\\d,.]+\\s*\\))?\\s+was done at\\s+{MERCHANT}\\s+using your Wio\\b[^.]{0,30}?\\bcard\\s+{CARD}\\s+with Own AED funds\\b"
       }
     ],
     "ignore": [
@@ -2010,6 +2026,14 @@
       {
         "label": "Advert: Wio Family Christmas challenge",
         "pattern": "^Open the door for your family.{0,6}Invite someone to Wio Family today for a chance at\\s+[A-Z]{3}\\s*[\\d,.]+\\.\\s*Complete every Christmas calendar challenge this month for a chance at\\s+[A-Z]{3}\\s*[\\d,.]+\\.?\\s*$"
+      },
+      {
+        "label": "Notice: disregard incorrect overdue SMS",
+        "pattern": "^Dear Customer,\\s*due to a technical issue,\\s*you may have received an incorrect SMS from the Bank regarding an overdue payment of\\s+[A-Z]{3}\\s*[\\d,.]+\\s+on your Credit Card\\.\\s*Please disregard the message and we apologi[sz]e for the inconvenience\\.?\\s*$"
+      },
+      {
+        "label": "Reminder: EI card payment overdue",
+        "pattern": "^The payment of your Emirates Islamic card starting with\\s+\\d{6}\\*?\\s+is overdue\\.\\s*Please pay the minimum amount of\\s+[A-Z]{3}\\s*[\\d,.]+\\s+or more to regularize your card payment\\.\\s*Thank you\\.?\\s*$"
       }
     ],
     "readingPolicy": {
@@ -2032,6 +2056,29 @@
         "fields": [
           "fullerWords",
           "layout"
+        ],
+        "until": 96
+      }
+    ],
+    "askGated": [
+      {
+        "minEngine": 10,
+        "bank": "*",
+        "hash": null,
+        "fields": [
+          "currency",
+          "dateShape",
+          "accountForm",
+          "senderId"
+        ],
+        "until": 96
+      },
+      {
+        "minEngine": 10,
+        "bank": "adcb",
+        "hash": null,
+        "fields": [
+          "localEvidence"
         ],
         "until": 96
       }
