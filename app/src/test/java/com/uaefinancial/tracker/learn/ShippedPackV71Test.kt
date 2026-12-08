@@ -12,7 +12,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** 8 Dec 2026 (11:23 loop). Pack v71: Wio "with Own AED funds" payment, two notice ignores, gated ask entries, category words. Values are invented. */
+/** 8 Dec 2026 (11:23 loop). Pack v71: two notice ignores, gated ask entries, category words. Values are invented. */
 class ShippedPackV71Test {
     private val file = listOf(File("../rules/pack.json"), File("rules/pack.json")).first { it.exists() }
 
@@ -29,27 +29,6 @@ class ShippedPackV71Test {
         val r = read(bank, body); assertIs<ParseResult.Transaction>(r, "got $r"); return r.txn
     }
     private fun ruleOf(bank: String, body: String): String? = (read(bank, body) as? ParseResult.Transaction)?.ruleId
-    private val own = "pack:wio-payment-was-done-own-aed-funds-20261208"
-
-    @Test fun wioOwnFundsPaymentIsADebitCardPurchaseWhateverTheCurrency() {
-        for ((cur, amt, exp) in listOf(Triple("AED", "85.00", "85.00"), Triple("USD", "12.50", "12.50"), Triple("EUR", "30.00", "30.00"), Triple("GBP", "9.99", "9.99"), Triple("SAR", "100.00", "100.00"), Triple("INR", "1,50,000.00", "150000.00"), Triple("PKR", "5,000.00", "5000.00"))) {
-            val body = "Payment of $cur $amt was done at The rally club llc using your Wio Personal card 1234 with Own AED funds"
-            val t = txn("Wio", body)
-            assertEquals("PURCHASE", t.type.name); assertEquals("DEBIT", t.cardType.name); assertEquals("OUT", t.direction.name)
-            assertEquals(cur, t.currency); assertEquals(exp, t.amount.toString()); assertEquals("1234", t.cardLast4)
-            assertEquals("The rally club llc", t.merchant); assertEquals(own, ruleOf("Wio", body))
-        }
-        val two = txn("Wio", "Payment of USD 12.00 (AED 44.07) was done at Park Hyatt Vendome using your Wio Personal card 1234 with Own AED funds")
-        assertEquals("USD", two.currency); assertEquals("12.00", two.amount.toString()); assertEquals("Park Hyatt Vendome", two.merchant); assertEquals("DEBIT", two.cardType.name)
-    }
-
-    @Test fun wioOtherFundingAndOtherWordingsAreNotThisRule() {
-        assertTrue(ruleOf("Wio", "Payment of AED 85.00 (AED 85.00) was done at Noon using your Wio Personal card 1234 with Credit money") != own)
-        assertTrue(ruleOf("Other", "Payment of AED 85.00 was done at Noon using your Wio Personal card 1234 with Own AED funds") != own)
-        assertEquals("pack:wio-payment-was-done-lounge-20261123", ruleOf("Wio", "Payment of AED 80.00 was done at Jazz Lounge Spa using your Wio Personal card 1234 with Own AED funds"))
-        assertEquals("REFUND", txn("Wio", "Payment of AED 85.00 at Noon was cancelled and the amount has been credited back to your Wio Personal card ending with 1234").type.name)
-        assertEquals("pack:wio-card-payment-two-amounts-20261123", ruleOf("Wio", "✅ card payment. AED 85.00 (AED 85.00) at La tabatiere using your Wio Personal card 1234 with Own AED funds"))
-    }
 
     @Test fun noticesAreIgnored() {
         assertIs<ParseResult.Ignored>(read("Other", "Dear Customer, due to a technical issue, you may have received an incorrect SMS from the Bank regarding an overdue payment of AED 150.00 on your Credit Card. Please disregard the message and we apologize for the inconvenience."))

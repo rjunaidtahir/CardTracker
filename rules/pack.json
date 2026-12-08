@@ -1968,15 +1968,6 @@
         "direction": "IN",
         "fixedMerchant": "Transfer received",
         "pattern": "{CUR}\\s*{AMOUNT}\\s+has been transferred to your account\\s+{ACCT}\\.\\s*The available balance is\\s+{ANYCUR}\\s*{AVAIL}"
-      },
-      {
-        "bank": "Wio",
-        "id": "wio-payment-was-done-own-aed-funds-20261208",
-        "kind": "TRANSACTION",
-        "type": "PURCHASE",
-        "cardType": "DEBIT",
-        "direction": "OUT",
-        "pattern": "Payment of\\s+{CUR}\\s*{AMOUNT}(?:\\s*\\(\\s*{ANYCUR}\\s*[\\d,.]+\\s*\\))?\\s+was done at\\s+{MERCHANT}\\s+using your Wio\\b[^.]{0,30}?\\bcard\\s+{CARD}\\s+with Own AED funds\\b"
       }
     ],
     "ignore": [
