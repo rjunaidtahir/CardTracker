@@ -2053,7 +2053,7 @@
     ],
     "askGated": [
       {
-        "minEngine": 10,
+        "minEngine": 9,
         "bank": "*",
         "hash": null,
         "fields": [
@@ -2065,7 +2065,7 @@
         "until": 96
       },
       {
-        "minEngine": 10,
+        "minEngine": 9,
         "bank": "adcb",
         "hash": null,
         "fields": [
