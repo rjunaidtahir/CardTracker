@@ -1,5 +1,5 @@
 {
-  "version": 73,
+  "version": 74,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -2040,6 +2040,26 @@
         "label": "Notice: Tabby top-up could not be added",
         "bank": "tabby",
         "pattern": "^We couldn['’]t add\\s+[A-Z]{3}\\s*[\\d,.]+\\s+to your account\\.\\s*To view, go to the Tabby app\\.?\\s*$"
+      },
+      {
+        "label": "Notice: ADCB payee added or changed",
+        "bank": "adcb",
+        "pattern": "^Addition/change of Money Transfer payee\\s*-\\s*[^\\r\\n]{1,100}?\\s+on ADCB Personal Internet Banking\\s*/\\s*Mobile App confirmed on\\s+\\d{1,2}[/.-]\\d{1,2}[/.-]\\d{2,4}\\s+\\d{1,2}:\\d{2}(?::\\d{2})?\\s*(?:AM|PM)?\\s*\\.\\s*You may now transfer funds to the payee\\.?\\s*$"
+      },
+      {
+        "label": "Notice: ADCB WPS file uploaded",
+        "bank": "adcb",
+        "pattern": "^Dear\\s+[^\\r\\n]{1,80}?\\s*WPS file has been successfully uploaded:\\s*Batch No:\\s*\\d+\\s+Initiation date:\\s*\\S+\\s+WPS File name:\\s*\\S+\\s+Total Records:\\s*\\d+\\s+Total Amount:\\s*[\\d,.]+?\\.?\\s*Regards,?\\s*ADCB Cash Management\\.?\\s*$"
+      },
+      {
+        "label": "Request: ADCB payment file approval",
+        "bank": "adcb",
+        "pattern": "^Dear\\s+[^\\r\\n]{1,80}?\\s*A payment file\\s*/\\s*transaction has been uploaded\\s*/\\s*initiated by\\s+\\S+\\s+having batch no\\.?\\s*\\d+\\s+with total amount of\\s+[\\d,.]+\\s+and total records of\\s+\\d+\\.\\s*Please proceed by login to\\s+[^\\r\\n]{1,60}?\\.\\s*Regards,?\\s*ADCB Cash Management\\.?\\s*$"
+      },
+      {
+        "label": "Reminder: ENBD card payment overdue",
+        "bank": "emirates nbd",
+        "pattern": "^Payment on Emirates NBD card ending\\s+\\d{4}\\s+is overdue with a balance of\\s+[A-Z]{3}\\s*[\\d,.]+\\.\\s*Please pay\\s+[A-Z]{3}\\s*[\\d,.]+\\s+immediately and confirm on\\s+[\\d\\s+()-]{6,18}\\.?\\s*$"
       }
     ],
     "readingPolicy": {
