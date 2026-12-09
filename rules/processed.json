@@ -1,14 +1,14 @@
 {
-  "lastTimestamp": "2026-12-08T19:09:58",
+  "lastTimestamp": "2026-12-09T06:39:30",
   "lastRun": {
-    "timestamp": "2026-12-09T00:05:00Z",
-    "packVersion": 72,
-    "newRules": 1,
-    "newIgnores": 0,
+    "timestamp": "2026-12-09T07:31:00Z",
+    "packVersion": 73,
+    "newRules": 0,
+    "newIgnores": 1,
     "newWords": 0,
     "sendMore": 0,
     "askGatedEntries": 0,
-    "note": "Pack v72 (8 Dec 23:23 loop): ADIB cheque cleared and deposited reading rule (was wrongly hidden as an advert). Tabby failed top-up ignore deferred until the real-data gate finishes.",
-    "commit": "430e33f"
+    "note": "Pack v73 (9 Dec loop): Tabby failed top-up notice ignore (gate: qa-real green on the identical entry, run 48142445696; Replay audit and Build APK green on 6d5852f). 136 new rows processed (8 Dec 23:44 to 9 Dec 10:39 Dubai).",
+    "commit": "6d5852f"
   }
 }
