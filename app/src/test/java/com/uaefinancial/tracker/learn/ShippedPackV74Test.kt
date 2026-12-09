@@ -24,6 +24,9 @@ class ShippedPackV74Test {
     @AfterTest fun reset() { RulesPack.apply(null) }
 
     private fun read(bank: String, body: String) = SmsParser.parseAsBank(bank, body, 1_796_000_000_000L, SmsParser.UAE_ZONE)
+    /** Another bank's label may still be hidden by a built-in "no amount" ignore; what matters is that THIS pack entry (fromPack) does not apply. */
+    private fun notIgnoredByPack(r: ParseResult, why: String = "") =
+        assertTrue(!(r is ParseResult.Ignored && r.fromPack), "pack ignore applied: $why $r")
     private fun notIgnored(r: ParseResult, why: String = "") = assertTrue(r !is ParseResult.Ignored, "was ignored: $why $r")
 
     @Test fun adcbPayeeNoticeIsIgnored() {
@@ -32,7 +35,7 @@ class ShippedPackV74Test {
     }
     @Test fun adcbPayeeNoticeLookAlikes() {
         val txt = "Addition/change of Money Transfer payee - JOHN SMITH 1234 on ADCB Personal Internet Banking / Mobile App confirmed on 09/12/2026 18:25:07.You may now transfer funds to the payee."
-        notIgnored(read("Emirates NBD", txt), "other bank")
+        notIgnoredByPack(read("Emirates NBD", txt), "other bank")
         notIgnored(read("ADCB", "$txt AED 500.00 transferred via ADCB Personal Internet Banking / Mobile App from acc. no. 123456789 on 09/12/2026 18:30. Avl. bal. AED 900.00."), "appended")
         notIgnored(read("ADCB", "AED 500.00 transferred via ADCB Personal Internet Banking / Mobile App from acc. no. 123456789 on 09/12/2026 18:30. Avl. bal. AED 900.00."), "real transfer")
     }
@@ -44,7 +47,7 @@ class ShippedPackV74Test {
     }
     @Test fun adcbWpsLookAlikes() {
         val wps = "Dear Customer, WPS file has been successfully uploaded: Batch No: 1234567890123 Initiation date: 09-DEC-2026 WPS File name: 12345678901234567890123.SIF.txt Total Records: 3 Total Amount: 12500.00. Regards, ADCB Cash Management"
-        notIgnored(read("Emirates NBD", wps), "other bank")
+        notIgnoredByPack(read("Emirates NBD", wps), "other bank")
         notIgnored(read("ADCB", "$wps AED 12,500.00 has been debited from your account no. 123456789 on 09/12/2026."), "appended debit")
         notIgnored(read("ADCB", "A Dr. transaction of AED 12,500.00 on your account no. 123456789 was successful.Available balance is AED 900.00."), "real debit")
     }
@@ -56,7 +59,7 @@ class ShippedPackV74Test {
     }
     @Test fun enbdOverdueLookAlikes() {
         val txt = "Payment on Emirates NBD card ending 1234 is overdue with a balance of AED 12345.67. Please pay AED 123.45 immediately and confirm on 600540000."
-        notIgnored(read("ADCB", txt), "other bank")
+        notIgnoredByPack(read("ADCB", txt), "other bank")
         notIgnored(read("Emirates NBD", "$txt Purchase of AED 75.00 at DIGITAL RUPEE STORE, DUBAI with card ending 1234. Avl Cr. Limit AED 5,000.00"), "appended purchase")
         notIgnored(read("Emirates NBD", "Purchase of AED 75.00 at DIGITAL RUPEE STORE, DUBAI with card ending 1234. Avl Cr. Limit AED 5,000.00"), "real purchase")
         notIgnored(read("Emirates NBD", "AED 1,500.00 has been credited to your account no. 101-12345-01 INTERNATIONAL TRANSFER. The available balance is AED 5,000.00"), "credit")
