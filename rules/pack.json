@@ -1,5 +1,5 @@
 {
-  "version": 72,
+  "version": 73,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -2035,6 +2035,11 @@
       {
         "label": "Reminder: EI card payment overdue",
         "pattern": "^The payment of your Emirates Islamic card starting with\\s+\\d{6}\\*?\\s+is overdue\\.\\s*Please pay the minimum amount of\\s+[A-Z]{3}\\s*[\\d,.]+\\s+or more to regularize your card payment\\.\\s*Thank you\\.?\\s*$"
+      },
+      {
+        "label": "Notice: Tabby top-up could not be added",
+        "bank": "tabby",
+        "pattern": "^We couldn['’]t add\\s+[A-Z]{3}\\s*[\\d,.]+\\s+to your account\\.\\s*To view, go to the Tabby app\\.?\\s*$"
       }
     ],
     "readingPolicy": {
