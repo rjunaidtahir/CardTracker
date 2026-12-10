@@ -1174,7 +1174,8 @@
         "COOP SOCI",
         "AL MADINA HYPER",
         "ALKHAREES BUTCHERY",
-        "GEANT EXPRESS"
+        "GEANT EXPRESS",
+        "ARIA NEIGHBOURHOOD"
       ]
     },
     {
@@ -1282,7 +1283,9 @@
         "BARBURRITO",
         "KARAKCCINO",
         "SPILL THE BEAN",
-        "LAVA CAKE"
+        "LAVA CAKE",
+        "PINKBERRY",
+        "BLACK TAP"
       ]
     },
     {
@@ -1296,7 +1299,8 @@
         "MAWGIF",
         "VALTRANS",
         "DTC VIP LIMO",
-        "ROYAL MELODY CAR PARK"
+        "ROYAL MELODY CAR PARK",
+        "DOTT"
       ]
     },
     {
@@ -1374,7 +1378,15 @@
         "MASSIMO DUTTI",
         "LOUIS VUITTON",
         "JOHN LEWIS",
-        "HARRODS"
+        "HARRODS",
+        "JD SPORTS",
+        "GALERIES LAFAYETTE",
+        "MATALAN",
+        "CALL IT SPRING",
+        "MUMZWORLD",
+        "AMZNMKTPLACE",
+        "ETSY COM",
+        "ABEBOOKS"
       ]
     },
     {
@@ -1407,7 +1419,11 @@
         "INTERCONTINENTA",
         "LANESBOROUGH",
         "ORIENT TRAVEL AND TO",
-        "PEGASUS HAVA"
+        "PEGASUS HAVA",
+        "RYANAIR",
+        "SPICEJET",
+        "KUWAIT AIRWAYS",
+        "AZERBAYCAN HAVA"
       ]
     },
     {
@@ -1435,7 +1451,9 @@
         "LIWA COLLEGE",
         "ABU DHABI UNIVERS",
         "GULF INDIAN HIGH",
-        "AGA KHAN"
+        "AGA KHAN",
+        "GETSMARTER",
+        "MELODICA"
       ]
     },
     {
@@ -1458,7 +1476,9 @@
         "AJMAN SEWERAGE",
         "E& DIGITAL",
         "SHJ ELEC",
-        "EMIRATES CENTRAL COOLING"
+        "EMIRATES CENTRAL COOLING",
+        "LYCAMOBILE",
+        "VODAFONE"
       ]
     },
     {
@@ -1508,7 +1528,10 @@
         "HOLLAND AND BAR",
         "FAKEEH",
         "DUBAI LIFE PHAR",
-        "DR SIRAJUDDIN"
+        "DR SIRAJUDDIN",
+        "FARMACIA",
+        "TRUDOC",
+        "MEDSTAR"
       ]
     }
   ],

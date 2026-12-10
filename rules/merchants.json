@@ -1,5 +1,5 @@
 {
-  "lastTimestamp": "12/8/2026 11:06:23",
+  "lastTimestamp": "12/10/2026 7:49:33",
   "examples": [
     {
       "name": "SUNRISE CITY SPMKT OUD",
@@ -1300,6 +1300,98 @@
     {
       "name": "AQUAVENTURE DUB",
       "category": "Entertainment"
+    },
+    {
+      "name": "ARIA NEIGHBOURHOOD HYP",
+      "category": "Groceries"
+    },
+    {
+      "name": "PINKBERRY-D890-ALSHAYA",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "BLACK TAP JBR",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "DOTT SCOOTER RIDE,DUBAI",
+      "category": "Fuel & transport"
+    },
+    {
+      "name": "JD SPORTS FASHION PLC",
+      "category": "Shopping"
+    },
+    {
+      "name": "GALERIES LAFAYETTE",
+      "category": "Shopping"
+    },
+    {
+      "name": "MATALAN",
+      "category": "Shopping"
+    },
+    {
+      "name": "CALL IT SPRING",
+      "category": "Shopping"
+    },
+    {
+      "name": "MUMZWORLD FZ LLC",
+      "category": "Shopping"
+    },
+    {
+      "name": "AMZNMKTPLACE",
+      "category": "Shopping"
+    },
+    {
+      "name": "ETSY COM MYBESTBANNE",
+      "category": "Shopping"
+    },
+    {
+      "name": "AB* ABEBOOKS.CO K6R55K",
+      "category": "Shopping"
+    },
+    {
+      "name": "RYANAIR HEAD OFFICE,DUBLIN",
+      "category": "Travel"
+    },
+    {
+      "name": "SPICEJET LIMITED",
+      "category": "Travel"
+    },
+    {
+      "name": "KUWAIT AIRWAYS,KUWAIT",
+      "category": "Travel"
+    },
+    {
+      "name": "AZERBAYCAN HAVA YOLL, ISTANBUL",
+      "category": "Travel"
+    },
+    {
+      "name": "2U GETSMARTER (US) LLC",
+      "category": "Education"
+    },
+    {
+      "name": "MELODICA MUSIC ACADEM, DUBAI",
+      "category": "Education"
+    },
+    {
+      "name": "LYCAMOBILE UK",
+      "category": "Utilities & bills"
+    },
+    {
+      "name": "VODAFONE EGYPT,SMART VILLAGE",
+      "category": "Utilities & bills"
+    },
+    {
+      "name": "FARMACIA UNIVERSAL 24H, MARBELLA",
+      "category": "Health"
+    },
+    {
+      "name": "TRUDOC HEALTH CARE L",
+      "category": "Health"
+    },
+    {
+      "name": "MEDSTAR HEALTH CARE",
+      "category": "Health"
     }
   ],
   "skipped": [
