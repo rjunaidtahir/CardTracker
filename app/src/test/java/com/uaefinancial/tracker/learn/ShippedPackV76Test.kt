@@ -134,4 +134,58 @@ class ShippedPackV76Test {
             assert(!(r is ParseResult.Transaction && r.txn.merchant == "Cheque cleared")) { "$bank $body -> $r" }
         }
     }
+
+    private fun assertHidden(bank: String, body: String) = assertIs<ParseResult.Ignored>(read(bank, body), "not hidden: $body")
+    private fun assertNotRead(bank: String, body: String, merchants: Set<String>) {
+        val r = read(bank, body)
+        assert(!(r is ParseResult.Transaction && r.txn.merchant in merchants)) { "read $bank $body -> $r" }
+    }
+
+    @Test fun easyCashIsMoneyInWithNoAccountNamed() {
+        for (cur in listOf("AED", "SAR", "USD", "EUR", "GBP", "PKR", "QAR")) {
+            for (body in listOf(
+                "Your EASY CASH request of $cur 5,000.00 on Card ending with 12345678 has been completed successfully for 12 months.",
+                "Your EASY CASH request of $cur 5,000.00 on Card ending with 12345678 has been completed successfully for (12) months. Ref: IBM12345678901234567")) {
+                val t = txn("Sharjah Islamic Bank", body)
+                assertEquals(TxnType.TRANSFER_IN, t.type); assertEquals(cur, t.currency); assertEquals("5000.00", t.amount.toString())
+                assertNull(t.cardLast4); assertEquals("Easy Cash", t.merchant)
+            }
+        }
+        assertNotRead("Sharjah Islamic Bank", "Your EASY CASH request of AED 5,000.00 on Card ending with 12345678 has been completed successfully for 12 months. Thanks", setOf("Easy Cash"))
+        assertNotRead("Sharjah Islamic Bank", "Your EASY CASH request of AED 5,000.00 on Card ending with 12345678 has been declined.", setOf("Easy Cash"))
+        assertNotRead("HSBC", "Your EASY CASH request of AED 5,000.00 on Card ending with 12345678 has been completed successfully for 12 months.", setOf("Easy Cash"))
+    }
+
+    @Test fun transferOnItsWayAndRemittedAreMoneyOutWithNoAccountNamed() {
+        for (cur in listOf("INR", "AED", "USD", "EUR", "GBP", "PKR")) {
+            val t = txn("CBD", "Your transfer of $cur 25,000.00 is now on its way and will reach SOME PERSON shortly. Thank you")
+            assertEquals(TxnType.TRANSFER_OUT, t.type); assertEquals(cur, t.currency); assertEquals("25000.00", t.amount.toString())
+            assertNull(t.cardLast4); assertEquals("Outward remittance", t.merchant)
+        }
+        val h = txn("HDFC Bank", "We have remitted Rs 48,273.40 to SOME PERSON 1234 with PUNJAB NATIONAL BANK vide your ref 123456789 HDFC BANK")
+        assertEquals(TxnType.TRANSFER_OUT, h.type); assertEquals("INR", h.currency); assertEquals("48273.40", h.amount.toString()); assertNull(h.cardLast4)
+        assertNotRead("CBD", "Your transfer of INR 25,000.00 is now on its way and will reach SOME PERSON shortly. Thank you. Ref 1", setOf("Outward remittance"))
+        assertNotRead("CBD", "Your transfer of INR 25,000.00 has failed and will not reach SOME PERSON.", setOf("Outward remittance"))
+        assertNotRead("HDFC Bank", "We have remitted Rs 48,273.40 to SOME PERSON 1234 with PUNJAB NATIONAL BANK vide your ref 123456789 HDFC BANK Thanks", setOf("Outward remittance"))
+        assertNotRead("HSBC", "Your transfer of INR 25,000.00 is now on its way and will reach SOME PERSON shortly. Thank you", setOf("Outward remittance"))
+    }
+
+    @Test fun noticesThatMoveNoMoneyAreHidden() {
+        assertHidden("CBD", "CBD ALERTS: Your VISA Card ending with 1234 is temporarily blocked due to a suspicious transaction authorized at PAYPAL *SHOP for AED 12345.67 on 10/12/2026. Please call us on 600500000 to confirm the transaction and/or unblock the card.")
+        assertHidden("Tabby", "Your transfer of AED 250.00 to SOME PERSON was cancelled. For more, go to the Tabby app.")
+        for (tp in listOf("TPs 1000, equivalent to AED 10.00", "TPs 120, equivalent to AED .50"))
+            assertHidden("ADCB", "Your request to redeem $tp, at SOME SHOP SHA was successful on 10-DEC-26. TPs balance:12345")
+        assertHidden("Emirates NBD", "Dear Customer, the cheque number 123456 for AED 1250.00 deposited to account 123-12345-01 has been rejected due to this reason: Amount Differs in Words & Figures on 10-12-2026 14:30. For more information, you can WhatsApp our support team on 800123456.")
+        assertHidden("Liv", "Dear SOME PERSON request received from for the amount of AED 250.00 has expired.")
+        assertHidden("Sharjah Islamic Bank", "Your query with reference SR12345678901234567890, has been resolved. Thank you for banking with us. Kindly rate your experience www.example.com/rate")
+        assertHidden("Other", "Dear Customer, the available balance for your account number 1234567890123 is AED 12345.67.")
+        assertHidden("Other", "The available balance for your Savings Account number ending with 1234 is AED 123.45")
+    }
+
+    @Test fun nearestMoneyMessagesAreNotHidden() {
+        // a real debit keeps reading
+        assertIs<ParseResult.Transaction>(read("Liv", "AED 250.00 has been debited from your account no. 1234567890123 TO SOME PERSON WITH SPEND SAVE. The available balance is AED 750.00."))
+        // a balance notice with extra wording about a debit is not hidden by the balance-only ignore
+        assert(read("Other", "Dear Customer, AED 250.00 has been debited from your account number 1234567890123. The available balance for your account number 1234567890123 is AED 750.00.") !is ParseResult.Ignored)
+    }
 }

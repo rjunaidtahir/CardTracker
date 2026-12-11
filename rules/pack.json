@@ -2087,6 +2087,39 @@
         "fixedMerchant": "Cheque cleared",
         "pattern": "^Cheque number\\s+\\d+\\s+of amount\\s+{CUR}\\s*{AMOUNT}\\s+has been cleared\\.\\s*The available balance on your account\\s+{ACCT}\\s+is\\s+{ANYCUR}\\s*{AVAIL}\\.?\\s*$",
         "direction": "OUT"
+      },
+      {
+        "bank": "Sharjah Islamic Bank",
+        "id": "sib-easy-cash-credited-20261211",
+        "kind": "TRANSACTION",
+        "type": "TRANSFER_IN",
+        "cardType": "ACCOUNT",
+        "accountNotNamed": true,
+        "direction": "IN",
+        "fixedMerchant": "Easy Cash",
+        "pattern": "^Your EASY CASH request of\\s+{CUR}\\s*{AMOUNT}\\s+on Card ending with\\s+\\d+\\s+has been completed successfully for\\s+\\(?\\d+\\)?\\s+months\\.?(?:\\s*Ref:\\s*\\w+\\.?)?\\s*$"
+      },
+      {
+        "bank": "CBD",
+        "id": "cbd-transfer-on-its-way-20261211",
+        "kind": "TRANSACTION",
+        "type": "TRANSFER_OUT",
+        "cardType": "ACCOUNT",
+        "accountNotNamed": true,
+        "direction": "OUT",
+        "fixedMerchant": "Outward remittance",
+        "pattern": "^Your transfer of\\s+{CUR}\\s*{AMOUNT}\\s+is now on its way and will reach\\s+[^\\r\\n]{1,80}?\\s+shortly\\.?\\s*Thank you\\.?\\s*$"
+      },
+      {
+        "bank": "HDFC Bank",
+        "id": "hdfc-remitted-vide-ref-20261211",
+        "kind": "TRANSACTION",
+        "type": "TRANSFER_OUT",
+        "cardType": "ACCOUNT",
+        "accountNotNamed": true,
+        "direction": "OUT",
+        "fixedMerchant": "Outward remittance",
+        "pattern": "^We have remitted\\s+{CUR}\\s*{AMOUNT}\\s+to\\s+[^\\r\\n]{1,80}?\\s+vide your ref\\s+\\w+\\s+HDFC BANK\\.?\\s*$"
       }
     ],
     "ignore": [
@@ -2169,6 +2202,44 @@
         "label": "Reminder: ENBD card payment overdue",
         "bank": "emirates nbd",
         "pattern": "^Payment on Emirates NBD card ending\\s+\\d{4}\\s+is overdue with a balance of\\s+[A-Z]{3}\\s*[\\d,.]+\\.\\s*Please pay\\s+[A-Z]{3}\\s*[\\d,.]+\\s+immediately and confirm on\\s+[\\d\\s+()-]{6,18}\\.?\\s*$"
+      },
+      {
+        "label": "Notice: CBD card blocked alert",
+        "pattern": "^CBD ALERTS:\\s*Your\\s+\\w+\\s+Card ending with\\s+\\d{4}\\s+is temporarily blocked due to a suspicious transaction authorized at\\s+[^\\r\\n]{1,80}?\\s+for\\s+[A-Z]{3}\\s*[\\d,]*\\.?\\d+\\s+on\\s+\\S+\\.\\s*Please call us on\\s+[\\d\\s+()-]{5,20}\\s+to confirm the transaction and/or unblock the card\\.?\\s*$",
+        "bank": "cbd"
+      },
+      {
+        "label": "Notice: Tabby transfer cancelled",
+        "pattern": "^Your transfer of\\s+[A-Z]{3}\\s*[\\d,]*\\.?\\d+\\s+to\\s+[^\\r\\n]{1,80}?\\s+was cancelled\\.\\s*For more, go to the Tabby app\\.?\\s*$",
+        "bank": "tabby"
+      },
+      {
+        "label": "Notice: ADCB TouchPoints redemption",
+        "pattern": "^Your request to redeem TPs\\s+[\\d,.]+,\\s*equivalent to AED\\s*[\\d,.]*,\\s*at\\s+[^\\r\\n]{1,80}?\\s+was successful on\\s+\\S+\\.\\s*TPs balance:\\s*[\\d,.]+\\.?\\s*$",
+        "bank": "adcb"
+      },
+      {
+        "label": "Notice: Emirates NBD cheque rejected",
+        "pattern": "^Dear Customer, the cheque number\\s+\\d+\\s+for\\s+[A-Z]{3}\\s*[\\d,]*\\.?\\d+\\s+deposited to account\\s+[\\d-]+\\s+has been rejected due to this reason:\\s*[^\\r\\n]{1,80}?\\s+on\\s+\\S+\\s+\\S+\\.\\s*For more information, you can WhatsApp our support team on\\s+[\\d\\s+()-]{5,20}\\.?\\s*$",
+        "bank": "emirates nbd"
+      },
+      {
+        "label": "Notice: Liv payment request expired",
+        "pattern": "^Dear\\s+[^\\r\\n]{1,80}?\\s+request received from\\s+(?:[^\\r\\n]{0,80}?\\s+)?for the amount of\\s+[A-Z]{3}\\s*[\\d,]*\\.?\\d+\\s+has expired\\.?\\s*$",
+        "bank": "liv"
+      },
+      {
+        "label": "Notice: SIB service query resolved",
+        "pattern": "^Your query with reference\\s+SR\\d+,?\\s*has been resolved\\.\\s*Thank you for banking with us\\.\\s*Kindly rate your experience\\s+\\S+\\s*$",
+        "bank": "sharjah islamic bank"
+      },
+      {
+        "label": "Notice: account balance only",
+        "pattern": "^Dear Customer, the available balance for your account number\\s+[\\dXx*-]+\\s+is\\s+[A-Z]{3}\\s*[\\d,]*\\.?\\d+\\.?\\s*$"
+      },
+      {
+        "label": "Notice: savings balance only",
+        "pattern": "^The available balance for your Savings Account number ending with\\s+\\d+\\s+is\\s+[A-Z]{3}\\s*[\\d,]*\\.?\\d+\\.?\\s*$"
       }
     ],
     "readingPolicy": {
