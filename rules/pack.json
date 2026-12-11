@@ -1,5 +1,5 @@
 {
-  "version": 75,
+  "version": 76,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -2015,6 +2015,46 @@
         "direction": "IN",
         "fixedMerchant": "Cheque deposited",
         "pattern": "^Dear Customer,\\s*Chq No\\.?\\s*\\d{4,12}\\s+{CUR}\\s*{AMOUNT}\\s+is cleared and deposited to a/c\\.?\\s*{ACCT}\\.?\\s*For further information please contact ADIB\\.\\s*T&C apply\\.?\\s*$"
+      },
+      {
+        "bank": "Sharjah Islamic Bank",
+        "id": "sib-account-debited-ref-20261211",
+        "kind": "TRANSACTION",
+        "type": "TRANSFER_OUT",
+        "cardType": "ACCOUNT",
+        "direction": "OUT",
+        "fixedMerchant": "Account debit",
+        "pattern": "^A/C\\s+{CARD}\\s+has been debited\\s+{CUR}\\s*-\\s*{AMOUNT}\\.?\\s*Available Balance is\\s+{ANYCUR}\\s*\\+?{AVAIL}\\.?\\s*Ref\\.?\\s*FT[A-Z0-9]+\\.?\\s*$"
+      },
+      {
+        "bank": "HSBC",
+        "id": "hsbc-account-debit-from-20261211",
+        "kind": "TRANSACTION",
+        "type": "TRANSFER_OUT",
+        "cardType": "ACCOUNT",
+        "direction": "OUT",
+        "fixedMerchant": "Account debit",
+        "pattern": "^(?:From HSBC:\\s*)?\\d{1,2}\\s?[A-Z]{3}\\s?\\d{2,4}\\s+(?:Internet Banking\\s+)?(?:TT Payment|Online Money Transfer|Transfer)\\s+from\\s+{ACCT}\\s+{CUR}\\s*{AMOUNT}-\\s+Your available balance is\\s+{ANYCUR}\\s*{AVAIL}\\.?\\s*$"
+      },
+      {
+        "bank": "HSBC",
+        "id": "hsbc-card-payment-from-account-20261211",
+        "kind": "TRANSACTION",
+        "type": "TRANSFER_OUT",
+        "cardType": "ACCOUNT",
+        "direction": "OUT",
+        "fixedMerchant": "Credit card payment",
+        "pattern": "^(?:From HSBC:\\s*)?\\d{1,2}\\s?[A-Z]{3}\\s?\\d{2,4}\\s+Transfer\\s+from\\s+{ACCT}\\s+{CUR}\\s*{AMOUNT}-\\s+to your Credit Card ending with\\s+{TO}\\s+as per your instruction\\.\\s+Your available balance is\\s+{ANYCUR}\\s*{AVAIL}\\.?\\s*$"
+      },
+      {
+        "bank": "HSBC",
+        "id": "hsbc-account-credit-to-20261211",
+        "kind": "TRANSACTION",
+        "type": "TRANSFER_IN",
+        "cardType": "ACCOUNT",
+        "direction": "IN",
+        "fixedMerchant": "Transfer received",
+        "pattern": "^(?:From HSBC:\\s*)?\\d{1,2}\\s?[A-Z]{3}\\s?\\d{2,4}\\s+(?:Internet Banking\\s+)?(?:TT Payment|Online Money Transfer|Transfer)\\s+to\\s+{ACCT}\\s+{CUR}\\s*{AMOUNT}\\+\\s+Your available balance is\\s+{ANYCUR}\\s*{AVAIL}\\.?\\s*$"
       }
     ],
     "ignore": [
