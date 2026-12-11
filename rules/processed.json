@@ -1,15 +1,15 @@
 {
-  "lastTimestamp": "2026-12-10T07:05:03",
+  "lastTimestamp": "2026-12-11T06:38:49",
   "lastRun": {
-    "timestamp": "2026-12-10T07:50:00Z",
-    "packVersion": 74,
+    "timestamp": "2026-12-11T07:45:00Z",
+    "packVersion": 75,
     "newRules": 0,
-    "newIgnores": 4,
+    "newIgnores": 0,
     "newWords": 0,
     "sendMore": 0,
     "askGatedEntries": 0,
-    "categoryWords": 23,
-    "note": "Pack v74 (10 Dec 11:23 loop): four ADCB/ENBD notice ignores (qa-real green on the identical entries, run 48386044409; Replay audit and Build APK green on f7c1e8d) plus 23 shop-name category words. 274 new rows processed (9 Dec 23:38 to 10 Dec 11:05 Dubai).",
-    "commit": "f7c1e8d"
+    "categoryWords": 14,
+    "note": "Pack v75 (11 Dec 11:28 loop): 14 shop-name category words only (Build APK and Replay audit green on 3422839). ADCB card-payment rule held: date order unproven. 356 new rows processed (9 Dec 23:52 to 11 Dec 10:38 Dubai).",
+    "commit": "3422839"
   }
 }
