@@ -1557,8 +1557,7 @@
       "keyChange": true,
       "ask": true,
       "notificationBanks": true,
-      "crossSourceMerge": true,
-      "directionFromBalance": true
+      "crossSourceMerge": true
     },
     "banks": [
       {
@@ -2081,13 +2080,13 @@
       },
       {
         "bank": "Liv",
-        "id": "liv-cheque-cleared-balance-20261211",
+        "id": "liv-cheque-cleared-out-20261211",
         "kind": "TRANSACTION",
         "type": "TRANSFER_OUT",
         "cardType": "ACCOUNT",
-        "directionFromBalance": true,
         "fixedMerchant": "Cheque cleared",
-        "pattern": "^Cheque number\\s+\\d+\\s+of amount\\s+{CUR}\\s*{AMOUNT}\\s+has been cleared\\.\\s*The available balance on your account\\s+{ACCT}\\s+is\\s+{ANYCUR}\\s*{AVAIL}\\.?\\s*$"
+        "pattern": "^Cheque number\\s+\\d+\\s+of amount\\s+{CUR}\\s*{AMOUNT}\\s+has been cleared\\.\\s*The available balance on your account\\s+{ACCT}\\s+is\\s+{ANYCUR}\\s*{AVAIL}\\.?\\s*$",
+        "direction": "OUT"
       }
     ],
     "ignore": [

@@ -110,36 +110,28 @@ class ShippedPackV76Test {
         }
     }
 
-    private val day = 86_400_000L
-    private val at = 1_796_000_000_000L
     private fun cheque(a: String, b: String, cur: String = "AED") =
         "Cheque number 123456 of amount $cur $a has been cleared. The available balance on your account 1234567890123 is $cur $b."
-    private fun chequeWith(known: Pair<Long, Long>?, body: String, bank: String = "Liv"): ParseResult {
-        SmsParser.lastBalance = { _, l, c, before -> if (l == "0123" && c == "AED") known?.takeIf { it.second <= before } else null }
-        return read(bank, body)
+
+    @Test fun livChequeClearedIsMoneyOutUnderEveryCurrency() {
+        for ((cur, amt, want) in listOf(
+            Triple("AED", "1,250.00", "1250.00"), Triple("SAR", "250.00", "250.00"), Triple("USD", "250.00", "250.00"),
+            Triple("EUR", "250.00", "250.00"), Triple("GBP", "250.00", "250.00"), Triple("PKR", "250.00", "250.00"),
+            Triple("INR", "1,50,000.00", "150000.00"))) {
+            val t = txn("Liv", cheque(amt, "9,999.99", cur))
+            assertEquals(TxnType.TRANSFER_OUT, t.type); assertEquals(cur, t.currency); assertEquals(want, t.amount.toString())
+            assertEquals("0123", t.cardLast4); assertEquals("Cheque cleared", t.merchant)
+        }
     }
 
-    @Test fun chequeClearedDirectionIsProvenFromTheBalanceOnly() {
-        try {
-            val out = chequeWith(100_000L to at - day, cheque("250.00", "750.00"))
-            assertIs<ParseResult.Transaction>(out)
-            assertEquals(TxnType.TRANSFER_OUT, out.txn.type); assertEquals("250.00", out.txn.amount.toString()); assertEquals("0123", out.txn.cardLast4)
-            val inn = chequeWith(100_000L to at - day, cheque("250.00", "1,250.00"))
-            assertIs<ParseResult.Transaction>(inn)
-            assertEquals(TxnType.TRANSFER_IN, inn.txn.type)
-            // cannot be proven: stays unread
-            for (r in listOf(
-                chequeWith(100_000L to at - day, cheque("250.00", "800.00")),
-                chequeWith(100_000L to at - day, cheque("0.00", "1,000.00")),
-                chequeWith(null, cheque("250.00", "750.00")),
-                chequeWith(100_000L to at - 31 * day, cheque("250.00", "750.00")),
-                chequeWith(100_000L to at - day, cheque("250.00", "750.00", "SAR")),
-                chequeWith(100_000L to at - day, cheque("250.00", "750.00") + " Thanks"),
-                chequeWith(100_000L to at - day, cheque("250.00", "750.00"), "HSBC"))) {
-                assert(r !is ParseResult.Transaction) { "read without proof: $r" }
-            }
-            SmsParser.lastBalance = null
-            assert(read("Liv", cheque("250.00", "750.00")) !is ParseResult.Transaction)
-        } finally { SmsParser.lastBalance = null }
+    @Test fun livChequeLookAlikesAreNotRead() {
+        for ((bank, body) in listOf(
+            "Liv" to cheque("250.00", "750.00") + " Thanks",
+            "Liv" to cheque("250.00", "750.00").replace("has been cleared", "has been deposited"),
+            "Liv" to cheque("250.00", "750.00").replace("has been cleared", "has been returned"),
+            "HSBC" to cheque("250.00", "750.00"))) {
+            val r = read(bank, body)
+            assert(!(r is ParseResult.Transaction && r.txn.merchant == "Cheque cleared")) { "$bank $body -> $r" }
+        }
     }
 }
