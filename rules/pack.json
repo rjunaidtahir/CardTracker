@@ -1,5 +1,5 @@
 {
-  "version": 74,
+  "version": 75,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -1175,7 +1175,9 @@
         "AL MADINA HYPER",
         "ALKHAREES BUTCHERY",
         "GEANT EXPRESS",
-        "ARIA NEIGHBOURHOOD"
+        "ARIA NEIGHBOURHOOD",
+        "SHARJAH CO-OP",
+        "MULTI MART"
       ]
     },
     {
@@ -1285,7 +1287,10 @@
         "SPILL THE BEAN",
         "LAVA CAKE",
         "PINKBERRY",
-        "BLACK TAP"
+        "BLACK TAP",
+        "FALAFIL",
+        "EAT AND DRIN",
+        "WOODEN SPOON"
       ]
     },
     {
@@ -1386,7 +1391,9 @@
         "MUMZWORLD",
         "AMZNMKTPLACE",
         "ETSY COM",
-        "ABEBOOKS"
+        "ABEBOOKS",
+        "LANDMARK RETAIL",
+        "IPHIX"
       ]
     },
     {
@@ -1423,7 +1430,8 @@
         "RYANAIR",
         "SPICEJET",
         "KUWAIT AIRWAYS",
-        "AZERBAYCAN HAVA"
+        "AZERBAYCAN HAVA",
+        "TRVL"
       ]
     },
     {
@@ -1442,7 +1450,8 @@
         "IMMIGRATION",
         "DMUNICIPALITY",
         "ADJD",
-        "ABU DHABI JUDICIAL"
+        "ABU DHABI JUDICIAL",
+        "SAIF ZONE"
       ]
     },
     {
@@ -1453,7 +1462,8 @@
         "GULF INDIAN HIGH",
         "AGA KHAN",
         "GETSMARTER",
-        "MELODICA"
+        "MELODICA",
+        "PRIVATE SCHO"
       ]
     },
     {
@@ -1478,7 +1488,8 @@
         "SHJ ELEC",
         "EMIRATES CENTRAL COOLING",
         "LYCAMOBILE",
-        "VODAFONE"
+        "VODAFONE",
+        "ABU DHABI DISTRIBUTION"
       ]
     },
     {
@@ -1497,7 +1508,9 @@
         "JARGEE ARCADE",
         "PLAYTOMIC",
         "CLIP N CLIMB",
-        "AQUAVENTURE"
+        "AQUAVENTURE",
+        "KIDDOS FOR RECREATION",
+        "CREEK PARK"
       ]
     },
     {
@@ -1531,7 +1544,8 @@
         "DR SIRAJUDDIN",
         "FARMACIA",
         "TRUDOC",
-        "MEDSTAR"
+        "MEDSTAR",
+        "ORTHOPED"
       ]
     }
   ],

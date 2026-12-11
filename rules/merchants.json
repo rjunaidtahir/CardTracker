@@ -1,5 +1,5 @@
 {
-  "lastTimestamp": "12/10/2026 7:49:33",
+  "lastTimestamp": "12/11/2026 10:38:49",
   "examples": [
     {
       "name": "SUNRISE CITY SPMKT OUD",
@@ -1392,6 +1392,62 @@
     {
       "name": "MEDSTAR HEALTH CARE",
       "category": "Health"
+    },
+    {
+      "name": "FALAFIL AL ASTORAH C",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "EXPRESS EAT AND DRIN",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "THE WOODEN SPOON RES DUBAI",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "SHARJAH CO-OP HALWAN",
+      "category": "Groceries"
+    },
+    {
+      "name": "MULTI MART SPKT",
+      "category": "Groceries"
+    },
+    {
+      "name": "TARMEEM ORTHOPEDIC, ABUDHABI",
+      "category": "Health"
+    },
+    {
+      "name": "DUBAI GEM PRIVATE SCHO",
+      "category": "Education"
+    },
+    {
+      "name": "UNIVERSAL TRVL&TOURIS DUBAI",
+      "category": "Travel"
+    },
+    {
+      "name": "KIDDOS FOR RECREATIONA DUBAI",
+      "category": "Entertainment"
+    },
+    {
+      "name": "CREEK PARK DUBAI",
+      "category": "Entertainment"
+    },
+    {
+      "name": "SAIF ZONE AUTHORITY",
+      "category": "Government & fees"
+    },
+    {
+      "name": "ABU DHABI DISTRIBUTION",
+      "category": "Utilities & bills"
+    },
+    {
+      "name": "LANDMARK RETAIL INVEST",
+      "category": "Shopping"
+    },
+    {
+      "name": "IPHIX MOBILE PHONES AN",
+      "category": "Shopping"
     }
   ],
   "skipped": [
