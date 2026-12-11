@@ -1557,7 +1557,8 @@
       "keyChange": true,
       "ask": true,
       "notificationBanks": true,
-      "crossSourceMerge": true
+      "crossSourceMerge": true,
+      "directionFromBalance": true
     },
     "banks": [
       {
@@ -2077,6 +2078,16 @@
         "direction": "OUT",
         "fixedMerchant": "Account debit",
         "pattern": "^(?:From HSBC:\\s*)?\\d{1,2}\\s?[A-Z]{3}\\s?\\d{2,4}\\s+online money transfer Debit from HSBC Global Money Account\\s+{CUR}\\s*{AMOUNT}\\.\\s+Your available balance is\\s+{ANYCUR}\\s*{AVAIL}\\.?\\s*$"
+      },
+      {
+        "bank": "Liv",
+        "id": "liv-cheque-cleared-balance-20261211",
+        "kind": "TRANSACTION",
+        "type": "TRANSFER_OUT",
+        "cardType": "ACCOUNT",
+        "directionFromBalance": true,
+        "fixedMerchant": "Cheque cleared",
+        "pattern": "^Cheque number\\s+\\d+\\s+of amount\\s+{CUR}\\s*{AMOUNT}\\s+has been cleared\\.\\s*The available balance on your account\\s+{ACCT}\\s+is\\s+{ANYCUR}\\s*{AVAIL}\\.?\\s*$"
       }
     ],
     "ignore": [
