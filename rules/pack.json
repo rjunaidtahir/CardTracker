@@ -2055,6 +2055,28 @@
         "direction": "IN",
         "fixedMerchant": "Transfer received",
         "pattern": "^(?:From HSBC:\\s*)?\\d{1,2}\\s?[A-Z]{3}\\s?\\d{2,4}\\s+(?:Internet Banking\\s+)?(?:TT Payment|Online Money Transfer|Transfer)\\s+to\\s+{ACCT}\\s+{CUR}\\s*{AMOUNT}\\+\\s+Your available balance is\\s+{ANYCUR}\\s*{AVAIL}\\.?\\s*$"
+      },
+      {
+        "bank": "HSBC",
+        "id": "hsbc-gma-credit-20261211",
+        "kind": "TRANSACTION",
+        "type": "TRANSFER_IN",
+        "cardType": "ACCOUNT",
+        "accountNotNamed": true,
+        "direction": "IN",
+        "fixedMerchant": "Money added",
+        "pattern": "^(?:From HSBC:\\s*)?\\d{1,2}\\s?[A-Z]{3}\\s?\\d{2,4}\\s+Add Money Credit to HSBC Global Money Account\\s+{CUR}\\s*{AMOUNT}\\.\\s+Your available balance is\\s+{ANYCUR}\\s*{AVAIL}\\.?\\s*$"
+      },
+      {
+        "bank": "HSBC",
+        "id": "hsbc-gma-debit-20261211",
+        "kind": "TRANSACTION",
+        "type": "TRANSFER_OUT",
+        "cardType": "ACCOUNT",
+        "accountNotNamed": true,
+        "direction": "OUT",
+        "fixedMerchant": "Account debit",
+        "pattern": "^(?:From HSBC:\\s*)?\\d{1,2}\\s?[A-Z]{3}\\s?\\d{2,4}\\s+online money transfer Debit from HSBC Global Money Account\\s+{CUR}\\s*{AMOUNT}\\.\\s+Your available balance is\\s+{ANYCUR}\\s*{AVAIL}\\.?\\s*$"
       }
     ],
     "ignore": [

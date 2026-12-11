@@ -83,4 +83,30 @@ class ShippedPackV76Test {
         val c = read("Sharjah Islamic Bank", "A/C 1234567890123 has been credited AED +150.50. Available Balance is AED +1,000.00 Ref. FTAB12CD34")
         assert(!(c is ParseResult.Transaction && c.txn.type == TxnType.TRANSFER_OUT)) { "$c" }
     }
+
+    private fun gma(kind: String, cur: String, amt: String) =
+        "From HSBC: 10DEC2026 $kind HSBC Global Money Account $cur $amt. Your available balance is $cur 1,420.75."
+
+    @Test fun globalMoneyAccountCreditAndDebitAreReadWithNoAccountNamed() {
+        for (cur in listOf("AED", "SAR", "USD", "EUR", "GBP", "PKR", "QAR")) {
+            val c = txn("HSBC", gma("Add Money Credit to", cur, "1,120.50"))
+            assertEquals(TxnType.TRANSFER_IN, c.type); assertEquals(cur, c.currency); assertEquals("1120.50", c.amount.toString())
+            assertNull(c.cardLast4); assertEquals("Money added", c.merchant)
+            val d = txn("HSBC", gma("online money transfer Debit from", cur, "80.00"))
+            assertEquals(TxnType.TRANSFER_OUT, d.type); assertEquals(cur, d.currency); assertEquals("80.00", d.amount.toString())
+            assertNull(d.cardLast4); assertEquals("Account debit", d.merchant)
+        }
+    }
+
+    @Test fun globalMoneyAccountLookAlikesAreNotRead() {
+        for ((bank, body) in listOf(
+            "HSBC" to gma("Add Money Credit to", "EUR", "5.00") + " Thanks",
+            "HSBC" to gma("Add Money Debit to", "EUR", "5.00"),
+            "HSBC" to gma("online money transfer Credit from", "EUR", "5.00"),
+            "HSBC UK" to gma("Add Money Credit to", "EUR", "5.00"),
+            "HSBC" to "From HSBC: 10DEC2026 Add Money Credit to HSBC Savings Account EUR 5.00. Your available balance is EUR 9.00.")) {
+            val r = read(bank, body)
+            assert(!(r is ParseResult.Transaction && r.txn.merchant in setOf("Money added", "Account debit"))) { "$bank $body -> $r" }
+        }
+    }
 }
