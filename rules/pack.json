@@ -1,5 +1,5 @@
 {
-  "version": 76,
+  "version": 77,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -1128,6 +1128,10 @@
     {
       "label": "Reminder: covered card payment overdue",
       "pattern": "^Dear Customer, your Covered Card payment of\\s+[A-Z]{3}\\s*[\\d,.]+\\s+is overdue\\. Please settle the amount within\\s+\\d{1,3}\\s+hours to avoid your rating being downgraded with the Central Bank and\\s[^.]{1,40}\\.\\s+For more details, call\\s+\\d+\\.\\s+Please ignore if already paid\\.[^.]{0,200}\\.?\\s*$"
+    },
+    {
+      "label": "Notice: du credit received from number",
+      "pattern": "^\\s*\\d{12}\\s+has transferred\\s+AED\\s*[\\d,]+(?:\\.\\d{1,2})?\\s+to you\\.?\\s*$"
     }
   ],
   "categories": [
