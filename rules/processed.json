@@ -1,15 +1,15 @@
 {
-  "lastTimestamp": "2026-12-11T06:38:49",
+  "lastTimestamp": "2026-12-12T06:41:29",
   "lastRun": {
-    "timestamp": "2026-12-11T07:45:00Z",
-    "packVersion": 75,
+    "timestamp": "2026-12-12T07:45:00Z",
+    "packVersion": 76,
     "newRules": 0,
     "newIgnores": 0,
     "newWords": 0,
     "sendMore": 0,
     "askGatedEntries": 0,
-    "categoryWords": 14,
-    "note": "Pack v75 (11 Dec 11:28 loop): 14 shop-name category words only (Build APK and Replay audit green on 3422839). ADCB card-payment rule held: date order unproven. 356 new rows processed (9 Dec 23:52 to 11 Dec 10:38 Dubai).",
-    "commit": "3422839"
+    "categoryWords": 24,
+    "note": "11:23 loop 12 Dec: 24 shop-name category words only. No reading rule or ignore published. 968 rows since the last recorded boundary (323 since the 23:30 run). Unmerged branch loop/20261211-v76 (another session) left for the owner.",
+    "commit": "c3120d5"
   }
 }
