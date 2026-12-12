@@ -1,5 +1,5 @@
 {
-  "version": 75,
+  "version": 76,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -1177,7 +1177,10 @@
         "GEANT EXPRESS",
         "ARIA NEIGHBOURHOOD",
         "SHARJAH CO-OP",
-        "MULTI MART"
+        "MULTI MART",
+        "BLINKIT",
+        "AL AIN CO-OP",
+        "NEW W MART"
       ]
     },
     {
@@ -1290,7 +1293,13 @@
         "BLACK TAP",
         "FALAFIL",
         "EAT AND DRIN",
-        "WOODEN SPOON"
+        "WOODEN SPOON",
+        "BARBECUE",
+        "PIZZERIA",
+        "CHUAN CHINESE",
+        "ASADOR DE ARANDA",
+        "TASHAS",
+        "SALT KITE BEACH"
       ]
     },
     {
@@ -1393,7 +1402,11 @@
         "ETSY COM",
         "ABEBOOKS",
         "LANDMARK RETAIL",
-        "IPHIX"
+        "IPHIX",
+        "FIRSTCRY",
+        "MYNTRA",
+        "JASMINE JEWEL",
+        "THE GIFT WRAP"
       ]
     },
     {
@@ -1431,7 +1444,12 @@
         "SPICEJET",
         "KUWAIT AIRWAYS",
         "AZERBAYCAN HAVA",
-        "TRVL"
+        "TRVL",
+        "EASYJET",
+        "TRIP DOT COM",
+        "LE ROYAL MERIDIEN",
+        "ONE AND ONLY ROYAL",
+        "ST REGIS"
       ]
     },
     {
@@ -1463,7 +1481,8 @@
         "AGA KHAN",
         "GETSMARTER",
         "MELODICA",
-        "PRIVATE SCHO"
+        "PRIVATE SCHO",
+        "SPIRES TUTORING"
       ]
     },
     {
@@ -1510,7 +1529,11 @@
         "CLIP N CLIMB",
         "AQUAVENTURE",
         "KIDDOS FOR RECREATION",
-        "CREEK PARK"
+        "CREEK PARK",
+        "LOUVRE MUSEUM",
+        "DUBAI MIRACLE GARDEN",
+        "THE DUBAI BALLOON",
+        "ESCAPE THE ROOM"
       ]
     },
     {
@@ -1545,7 +1568,8 @@
         "FARMACIA",
         "TRUDOC",
         "MEDSTAR",
-        "ORTHOPED"
+        "ORTHOPED",
+        "BIOHEALTH"
       ]
     }
   ],

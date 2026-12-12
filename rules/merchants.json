@@ -1,5 +1,5 @@
 {
-  "lastTimestamp": "12/11/2026 10:38:49",
+  "lastTimestamp": "12/12/2026 10:41:29",
   "examples": [
     {
       "name": "SUNRISE CITY SPMKT OUD",
@@ -1448,6 +1448,102 @@
     {
       "name": "IPHIX MOBILE PHONES AN",
       "category": "Shopping"
+    },
+    {
+      "name": "BIOHEALTH DIAGNOSTIC C",
+      "category": "Health"
+    },
+    {
+      "name": "EASYJET",
+      "category": "Travel"
+    },
+    {
+      "name": "TRIP DOT COM MENA TRAV, DUBAI",
+      "category": "Travel"
+    },
+    {
+      "name": "LE ROYAL MERIDIEN",
+      "category": "Travel"
+    },
+    {
+      "name": "ONE AND ONLY ROYAL MIR",
+      "category": "Travel"
+    },
+    {
+      "name": "ST REGIS NATION TOWERS",
+      "category": "Travel"
+    },
+    {
+      "name": "LOUVRE MUSEUM AD",
+      "category": "Entertainment"
+    },
+    {
+      "name": "DUBAI MIRACLE GARDEN",
+      "category": "Entertainment"
+    },
+    {
+      "name": "THE DUBAI BALLOON",
+      "category": "Entertainment"
+    },
+    {
+      "name": "ESCAPE THE ROOM ELECTR",
+      "category": "Entertainment"
+    },
+    {
+      "name": "BARBECUE PLUS, ABU DHABI",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "TOSCANA PIZZERIA",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "CHUAN CHINESE SEAFOOD",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "ASADOR DE ARANDA ENTER",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "TASHAS THE GALLERIA JU",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "SALT KITE BEACH",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "SPIRES TUTORING",
+      "category": "Education"
+    },
+    {
+      "name": "FIRSTCRY RETAIL DWC LL",
+      "category": "Shopping"
+    },
+    {
+      "name": "MYNTRA",
+      "category": "Shopping"
+    },
+    {
+      "name": "JASMINE JEWELLERY, AL AIN",
+      "category": "Shopping"
+    },
+    {
+      "name": "THE GIFT WRAP BOUTIQUE",
+      "category": "Shopping"
+    },
+    {
+      "name": "BLINKIT",
+      "category": "Groceries"
+    },
+    {
+      "name": "AL AIN CO-OP-AL AMERIA, AL AIN",
+      "category": "Groceries"
+    },
+    {
+      "name": "NEW W MART AL FURJAN, DUBAI",
+      "category": "Groceries"
     }
   ],
   "skipped": [
@@ -1655,6 +1751,124 @@
     "URBANCLAP",
     "VETS FOR PETS LLC",
     "ZAHART",
-    "D586TEXAS RHOUS,AE"
+    "D586TEXAS RHOUS,AE",
+    "1B, DUBAI",
+    "ABU GHANEM CAR WASH, ABU DHABI",
+    "ACA SALONS NFC",
+    "AIRALO",
+    "AIRPORT T2 LANDSIDE",
+    "AL DOLPHIN AL ABYADH P, DUBAI",
+    "AL HADHAR BUILDING CON",
+    "AL KHAYYAT",
+    "AL MANARA NATION TWR",
+    "AL QUDS AUTO SPARE, AL AIN",
+    "AL TARESH REAL ESTATE",
+    "ALFAWER MODERN CAR WAS, AL AIN",
+    "ALJAWDAH VEHICLES TE",
+    "AMV SLIMMING CENTER",
+    "ANATOMY REHAB LLC",
+    "ASIA MOBILE PHONE, AL AIN",
+    "ATLANTIS THE PALM LIMI",
+    "ATLANTIS THE PALM,DUBA, DUBAI",
+    "AZIZI DEVELOPMENTS LLC, DUBAI",
+    "BABA CAR WASHING AND C",
+    "BASELINE SPORTS ACADEM, DUBAI",
+    "BLINKIST",
+    "BON APPETIT MAHDUD MAS",
+    "BUSINESS INSIDER",
+    "CGP BOOKS",
+    "CHARGES FOR POWER BANK",
+    "CHATGPT SUBSCRIPTION",
+    "CLAIRES COST CENTRE D9",
+    "COMMERCIAL",
+    "CRANK GYM LLC",
+    "CRED",
+    "CRED CLUB",
+    "CREDPAYEATSURE",
+    "DANUBE GROUP, DUBAI",
+    "DEFMACRO",
+    "DOCUMENTCERTIFIER9.99",
+    "DPOOTHR*ROYAL GRAMMAR",
+    "DREAMPLUG SERVI",
+    "DUBAI DUTY FREE CB EAS",
+    "DXBEYOND LLC, DUBAI",
+    "E M S GYM",
+    "EVOLUTIONS PROJECT MA, DUBAI",
+    "FIRST CLASS CAR SERVIC, AL AIN",
+    "FLAMINGO ROOM BY TAS",
+    "FOOD PLUS 803",
+    "FOREVER ROSE LONDON FZ",
+    "FRESH MEAT AND",
+    "FUTURESTARS MULTI SPOR, DUBAI",
+    "GALLERY 740",
+    "GIFT CITY LLC, AL AIN",
+    "GRAND STR DIGITAL NAKH",
+    "HANSENQUADROS-3",
+    "HEALTHY WAY FOOD SUPPL, DUBAI",
+    "HELENQUADROS65",
+    "JABAL ALAIN AUTO PART, ABU DHABI",
+    "KARAG NOOR AL W",
+    "KATRINA SWEET CONFECTI, DUBAI",
+    "KITCH IN FOOD HALL LIM",
+    "LAMAZANI SMOKING, ABU DHABI",
+    "LOOTAH",
+    "LOOTAH BC GAS LLC, DUBAI",
+    "MAISON PRIVE BEAUTY SA",
+    "MIRAL EXP. LLC (WB F&B",
+    "MOVIDA",
+    "MUHAMMAD GHAZI LUXURY",
+    "NAKHAH ALSUHUB SMOKING",
+    "NANDHINI AIRPOR",
+    "NE SHOE TRADING CO LLC",
+    "NESPRESSO HELLAS S.A",
+    "NEW DROPS 2",
+    "O B K PROPERTIES LLC",
+    "ORACLE IRELAND, DUBLIN",
+    "PAYPAL *ETSYIRELAND",
+    "PAYPAL *INTELLIPPT3",
+    "PERFETTO TRADING COMPA",
+    "PLAY ZONE",
+    "PM FLOWERS",
+    "PMB*TERN APP, DUBAI",
+    "POS ACCESS ROOM",
+    "POS*FUTURESTARS MULTI, DUBAI",
+    "PUMA, DUBAI",
+    "Q MOBILITY LLC, ABU DHABI",
+    "QUADROS HENRY",
+    "RAFFLES F&B",
+    "RASHED ALI MOHAMMAED C, ABUDHABI",
+    "ROAD AND TRANSPORT AUT, DUBAI",
+    "ROOTSTALK LEARNING",
+    "RUBY MIMI ZURICH",
+    "S F N BUILDING MATERIA, DUBAI",
+    "SARL",
+    "SAVEURS DE PROVENCE T",
+    "SAWARNY FOR PARTIES AN",
+    "SAYARAAUTOSERVICES",
+    "SC LABS SIGNATURE, DUBAI",
+    "SEVEN LINES GENERAL TR, AL AIN",
+    "SG*MEGOGO",
+    "SHORE HOUSE",
+    "SKIN LAUNDRY CALIFORNI",
+    "SKINSHELL BEAUTY SALON",
+    "SMART GREEN LINE CAR",
+    "SMILES FOOD",
+    "SUPER CUTTING LINE GEN, DUBAI",
+    "THAMEEN INVESTMENT ONE",
+    "THANUSH",
+    "THE SAEED WAHLAN CAFTE, ABU DHABI",
+    "TOPTAL.COM",
+    "TUCK SHOP CAF E LLC 1",
+    "UDRIVE RENT A CAR, DUBAI",
+    "VEDA INC INVESTMENT L",
+    "VILLAGE TOWER GIFTS LL, AL AIN",
+    "VIRGINIA TRANSPORT BY",
+    "VOLYA LIMOUSINE SERVIC",
+    "WADI ALSHYBAH TRADITI, ABU DHABI",
+    "WINT WEALTH",
+    "WORLD OF PETS",
+    "WWW PLANETBOFA COM",
+    "ZANZILOOK BEAUTY SALON",
+    "ZED MOBILITY, DUBAI"
   ]
 }
