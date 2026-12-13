@@ -1,5 +1,5 @@
 {
-  "version": 79,
+  "version": 80,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -2173,6 +2173,15 @@
         "kind": "STATEMENT",
         "cardType": "CREDIT",
         "pattern": "Card ending with\\s+{CARD}\\s+payment is due on\\s+{DUE}\\s*,\\s*outstanding amount is\\s+{CUR}\\s*{TOTAL}\\s*,\\s*minimum payment due is\\s+{ANYCUR}\\s*{MIN}"
+      },
+      {
+        "bank": "ADCB",
+        "id": "adcb-card-used-glued-at-20261213",
+        "kind": "TRANSACTION",
+        "type": "PURCHASE",
+        "cardType": "CREDIT",
+        "direction": "OUT",
+        "pattern": "Your Cr\\.Card\\s+{CARD}\\s+was used for\\s+{CUR}\\s*{AMOUNT}\\s+on\\s+{DATETIME}\\s*at\\s+{MERCHANT}\\s*,\\s*[^.,]{2,30}-\\s*[A-Z]{2}\\.\\s*Avl\\.?\\s*Cr\\.?\\s*limit is now\\s+{ANYCUR}\\s*{AVAIL}"
       }
     ],
     "ignore": [
