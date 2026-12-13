@@ -1,5 +1,5 @@
 {
-  "lastTimestamp": "12/12/2026 10:41:29",
+  "lastTimestamp": "12/13/2026 11:02:32",
   "examples": [
     {
       "name": "SUNRISE CITY SPMKT OUD",
@@ -1544,6 +1544,78 @@
     {
       "name": "NEW W MART AL FURJAN, DUBAI",
       "category": "Groceries"
+    },
+    {
+      "name": "AFAMIA AL SHAM SWEET",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "BOMBAY PALACE",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "BORDO MAVI SEAFOOD R",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "MASHAWI AL SHAHEEN KAB",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "KCAL MEAL PLANS",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "BARAKAT VEG. & FRUITS",
+      "category": "Groceries"
+    },
+    {
+      "name": "AL KABAYEL DISCOUNT",
+      "category": "Shopping"
+    },
+    {
+      "name": "CARTLOW DMCC INTERNET",
+      "category": "Shopping"
+    },
+    {
+      "name": "SHARJAH INDIAN SCHOO",
+      "category": "Education"
+    },
+    {
+      "name": "ATOM LEARNING",
+      "category": "Education"
+    },
+    {
+      "name": "STARZPLAY.COM",
+      "category": "Entertainment"
+    },
+    {
+      "name": "SAUDI GERMAN",
+      "category": "Health"
+    },
+    {
+      "name": "POS BAIT AL HIKMAH PHA FOR AED",
+      "category": "Health"
+    },
+    {
+      "name": "MARVEL LINK CHAUFFEUR",
+      "category": "Fuel & transport"
+    },
+    {
+      "name": "DIFC VALET CP",
+      "category": "Fuel & transport"
+    },
+    {
+      "name": "DRAGONPASS",
+      "category": "Travel"
+    },
+    {
+      "name": "AIRPORT LUXURY TRAVEL, ABUDHABI",
+      "category": "Travel"
+    },
+    {
+      "name": "SAAED FOR TRAFFIC SYST ABU DHABI",
+      "category": "Government & fees"
     }
   ],
   "skipped": [
@@ -1869,6 +1941,109 @@
     "WORLD OF PETS",
     "WWW PLANETBOFA COM",
     "ZANZILOOK BEAUTY SALON",
-    "ZED MOBILITY, DUBAI"
+    "ZED MOBILITY, DUBAI",
+    "AAMAAL GENERAL TRADIN",
+    "AL FUTTAIM",
+    "AL FUTTAIM DIGI PAY",
+    "AL FUTTAIM DIGI PAY FOR AED",
+    "AL HIKMA W SHOPS EQU",
+    "AL HUDA DRINKING WAT",
+    "AL SHABAB AL IRANI",
+    "ALAMAR FOODS LLC",
+    "ALAMAR FOODS LLC DUBAI",
+    "ALAMAR FOODS LLC SHJ B FOR AED",
+    "ALIF AUTO SPARE",
+    "ALRANAH MOBILES ACCE",
+    "ATER ALROOH LADIES SAL DUBAI",
+    "BEST HAIR GENERAL TRAD",
+    "BLOOMS",
+    "BLUE SAFARI WATERS SPO",
+    "BRIGHT START F AND B",
+    "BROWZ LADIES SALON BR1",
+    "BU FAISAL GENERAL TR",
+    "CANVA* PAAAAHCFCJUWBJC AUSTIN USA",
+    "CHARITY-ZKT",
+    "CITY BETTER TASTE RE",
+    "CLARFINSUPPORT.COM",
+    "CONCEPT BIG BRANDS",
+    "CRISPINS FOOD AND WINE",
+    "DAGUERRE, PARIS",
+    "DUBAIPAY",
+    "DUBAIPAY*PARKIN",
+    "EMIRATES BANK I",
+    "EVENTS 1 - AESGC",
+    "EXALTO EMIRATES LLC",
+    "EXPRESS MADEENA BR 15",
+    "F AND B FOUR SEASONS D",
+    "FIREFLIES.AI",
+    "GENTLE PARK READYMADE",
+    "GENTLEMEN GROOMING GEN DUBAI",
+    "GMG CONSUMER LLC",
+    "GMG CONSUMER LLC FOR AED",
+    "GOLDEN KEY LOCK REPAIR DUBAI",
+    "GRAND ZONE GENERAL TRA",
+    "GROSVENOR HOUSE WEST",
+    "HAIR WORKS BEAUTY BR",
+    "INTERCONT RAK MINA F",
+    "ISHBILIA",
+    "JOYA*ABDUL HANNAN ABDU",
+    "KHALIL MOHD IBRAHIM",
+    "KHANSAHEB INVESTMENT DUBAI",
+    "LALS RETAIL LLC",
+    "LIM TEMP HOLD",
+    "LORD STAR DEPARTMENT DUBAI",
+    "LUCKY FISH",
+    "LUDHIANALLC",
+    "LUDHIANALLC DUBAI",
+    "MADINAT KHAIBER AUTO",
+    "MAKKAH MARKETS TR LLC BR",
+    "MASHREQBANK",
+    "MAX OASIS SHARJAH DUBAI",
+    "MAX OASIS SHARJAH FOR AED",
+    "MINUTES QUICK SERVICES",
+    "MOHAMMAD ISHAQ CAR PAR DUBAI",
+    "NEW KOZHIKODE STAR R",
+    "NOQ*MOLLAK",
+    "OFFICIAL PHOTOGRAPHER",
+    "OFFPRICE GENERAL TRADI",
+    "OLYMPIC COMBAT SPORT A",
+    "ORACLE IRELAND",
+    "OTG LLC",
+    "PARK PADEL TENNIS TRAI",
+    "PAYMOB**ERUM SABA ME",
+    "PENCILS ADVERTISING LL",
+    "PICK AND MIX FOR CONFE",
+    "QLUB",
+    "QUBE ART GENERAL TRADING LLC",
+    "R AND B DCC DUBAI",
+    "RAS AL KHAIMAH",
+    "RED CRESCENT",
+    "ROBUST HOSES LLC",
+    "SAFA AL HARAMAIN MOBI FOR AED",
+    "SAQR AL AAELAT MINI",
+    "SHABAB AL JAZEERA CA",
+    "SHAMS AL QUOZ SPKT FOR AED",
+    "SHASHIKANT",
+    "SHIMIS YOGA LLC",
+    "SILVER STYLE GENTS SAL",
+    "SOLUXE INTERNATIONAL",
+    "SOUKARE",
+    "SPARNOD GENERAL TRADIN",
+    "SPECIAL EVENTS EXHIBIT DUBAI",
+    "SPOT PACKING AND PACKA",
+    "SQ YAMABAHCE",
+    "TABAQ DELIVERY SERVICE",
+    "TAPT*AYISHAMARIYAM",
+    "TAPT*DHAMMAPAL GULABRA",
+    "TAPT*RAAFIDISMAIL",
+    "TAPT*SAHINA AASMIN",
+    "THE SHEESHA FACTORY CA DUBAI",
+    "TURATH ALMANDII",
+    "UNIWELL GENERAL TRAD",
+    "UNRWA",
+    "WHOOP",
+    "WHY PAY MORE TRADING",
+    "WWW BLUEMEDUAE COM",
+    "ZBOONI DMCC"
   ]
 }

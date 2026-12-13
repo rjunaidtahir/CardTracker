@@ -1,5 +1,5 @@
 {
-  "version": 78,
+  "version": 79,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -1184,7 +1184,8 @@
         "MULTI MART",
         "BLINKIT",
         "AL AIN CO-OP",
-        "NEW W MART"
+        "NEW W MART",
+        "BARAKAT VEG"
       ]
     },
     {
@@ -1303,7 +1304,12 @@
         "CHUAN CHINESE",
         "ASADOR DE ARANDA",
         "TASHAS",
-        "SALT KITE BEACH"
+        "SALT KITE BEACH",
+        "AFAMIA AL SHAM",
+        "BOMBAY PALACE",
+        "BORDO MAVI",
+        "MASHAWI AL SHAHEEN",
+        "KCAL MEAL"
       ]
     },
     {
@@ -1318,7 +1324,9 @@
         "VALTRANS",
         "DTC VIP LIMO",
         "ROYAL MELODY CAR PARK",
-        "DOTT"
+        "DOTT",
+        "MARVEL LINK CHAUF",
+        "DIFC VALET"
       ]
     },
     {
@@ -1410,7 +1418,9 @@
         "FIRSTCRY",
         "MYNTRA",
         "JASMINE JEWEL",
-        "THE GIFT WRAP"
+        "THE GIFT WRAP",
+        "AL KABAYEL DISCOUNT",
+        "CARTLOW"
       ]
     },
     {
@@ -1453,7 +1463,9 @@
         "TRIP DOT COM",
         "LE ROYAL MERIDIEN",
         "ONE AND ONLY ROYAL",
-        "ST REGIS"
+        "ST REGIS",
+        "DRAGONPASS",
+        "AIRPORT LUXURY TRAVEL"
       ]
     },
     {
@@ -1473,7 +1485,8 @@
         "DMUNICIPALITY",
         "ADJD",
         "ABU DHABI JUDICIAL",
-        "SAIF ZONE"
+        "SAIF ZONE",
+        "SAAED FOR TRAFFIC"
       ]
     },
     {
@@ -1486,7 +1499,9 @@
         "GETSMARTER",
         "MELODICA",
         "PRIVATE SCHO",
-        "SPIRES TUTORING"
+        "SPIRES TUTORING",
+        "SHARJAH INDIAN SCHOO",
+        "ATOM LEARNING"
       ]
     },
     {
@@ -1537,7 +1552,8 @@
         "LOUVRE MUSEUM",
         "DUBAI MIRACLE GARDEN",
         "THE DUBAI BALLOON",
-        "ESCAPE THE ROOM"
+        "ESCAPE THE ROOM",
+        "STARZPLAY"
       ]
     },
     {
@@ -1573,7 +1589,9 @@
         "TRUDOC",
         "MEDSTAR",
         "ORTHOPED",
-        "BIOHEALTH"
+        "BIOHEALTH",
+        "SAUDI GERMAN",
+        "BAIT AL HIKMAH PHA"
       ]
     }
   ],
@@ -2148,6 +2166,13 @@
         "direction": "OUT",
         "fixedMerchant": "Outward remittance",
         "pattern": "^We have remitted\\s+{CUR}\\s*{AMOUNT}\\s+to\\s+[^\\r\\n]{1,80}?\\s+vide your ref\\s+\\w+\\s+HDFC BANK\\.?\\s*$"
+      },
+      {
+        "bank": "Sharjah Islamic Bank",
+        "id": "sib-card-due-yearless-20261213",
+        "kind": "STATEMENT",
+        "cardType": "CREDIT",
+        "pattern": "Card ending with\\s+{CARD}\\s+payment is due on\\s+{DUE}\\s*,\\s*outstanding amount is\\s+{CUR}\\s*{TOTAL}\\s*,\\s*minimum payment due is\\s+{ANYCUR}\\s*{MIN}"
       }
     ],
     "ignore": [
@@ -2268,6 +2293,25 @@
       {
         "label": "Notice: savings balance only",
         "pattern": "^The available balance for your Savings Account number ending with\\s+\\d+\\s+is\\s+[A-Z]{3}\\s*[\\d,]*\\.?\\d+\\.?\\s*$"
+      },
+      {
+        "label": "Request: Tabby approve card payment",
+        "bank": "tabby",
+        "pattern": "^Open Tabby to confirm\\.\\s*Approve your Tabby (?:Cash )?Card payment at [^\\r\\n]{1,80}? for [A-Z]{3}\\s*[\\d,]*\\.?\\d+ within \\d+ minutes?\\.?\\s*$"
+      },
+      {
+        "label": "Notice: ENBD Aani request expired",
+        "bank": "emirates nbd",
+        "pattern": "^Dear\\s+[^\\r\\n]{1,60}?,\\s*your Aani money request to\\s+[^\\r\\n]{1,80}?\\s+for the amount of\\s+[A-Z]{3}\\s*[\\d,]*\\.?\\d+\\s+has expired\\.?\\s*$"
+      },
+      {
+        "label": "Advert: du free data on recharge",
+        "pattern": "^\\d+\\s*GB\\s+مجانية\\s+فقط\\s+من\\s+أجلك!\\s+قُم\\s+بتبعئة\\s+رصيدك\\s+عبر\\s+تطبيق\\s+du\\s[\\s\\S]{0,220}?مع\\s+أول\\s+عملية\\s+تعبئة\\s+بقيمة\\s+\\d+\\s+درهم\\s+و\\s+أكثر\\.?\\s*$"
+      },
+      {
+        "label": "Advert: Tabby India transfer cashback",
+        "bank": "tabby",
+        "pattern": "^Send money to India with Tabby and get [A-Z]{3}\\s*[\\d,]*\\.?\\d+ cashback\\.\\s*Open free Cash account and make your first [A-Z]{3}\\s*[\\d,]*\\.?\\d+\\+ transfer by [^\\r\\n]{1,40}?to claim:\\s*\\S+\\s*$"
       }
     ],
     "readingPolicy": {
