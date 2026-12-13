@@ -1,15 +1,15 @@
 {
   "lastTimestamp": "2026-12-12T19:07:48",
   "lastRun": {
-    "timestamp": "2026-12-13T03:14:05Z",
-    "packVersion": 77,
-    "newRules": 0,
-    "newIgnores": 1,
+    "timestamp": "2026-12-13T05:22:36Z",
+    "packVersion": 78,
+    "newRules": 10,
+    "newIgnores": 8,
     "newWords": 0,
     "sendMore": 0,
     "askGatedEntries": 0,
     "categoryWords": 0,
-    "note": "13 Dec follow-up to the 23:23 loop: one ignore (du credit received from a number), owner ruling 13 Dec. Audit ignore gate and QA real messages green.",
-    "commit": "7ffb817"
+    "note": "Owner-directed publish (13 Dec) of the 11 Dec draft; HSBC account rules keyed by last 3 digits. Replay: 88 shapes changed, all previously unread. Audit ignore gate passed; 3-hour model run skipped at owner request for a quick test.",
+    "commit": "594afe6"
   }
 }
