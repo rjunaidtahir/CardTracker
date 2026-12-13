@@ -1,15 +1,15 @@
 {
-  "lastTimestamp": "2026-12-12T19:07:48",
+  "lastTimestamp": "2026-12-13T07:08:25",
   "lastRun": {
-    "timestamp": "2026-12-13T05:22:36Z",
-    "packVersion": 78,
-    "newRules": 10,
-    "newIgnores": 8,
+    "timestamp": "2026-12-13T10:20:00Z",
+    "packVersion": 79,
+    "newRules": 1,
+    "newIgnores": 4,
+    "commit": "77e995e",
     "newWords": 0,
     "sendMore": 0,
     "askGatedEntries": 0,
-    "categoryWords": 0,
-    "note": "Owner-directed publish (13 Dec) of the 11 Dec draft; HSBC account rules keyed by last 3 digits. Replay: 88 shapes changed, all previously unread. Audit ignore gate passed; 3-hour model run skipped at owner request for a quick test.",
-    "commit": "594afe6"
+    "categoryWords": 18,
+    "note": "Loop run 13 Dec 11-23: SIB year-less card due statement, 4 notices hidden, 18 category words. Replay: only the intended shapes changed; audit ignore gate and qa-real passed."
   }
 }
