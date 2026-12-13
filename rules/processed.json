@@ -1,15 +1,15 @@
 {
-  "lastTimestamp": "2026-12-13T07:08:25",
+  "lastTimestamp": "2026-12-13T19:05:26",
   "lastRun": {
-    "timestamp": "2026-12-13T10:20:00Z",
-    "packVersion": 79,
+    "timestamp": "2026-12-13T19:40:25Z",
+    "packVersion": 80,
     "newRules": 1,
-    "newIgnores": 4,
-    "commit": "77e995e",
+    "newIgnores": 0,
+    "commit": "6f4b749",
     "newWords": 0,
     "sendMore": 0,
     "askGatedEntries": 0,
-    "categoryWords": 18,
-    "note": "Loop run 13 Dec 11-23: SIB year-less card due statement, 4 notices hidden, 18 category words. Replay: only the intended shapes changed; audit ignore gate and qa-real passed."
+    "categoryWords": 0,
+    "note": "Loop run 13 Dec 23-23: ADCB card use with the time glued to 'at' keeps the shop name. Replay: one shape changes, merchant only."
   }
 }
