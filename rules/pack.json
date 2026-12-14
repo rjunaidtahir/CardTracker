@@ -1,5 +1,5 @@
 {
-  "version": 80,
+  "version": 81,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -2182,6 +2182,15 @@
         "cardType": "CREDIT",
         "direction": "OUT",
         "pattern": "Your Cr\\.Card\\s+{CARD}\\s+was used for\\s+{CUR}\\s*{AMOUNT}\\s+on\\s+{DATETIME}\\s*at\\s+{MERCHANT}\\s*,\\s*[^.,]{2,30}-\\s*[A-Z]{2}\\.\\s*Avl\\.?\\s*Cr\\.?\\s*limit is now\\s+{ANYCUR}\\s*{AVAIL}"
+      },
+      {
+        "bank": "Ruya",
+        "id": "ruya-debit-card-from-account-20261214",
+        "kind": "TRANSACTION",
+        "type": "PURCHASE",
+        "cardType": "ACCOUNT",
+        "direction": "OUT",
+        "pattern": "Debit Card Purchase of\\s+{CUR}\\s*{AMOUNT}\\s+from account ending with\\s+{CARD}\\s+was done by Card ending with\\s+\\d{4}\\s+from\\s+{MERCHANT}\\s+on\\s+{DATETIME}\\s*,\\s*your available balance is\\s+{ANYCUR}\\s*{AVAIL}"
       }
     ],
     "ignore": [
@@ -2321,6 +2330,25 @@
         "label": "Advert: Tabby India transfer cashback",
         "bank": "tabby",
         "pattern": "^Send money to India with Tabby and get [A-Z]{3}\\s*[\\d,]*\\.?\\d+ cashback\\.\\s*Open free Cash account and make your first [A-Z]{3}\\s*[\\d,]*\\.?\\d+\\+ transfer by [^\\r\\n]{1,40}?to claim:\\s*\\S+\\s*$"
+      },
+      {
+        "label": "Notice: HDFC mandate received",
+        "bank": "hdfc bank",
+        "pattern": "^Alert!\\s*HDFC Bank Mandate reference no:?\\s*\\w+\\s+issued to\\s+[^\\r\\n]{1,80}?\\s+with value\\s+[A-Za-z.]{2,4}\\s*[\\d,]*\\.?\\d+\\s+and frequency\\s+\\w+\\s+is received today for processing\\.?\\s*$"
+      },
+      {
+        "label": "Reminder: e& bill due soon",
+        "pattern": "^Bill Payment Due Soon\\s+Dear Customer,\\s*your bill of\\s+[A-Z]{3}\\s*[\\d,]*\\.?\\d+\\s+for account\\s+\\d+\\s+is due on\\s+[^\\r\\n]{1,20}?\\s*\\.\\s*Please pay now at\\s+\\S+\\s+If you have already paid,\\s*please ignore this message\\.?\\s*$"
+      },
+      {
+        "label": "Advert: Axis card is waiting",
+        "bank": "axis bank",
+        "pattern": "^Your Airtel Axis Bank Credit Card is waiting\\.\\s+Don.t miss\\s+[^\\r\\n]{1,60}?\\s+on up to\\s+Rs\\.?\\s*[\\d,]+\\s+annual cashback\\s*&\\s*Rs\\.?\\s*\\d+\\s*Lakh credit limit\\.\\s+Complete your application today\\.\\s+Click\\s+\\S+\\s*$"
+      },
+      {
+        "label": "Notice: Axis UPI mandate revoked",
+        "bank": "axis bank",
+        "pattern": "^Your UPI-?Mandate is successfully revoked towards\\s+[^\\r\\n]{1,60}?\\s+for\\s+[A-Z]{3}\\.?\\s*[\\d,]*\\.?\\d+\\s*-\\s*Axis Bank\\.?\\s*$"
       }
     ],
     "readingPolicy": {
