@@ -1,15 +1,15 @@
 {
-  "lastTimestamp": "2026-12-13T19:05:26",
+  "lastTimestamp": "2026-12-14T19:20:14",
   "lastRun": {
-    "timestamp": "2026-12-13T19:40:25Z",
-    "packVersion": 80,
+    "timestamp": "2026-12-14T22:20:00Z",
+    "packVersion": 81,
     "newRules": 1,
-    "newIgnores": 0,
-    "commit": "6f4b749",
+    "newIgnores": 4,
+    "commit": "638e443",
     "newWords": 0,
     "sendMore": 0,
     "askGatedEntries": 0,
     "categoryWords": 0,
-    "note": "Loop run 13 Dec 23-23: ADCB card use with the time glued to 'at' keeps the shop name. Replay: one shape changes, merchant only."
+    "note": "Loop run 14 Dec 23-23: HDFC mandate, e& bill reminder and two Axis notices hidden; Ruya debit card purchase keeps the shop name. Replay: five shapes change."
   }
 }
