@@ -1,15 +1,15 @@
 {
-  "lastTimestamp": "2026-12-15T11:24:00",
+  "lastTimestamp": "2026-12-15T23:21:21",
   "lastRun": {
-    "timestamp": "2026-12-15T07:40:00Z",
-    "packVersion": 82,
+    "timestamp": "2026-12-15T19:31:00Z",
+    "packVersion": 83,
     "newRules": 0,
-    "newIgnores": 0,
-    "commit": "2d41cd3",
+    "newIgnores": 1,
+    "commit": "47a3afd",
     "newWords": 0,
     "sendMore": 0,
     "askGatedEntries": 0,
-    "categoryWords": 25,
-    "note": "Loop run 15 Dec 11-23: 25 shop-name category words; no reading rules or ignores (nothing met the gate)."
+    "categoryWords": 0,
+    "note": "Loop run 15 Dec 23-23: one Tabby raffle advert ignore (v83); real-data gate qa-real and Replay audit green; no reading rules, no category words (not the 11:23 slot)."
   }
 }
