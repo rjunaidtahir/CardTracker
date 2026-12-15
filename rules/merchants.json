@@ -1,5 +1,5 @@
 {
-  "lastTimestamp": "12/13/2026 23:25:39",
+  "lastTimestamp": "12/15/2026 11:23:59",
   "examples": [
     {
       "name": "SUNRISE CITY SPMKT OUD",
@@ -1616,6 +1616,106 @@
     {
       "name": "SAAED FOR TRAFFIC SYST ABU DHABI",
       "category": "Government & fees"
+    },
+    {
+      "name": "MIU MIU ROMA BABUINO, ROME",
+      "category": "Shopping"
+    },
+    {
+      "name": "HUGO BOSS AL FUTTAIM, DUBAI",
+      "category": "Shopping"
+    },
+    {
+      "name": "SELFRIDGES LONDON, LONDON",
+      "category": "Shopping"
+    },
+    {
+      "name": "DESERTCART",
+      "category": "Shopping"
+    },
+    {
+      "name": "DYSON.AE, DUBAI",
+      "category": "Shopping"
+    },
+    {
+      "name": "AROMA 360 LUXURY PERFU, DUBAI",
+      "category": "Shopping"
+    },
+    {
+      "name": "MEDIAWORLD ROMA, ROMA",
+      "category": "Shopping"
+    },
+    {
+      "name": "EL CORTE INGLES MARBEL",
+      "category": "Shopping"
+    },
+    {
+      "name": "MARRIOTT GROSVENOR SQU, LONDON",
+      "category": "Travel"
+    },
+    {
+      "name": "MARRIOTT JW ESSEX HOUS, NEW YORK",
+      "category": "Travel"
+    },
+    {
+      "name": "NH COLLECTION PRAGUE C, PRAGUE",
+      "category": "Travel"
+    },
+    {
+      "name": "THE ROYAL ATLANTIS RES, DUBAI",
+      "category": "Travel"
+    },
+    {
+      "name": "THE JUMEIRAH BEACH HOT",
+      "category": "Travel"
+    },
+    {
+      "name": "GETYOURGUIDE DEUTSCHLA, BERLIN",
+      "category": "Travel"
+    },
+    {
+      "name": "CARESSE OTEL, MUGLA",
+      "category": "Travel"
+    },
+    {
+      "name": "ANATOMY REHAB",
+      "category": "Health"
+    },
+    {
+      "name": "KOTTAKKAL AYURVEDIC",
+      "category": "Health"
+    },
+    {
+      "name": "DUBAI DIGITAL AUTHORITY",
+      "category": "Government & fees"
+    },
+    {
+      "name": "DIGITAL SHARJAH",
+      "category": "Government & fees"
+    },
+    {
+      "name": "FAKHR AL PAKISTAN RE",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "CHOWRINGHEES BY REAL",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "M S GULATI SWEETS AND SNA",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "MANGAL STEAK HOUSE, BAKI",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "AIG EUROPE LIMITED, LONDON",
+      "category": "Insurance"
+    },
+    {
+      "name": "ART DUBAI FAIR FZ LLC, DUBAI",
+      "category": "Entertainment"
     }
   ],
   "skipped": [

@@ -1,5 +1,5 @@
 {
-  "version": 81,
+  "version": 82,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -1309,7 +1309,11 @@
         "BOMBAY PALACE",
         "BORDO MAVI",
         "MASHAWI AL SHAHEEN",
-        "KCAL MEAL"
+        "KCAL MEAL",
+        "FAKHR AL PAKISTAN",
+        "CHOWRINGHEES",
+        "M S GULATI",
+        "MANGAL STEAK HOUSE"
       ]
     },
     {
@@ -1420,7 +1424,15 @@
         "JASMINE JEWEL",
         "THE GIFT WRAP",
         "AL KABAYEL DISCOUNT",
-        "CARTLOW"
+        "CARTLOW",
+        "MIU MIU",
+        "HUGO BOSS",
+        "SELFRIDGES",
+        "DESERTCART",
+        "DYSON",
+        "AROMA 360",
+        "MEDIAWORLD",
+        "EL CORTE INGLES"
       ]
     },
     {
@@ -1465,7 +1477,14 @@
         "ONE AND ONLY ROYAL",
         "ST REGIS",
         "DRAGONPASS",
-        "AIRPORT LUXURY TRAVEL"
+        "AIRPORT LUXURY TRAVEL",
+        "MARRIOTT GROSVENOR",
+        "MARRIOTT JW ESSEX",
+        "NH COLLECTION",
+        "ROYAL ATLANTIS",
+        "JUMEIRAH BEACH HOT",
+        "GETYOURGUIDE",
+        "CARESSE OTEL"
       ]
     },
     {
@@ -1486,7 +1505,9 @@
         "ADJD",
         "ABU DHABI JUDICIAL",
         "SAIF ZONE",
-        "SAAED FOR TRAFFIC"
+        "SAAED FOR TRAFFIC",
+        "DUBAI DIGITAL AUTHORITY",
+        "DIGITAL SHARJAH"
       ]
     },
     {
@@ -1509,7 +1530,8 @@
       "words": [
         "ROYAL AND SUN",
         "TOKIO MARINE",
-        "ADNIC"
+        "ADNIC",
+        "AIG EUROPE"
       ]
     },
     {
@@ -1553,7 +1575,8 @@
         "DUBAI MIRACLE GARDEN",
         "THE DUBAI BALLOON",
         "ESCAPE THE ROOM",
-        "STARZPLAY"
+        "STARZPLAY",
+        "ART DUBAI FAIR"
       ]
     },
     {
@@ -1591,7 +1614,9 @@
         "ORTHOPED",
         "BIOHEALTH",
         "SAUDI GERMAN",
-        "BAIT AL HIKMAH PHA"
+        "BAIT AL HIKMAH PHA",
+        "ANATOMY REHAB",
+        "KOTTAKKAL AYURVEDIC"
       ]
     }
   ],
