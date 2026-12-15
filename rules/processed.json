@@ -1,15 +1,15 @@
 {
-  "lastTimestamp": "2026-12-14T19:20:14",
+  "lastTimestamp": "2026-12-15T11:24:00",
   "lastRun": {
-    "timestamp": "2026-12-14T22:20:00Z",
-    "packVersion": 81,
-    "newRules": 1,
-    "newIgnores": 4,
-    "commit": "638e443",
+    "timestamp": "2026-12-15T07:40:00Z",
+    "packVersion": 82,
+    "newRules": 0,
+    "newIgnores": 0,
+    "commit": "2d41cd3",
     "newWords": 0,
     "sendMore": 0,
     "askGatedEntries": 0,
-    "categoryWords": 0,
-    "note": "Loop run 14 Dec 23-23: HDFC mandate, e& bill reminder and two Axis notices hidden; Ruya debit card purchase keeps the shop name. Replay: five shapes change."
+    "categoryWords": 25,
+    "note": "Loop run 15 Dec 11-23: 25 shop-name category words; no reading rules or ignores (nothing met the gate)."
   }
 }
