@@ -1,5 +1,5 @@
 {
-  "version": 82,
+  "version": 83,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -2374,6 +2374,11 @@
         "label": "Notice: Axis UPI mandate revoked",
         "bank": "axis bank",
         "pattern": "^Your UPI-?Mandate is successfully revoked towards\\s+[^\\r\\n]{1,60}?\\s+for\\s+[A-Z]{3}\\.?\\s*[\\d,]*\\.?\\d+\\s*-\\s*Axis Bank\\.?\\s*$"
+      },
+      {
+        "label": "Advert: Tabby monthly raffle",
+        "bank": "tabby",
+        "pattern": "^Join our\\s+[A-Za-z]{3,12}\\s+raffle for a chance to win\\s+\\d{1,3}%\\s+cashback,\\s*up to\\s+[A-Z]{3}\\s*[\\d,]*\\.?\\d+\\.\\s*Every\\s+[A-Z]{3}\\s*[\\d,]*\\.?\\d+\\s+you spend with Cash Card or send abroad adds\\s+\\d+\\s+entr(?:y|ies)\\.\\s*Closes\\s+[^\\r\\n]{1,30}?:\\s*\\S+\\s*$"
       }
     ],
     "readingPolicy": {
