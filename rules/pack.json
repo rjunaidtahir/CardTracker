@@ -2233,6 +2233,33 @@
         "cardType": "ACCOUNT",
         "direction": "OUT",
         "pattern": "Debit Card Purchase of\\s+{CUR}\\s*{AMOUNT}\\s+from account ending with\\s+{CARD}\\s+was done by Card ending with\\s+\\d{4}\\s+from\\s+{MERCHANT}\\s+on\\s+{DATETIME}\\s*,\\s*your available balance is\\s+{ANYCUR}\\s*{AVAIL}"
+      },
+      {
+        "bank": "HDFC Bank",
+        "id": "hdfc-upi-sent-account-20261216",
+        "kind": "TRANSACTION",
+        "type": "TRANSFER_OUT",
+        "cardType": "ACCOUNT",
+        "direction": "OUT",
+        "pattern": "^Sent\\s+{CUR}\\s*{AMOUNT}\\s+From HDFC Bank A/C\\s+{ACCT}\\s+To\\s+{MERCHANT}\\s+On\\s+\\d{2}/\\d{2}/\\d{2}(?:\\d{2})?\\s+Ref\\s+\\d+"
+      },
+      {
+        "bank": "Emirates NBD",
+        "id": "enbd-arabic-debit-card-purchase-value-20261216",
+        "kind": "TRANSACTION",
+        "type": "PURCHASE",
+        "cardType": "DEBIT",
+        "direction": "OUT",
+        "pattern": "تمت\\s+عملية\\s+شراء\\s+بقيمة\\s+{CUR}\\s*{AMOUNT}\\s+لدى\\s+{MERCHANT}\\s*,\\s*[^,.]{1,30}?\\s+باستخدام\\s+بطاقة\\s+خصم\\s+تنتهي\\s+أرقامها\\s+بـ\\s*{CARD}\\.\\s*الرصيد\\s+المتوفر\\s+هو\\s+{ANYCUR}\\s*{AVAIL}"
+      },
+      {
+        "bank": "ICICI Bank",
+        "id": "icici-card-refund-credited-abbrev-20261216",
+        "kind": "TRANSACTION",
+        "type": "REFUND",
+        "cardType": "CREDIT",
+        "direction": "IN",
+        "pattern": "{MERCHANT}\\s+refund of\\s+{CUR}\\s*{AMOUNT}\\s+credited to ICICI Bank Credit Card\\s+{CARD}\\s+on\\s+{DATETIME}\\.\\s*Revised total due"
       }
     ],
     "ignore": [
@@ -2401,6 +2428,26 @@
         "label": "Reminder: Deem card payment overdue",
         "bank": "deem",
         "pattern": "^Dear Customer,\\s*a payment of\\s+[A-Z]{3}\\s*[\\d,.]+\\s+is overdue on you(?:r)? Deem credit card\\.\\s*Min amt due\\s+[A-Z]{3}\\s*[\\d,.]+\\.?\\s*Late fee apply\\.?\\s*Pay now\\.?(?:\\s*TCA)?\\.?\\s*$"
+      },
+      {
+        "label": "Advert: ADCB credit card loan offer",
+        "bank": "adcb",
+        "pattern": "^(?:ADCBAlert\\.\\s*)?Low on balance\\?\\s+Avail a Credit Card Loan on your card ending with\\s+[X*\\d]+\\s+up to\\s+[A-Z]{3}\\s*[\\d,]*\\.?\\d+\\.\\s+Login to the ADCB Mobile App (?:to|and) check your eligibility\\.?\\s*$"
+      },
+      {
+        "label": "Advert: ADCB TouchPoints ready to use",
+        "bank": "adcb",
+        "pattern": "^Congratulations!\\s+You have\\s+[A-Z]{3}\\s*[\\d,]*\\.?\\d+\\s+worth of TouchPoints ready to use\\.\\s+Activate your TouchPoints Flex Card on Mobile App and just tap to pay\\.(?:\\s+\\S+)?\\s*$"
+      },
+      {
+        "label": "Advert: ICICI card limit increase",
+        "bank": "icici bank",
+        "pattern": "^Manage spends effectively by increasing the limit on ICICI Bank Credit Card\\s+[X*\\d]+\\s+from\\s+Rs\\.?\\s*[\\d,]*\\.?\\d+\\s+to\\s+Rs\\.?\\s*[\\d,]*\\.?\\d+\\.\\s+SMS CRLIM\\s+[X*\\d]+\\s+to\\s+\\d+\\s+to raise the limit\\.?\\s*$"
+      },
+      {
+        "label": "Notice: HSBC card limit revised",
+        "bank": "hsbc",
+        "pattern": "^Dear customer, we have reviewed your overall relationship with us\\.\\s+The limit for Credit Card ending\\s+\\d+\\s+is revised from\\s+[A-Z]{3}\\s*[\\d,.]+\\s+to\\s+[A-Z]{3}\\s*[\\d,.]+\\s+based on a reassessment[^.]{0,30}\\.(?:\\s+Do check[^.]{0,60}\\.)?(?:\\s+For questions[^.]{0,60}\\.?)?\\s*$"
       }
     ],
     "readingPolicy": {
