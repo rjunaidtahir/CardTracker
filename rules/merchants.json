@@ -1,5 +1,5 @@
 {
-  "lastTimestamp": "12/15/2026 11:23:59",
+  "lastTimestamp": "12/16/2026 5:41:43",
   "examples": [
     {
       "name": "SUNRISE CITY SPMKT OUD",
@@ -1716,6 +1716,74 @@
     {
       "name": "ART DUBAI FAIR FZ LLC, DUBAI",
       "category": "Entertainment"
+    },
+    {
+      "name": "DUBAI METRO",
+      "category": "Fuel & transport"
+    },
+    {
+      "name": "DIFC - VISITOR CP, DUBAI",
+      "category": "Fuel & transport"
+    },
+    {
+      "name": "Q MOBILITY LLC",
+      "category": "Fuel & transport"
+    },
+    {
+      "name": "ZOFEUR, DUBAI",
+      "category": "Fuel & transport"
+    },
+    {
+      "name": "BOGGI, DUBAI",
+      "category": "Shopping"
+    },
+    {
+      "name": "DUBAI DUTY FREE, DUBAI",
+      "category": "Shopping"
+    },
+    {
+      "name": "MENAKART DMCC, DUBAI",
+      "category": "Shopping"
+    },
+    {
+      "name": "2 X L HOME LLC SOC -BR, BARSHA",
+      "category": "Shopping"
+    },
+    {
+      "name": "BAIT ALNOOR HOME FURNI",
+      "category": "Shopping"
+    },
+    {
+      "name": "BRASSERIE GUILLAUME",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "CAPPUCCINO MARBELLA",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "DUCK&WAFFLE-DIFCQLUB, DUBAI",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "MERWANS",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "LE MERIDIEN CENTRAL PARK, NEW YORK",
+      "category": "Travel"
+    },
+    {
+      "name": "MARRIOTT INTERNATIONAL, GRAND CAYMAN",
+      "category": "Travel"
+    },
+    {
+      "name": "PARK HYATT VENDOME",
+      "category": "Travel"
+    },
+    {
+      "name": "PADEL KINGDOM SPORTS A, DUBAI",
+      "category": "Entertainment"
     }
   ],
   "skipped": [
@@ -2146,6 +2214,36 @@
     "WWW BLUEMEDUAE COM",
     "ZBOONI DMCC",
     "LOLITA FLOWERS",
-    "EMIRATES RED CRESCENT FOR AED"
+    "EMIRATES RED CRESCENT FOR AED",
+    "AGUA, GEORGE TOWN",
+    "AL ADIL TRADING CO L",
+    "ARABIAN SCANDINAVIAN I, DUBAI",
+    "ART AND CRAFT TRADING, DUBAI",
+    "AVENUE E COMMERCE LIMITED",
+    "BAJRANG AUTO SERVICES",
+    "BEBABEL",
+    "BRIGHT START F AND B F, DUBAI",
+    "CARS ON BOOKING",
+    "DEPARTMENT OF CULTURE",
+    "DEVADATHAN BIJU",
+    "DUBAIPAY, DUBAI",
+    "ENTERPRISE CAR RENTAL",
+    "EODHD APIS EOD DATA",
+    "FLOWERS",
+    "LA TABATIERE",
+    "MSW*VENDIMAN PRIVATE LI",
+    "MUTUALART",
+    "NOMOD- QUIQUP DELIVERY",
+    "OPENAI *CHATGPT SUBSCR",
+    "POTTERIES AUCTIONS",
+    "PY *COLLECTIVE HUDSON, KINGSTON",
+    "RBAL SHA T2 MUMBAI",
+    "SAIT MARINA, MUGLA",
+    "SKYE BEACH SHOP",
+    "SUN COAST LLC, DUBAI",
+    "SWISS",
+    "TAP METELEGANCE GENERA",
+    "THAT, DUBAI",
+    "THE RALLY CLUB LLC, DUBAI"
   ]
 }
