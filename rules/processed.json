@@ -1,15 +1,15 @@
 {
-  "lastTimestamp": "2026-12-15T23:21:21",
+  "lastTimestamp": "2026-12-16T22:39:08",
   "lastRun": {
-    "timestamp": "2026-12-15T19:31:00Z",
-    "packVersion": 83,
-    "newRules": 0,
-    "newIgnores": 1,
-    "commit": "47a3afd",
+    "timestamp": "2026-12-16T20:05:00Z",
+    "packVersion": 84,
+    "newRules": 3,
+    "newIgnores": 5,
+    "commit": "4d23cde",
     "newWords": 0,
     "sendMore": 0,
     "askGatedEntries": 0,
-    "categoryWords": 0,
-    "note": "Loop run 15 Dec 23-23: one Tabby raffle advert ignore (v83); real-data gate qa-real and Replay audit green; no reading rules, no category words (not the 11:23 slot)."
+    "categoryWords": 17,
+    "note": "Loop run 16 Dec 23-23: v84 published (HDFC Sent account, ENBD Arabic debit card, ICICI rupee refund; 5 notices hidden incl. Deem reminder; 17 category words from the 11:23 run). Build APK, Replay audit, qa-real green."
   }
 }
