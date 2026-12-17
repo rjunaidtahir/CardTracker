@@ -1,15 +1,15 @@
 {
-  "lastTimestamp": "2026-12-16T22:39:08",
+  "lastTimestamp": "2026-12-17T10:52:26",
   "lastRun": {
-    "timestamp": "2026-12-16T20:05:00Z",
-    "packVersion": 84,
-    "newRules": 3,
-    "newIgnores": 5,
-    "commit": "4d23cde",
+    "timestamp": "2026-12-17T07:50:00Z",
+    "packVersion": 85,
+    "newRules": 0,
+    "newIgnores": 4,
+    "commit": "cf16026",
     "newWords": 0,
     "sendMore": 0,
     "askGatedEntries": 0,
-    "categoryWords": 17,
-    "note": "Loop run 16 Dec 23-23: v84 published (HDFC Sent account, ENBD Arabic debit card, ICICI rupee refund; 5 notices hidden incl. Deem reminder; 17 category words from the 11:23 run). Build APK, Replay audit, qa-real green."
+    "categoryWords": 25,
+    "note": "Loop run 17 Dec 11-23: v85 published (2 Jio bill reminders, EPFO settlement notice, HSBC app money request hidden; 25 category words). Build APK, Replay audit, qa-real green."
   }
 }
