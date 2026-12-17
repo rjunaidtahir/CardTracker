@@ -33,7 +33,7 @@ class ShippedPackV86Test {
         for (cur in listOf("AED", "SAR", "USD", "EUR", "GBP", "INR", "PKR", "KWD")) {
             val t = txn("Dubai Islamic Bank", pos(cur, "CARREFOUR MARKET."))
             assertEquals("CARREFOUR MARKET", t.merchant.trimEnd('.'), cur)
-            assertEquals(0, t.amount.compareTo(java.math.BigDecimal("1234.50")), cur)
+            assertEquals("1234.50", t.amount.toString(), cur)
             assertEquals(cur, t.currency)
             assertEquals("PURCHASE", t.type.name)
             assertEquals("CREDIT", t.cardType.name)
