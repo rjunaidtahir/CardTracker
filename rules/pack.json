@@ -1,5 +1,5 @@
 {
-  "version": 84,
+  "version": 85,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -1132,6 +1132,18 @@
     {
       "label": "Notice: du credit received from number",
       "pattern": "^\\s*\\d{12}\\s+has transferred\\s+AED\\s*[\\d,]+(?:\\.\\d{1,2})?\\s+to you\\.?\\s*$"
+    },
+    {
+      "label": "Reminder: Jio bill overdue",
+      "pattern": "^DATA and Outgoing services will be BARRED soon!\\s*Your bill dated\\s+\\S+\\s+is overdue since\\s+\\S+\\.\\s*Jio Number\\s*:\\s*\\d+\\s+Total amount payable\\s*:\\s*Rs\\.?\\s*[\\d,.]+\\s*Please make bill payment[^,]{0,60},\\s*click\\s+\\S+\\s+Please ignore,? if already paid[^.]{0,40}\\.?\\s*$"
+    },
+    {
+      "label": "Reminder: Jio bill due today",
+      "pattern": "^BILL DUE DATE ALERT\\s*:\\s*Your bill dated\\s+\\S+\\s+is due for payment TODAY\\.\\s*Jio Number\\s*:\\s*\\d+\\s+Total amount payable\\s*:\\s*Rs\\.?\\s*[\\d,.]+\\s*Please pay immediately[^.]{0,50}\\.\\s*To pay[^.]{0,40}click\\s+\\S+\\s+Overdue charges[^.]{0,60}\\.\\s*Kindly ignore,? if already paid\\.?\\s*$"
+    },
+    {
+      "label": "Notice: EPFO claim settled",
+      "pattern": "^Your Online Claim Form-?\\s*\\d+\\s*\\([^)]{1,30}\\)\\s*is Settled for Rs\\.?\\s*[\\d,]+/-[^\\r\\n]{0,10}?after TDS Rs\\.?\\s*[\\d,]+[^\\r\\n]{0,10}?on\\s+\\S+\\s+and will be credited within\\s+\\d+\\s+working days in bank A/c ending with\\s+[X*\\d]+\\.?\\s*$"
     }
   ],
   "categories": [
@@ -1317,7 +1329,16 @@
         "BRASSERIE GUILLAUME",
         "CAPPUCCINO MARBELLA",
         "DUCK&WAFFLE",
-        "MERWANS"
+        "MERWANS",
+        "BENUGO",
+        "AL SHATIR CAF",
+        "ARTISAN BAKERS",
+        "LINA STORES",
+        "QASAR SIALKOT",
+        "SAHIL ZAM ZAM",
+        "LAKSHMI TEA",
+        "ALAMAR FOODS",
+        "THE BREAD BASKET"
       ]
     },
     {
@@ -1338,7 +1359,9 @@
         "DUBAI METRO",
         "DIFC - VISITOR CP",
         "Q MOBILITY",
-        "ZOFEUR"
+        "ZOFEUR",
+        "HEATHROW BLACK CAB",
+        "TFL TRAVEL"
       ]
     },
     {
@@ -1445,7 +1468,15 @@
         "DUBAI DUTY FREE",
         "MENAKART",
         "2 X L HOME",
-        "BAIT ALNOOR HOME"
+        "BAIT ALNOOR HOME",
+        "AHMED AL MAGHRIBI",
+        "AL SAWSAN FLOWERS",
+        "BIG BUDS FLOWERS",
+        "HOMEBOX",
+        "LENSKART",
+        "BOOKS KINO",
+        "ZEGNA",
+        "YUSUF MADAPPEN"
       ]
     },
     {
@@ -1500,7 +1531,9 @@
         "CARESSE OTEL",
         "LE MERIDIEN",
         "MARRIOTT INTERNATIONAL",
-        "PARK HYATT"
+        "PARK HYATT",
+        "W DUBAI - THE PALM",
+        "IXIGO"
       ]
     },
     {
@@ -1593,7 +1626,11 @@
         "ESCAPE THE ROOM",
         "STARZPLAY",
         "ART DUBAI FAIR",
-        "PADEL KINGDOM"
+        "PADEL KINGDOM",
+        "MERLIN ATTRACTIONS",
+        "MEGOGO",
+        "LANDESMUSEUM",
+        "BABYLON PARK"
       ]
     },
     {
@@ -2448,6 +2485,11 @@
         "label": "Notice: HSBC card limit revised",
         "bank": "hsbc",
         "pattern": "^Dear customer, we have reviewed your overall relationship with us\\.\\s+The limit for Credit Card ending\\s+\\d+\\s+is revised from\\s+[A-Z]{3}\\s*[\\d,.]+\\s+to\\s+[A-Z]{3}\\s*[\\d,.]+\\s+based on a reassessment[^.]{0,30}\\.(?:\\s+Do check[^.]{0,60}\\.)?(?:\\s+For questions[^.]{0,60}\\.?)?\\s*$"
+      },
+      {
+        "label": "Request: HSBC app money request",
+        "bank": "hsbc uk",
+        "pattern": "^[^.\\r\\n]{1,60}? has requested money from you on your HSBC Mobile Banking app\\.\\s*On approving the request,\\s*[A-Za-z.]{2,4}\\s*[\\d,]*\\.?\\d+ will be debited from your account\\.?\\s*$"
       }
     ],
     "readingPolicy": {

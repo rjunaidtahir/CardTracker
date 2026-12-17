@@ -1,5 +1,5 @@
 {
-  "lastTimestamp": "12/16/2026 5:41:43",
+  "lastTimestamp": "12/17/2026 9:10:19",
   "examples": [
     {
       "name": "SUNRISE CITY SPMKT OUD",
@@ -1784,6 +1784,106 @@
     {
       "name": "PADEL KINGDOM SPORTS A, DUBAI",
       "category": "Entertainment"
+    },
+    {
+      "name": "AHMED AL MAGHRIBI PERFU",
+      "category": "Shopping"
+    },
+    {
+      "name": "AL SAWSAN FLOWERS",
+      "category": "Shopping"
+    },
+    {
+      "name": "BIG BUDS FLOWERS TRA",
+      "category": "Shopping"
+    },
+    {
+      "name": "HOMEBOX",
+      "category": "Shopping"
+    },
+    {
+      "name": "LENSKART BJC",
+      "category": "Shopping"
+    },
+    {
+      "name": "BOOKS KINO KUNIYA",
+      "category": "Shopping"
+    },
+    {
+      "name": "ZEGNA Z RICH FLUGHAFEN",
+      "category": "Shopping"
+    },
+    {
+      "name": "YUSUF MADAPPEN PERFU",
+      "category": "Shopping"
+    },
+    {
+      "name": "BENUGO ST JAMES PARK",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "AL SHATIR CAFAETERIA",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "ARTISAN BAKERS BRANC",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "LINA STORES SOUTH KENS",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "QASAR SIALKOT SWEETS",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "SAHIL ZAM ZAM MANDI",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "LAKSHMI TEA STA",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "ALAMAR FOODS LLC SHJ",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "THE BREAD BASKET LLC",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "HEATHROW BLACK CABS",
+      "category": "Fuel & transport"
+    },
+    {
+      "name": "TFL TRAVEL CHARGE",
+      "category": "Fuel & transport"
+    },
+    {
+      "name": "MERLIN ATTRACTIONS OPE",
+      "category": "Entertainment"
+    },
+    {
+      "name": "STP*MEGOGO",
+      "category": "Entertainment"
+    },
+    {
+      "name": "LANDESMUSEUM Z RICH TI",
+      "category": "Entertainment"
+    },
+    {
+      "name": "BABYLON PARK UK",
+      "category": "Entertainment"
+    },
+    {
+      "name": "W DUBAI - THE PALM",
+      "category": "Travel"
+    },
+    {
+      "name": "WWW IXIGO COM",
+      "category": "Travel"
     }
   ],
   "skipped": [
@@ -2244,6 +2344,20 @@
     "SWISS",
     "TAP METELEGANCE GENERA",
     "THAT, DUBAI",
-    "THE RALLY CLUB LLC, DUBAI"
+    "THE RALLY CLUB LLC, DUBAI",
+    "ADAM GROOMING BERKELEY",
+    "ADAMAS MOTORS LLC",
+    "NEW ON TRACK FITNESS",
+    "IRFAN TYRE REPAIRING",
+    "TYRE POINT TYRES LLC",
+    "DISNEY",
+    "SOUL SENSES WELLNESS",
+    "ON SPORTSWEAR",
+    "LPQ DANSAERT",
+    "BOLT EU O",
+    "Y B P FRAGRANCES TRA",
+    "ETERNAL LIMITED",
+    "SHOWAROUND",
+    "M S SOCIETY OF THE SERVAN"
   ]
 }
