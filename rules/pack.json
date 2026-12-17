@@ -1,5 +1,5 @@
 {
-  "version": 85,
+  "version": 86,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -1144,6 +1144,10 @@
     {
       "label": "Notice: EPFO claim settled",
       "pattern": "^Your Online Claim Form-?\\s*\\d+\\s*\\([^)]{1,30}\\)\\s*is Settled for Rs\\.?\\s*[\\d,]+/-[^\\r\\n]{0,10}?after TDS Rs\\.?\\s*[\\d,]+[^\\r\\n]{0,10}?on\\s+\\S+\\s+and will be credited within\\s+\\d+\\s+working days in bank A/c ending with\\s+[X*\\d]+\\.?\\s*$"
+    },
+    {
+      "label": "Notice: small-value SMS alerts stopping",
+      "pattern": "^SMS alerts will be [^.\\r\\n]{1,40}\\.\\s*From\\s+[^\\r\\n]{1,30}?,\\s*SMS alerts for transactions of\\s+(?:Rs\\.?|INR|₹|[A-Z]{3})\\s*[\\d,]*\\.?\\d+\\s+and below will be stopped\\.\\s*Tap here to update your [^.\\r\\n]{1,30} to receive alerts on time\\.?\\s*$"
     }
   ],
   "categories": [
@@ -2297,6 +2301,15 @@
         "cardType": "CREDIT",
         "direction": "IN",
         "pattern": "{MERCHANT}\\s+refund of\\s+{CUR}\\s*{AMOUNT}\\s+credited to ICICI Bank Credit Card\\s+{CARD}\\s+on\\s+{DATETIME}\\.\\s*Revised total due"
+      },
+      {
+        "bank": "Dubai Islamic Bank",
+        "id": "dib-covered-card-pos-from-merchant-20261217",
+        "kind": "TRANSACTION",
+        "type": "PURCHASE",
+        "cardType": "CREDIT",
+        "direction": "OUT",
+        "pattern": "POS Purchase of\\s+{CUR}\\s*{AMOUNT}\\s+on Covered Card\\s+{CARD}\\s+on\\s+\\d{1,2}-[A-Za-z]{3}-\\d{2}(?:\\d{2})?\\s+\\d{1,2}:\\d{2}(?::\\d{2})?(?:\\s*[AP]M)?\\s*from\\s+{MERCHANT}\\s*\\.?\\s*Available Credit Limit is\\s+{ANYCUR}\\s*{AVAIL}"
       }
     ],
     "ignore": [
@@ -2513,7 +2526,7 @@
           "fullerWords",
           "layout"
         ],
-        "until": 96
+        "until": 136
       }
     ],
     "askGated": [
@@ -2527,7 +2540,7 @@
           "accountForm",
           "senderId"
         ],
-        "until": 96
+        "until": 136
       },
       {
         "minEngine": 9,
@@ -2536,7 +2549,7 @@
         "fields": [
           "localEvidence"
         ],
-        "until": 96
+        "until": 136
       }
     ]
   }
