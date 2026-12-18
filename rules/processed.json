@@ -1,15 +1,15 @@
 {
-  "lastTimestamp": "2026-12-17T18:49:43",
+  "lastTimestamp": "2026-12-18T10:35:49",
   "lastRun": {
-    "timestamp": "2026-12-17T20:40:00Z",
-    "packVersion": 86,
-    "newRules": 1,
-    "newIgnores": 1,
-    "commit": "c584856",
+    "timestamp": "2026-12-18T07:50:00Z",
+    "packVersion": 87,
+    "newRules": 0,
+    "newIgnores": 0,
     "newWords": 0,
     "sendMore": 0,
     "askGatedEntries": 0,
-    "categoryWords": 0,
-    "note": "Loop run 17 Dec 23-23: v86 published (Dubai Islamic covered card shop name; small-value SMS alert notice hidden; ask/askGated until 96 -> 136). Build APK, Replay audit, qa-real green."
+    "categoryWords": 21,
+    "commit": "13d2897",
+    "note": "Loop run 18 Dec 11-23: v87 published (21 shop-name category words only; no reading rules, no ignores; ask/askGated stay until 136). Build APK green on 13d2897; Publish signed rules success."
   }
 }
