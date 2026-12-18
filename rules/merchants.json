@@ -1,5 +1,5 @@
 {
-  "lastTimestamp": "12/17/2026 9:10:19",
+  "lastTimestamp": "12/18/2026 10:07:08",
   "examples": [
     {
       "name": "SUNRISE CITY SPMKT OUD",
@@ -1884,6 +1884,90 @@
     {
       "name": "WWW IXIGO COM",
       "category": "Travel"
+    },
+    {
+      "name": "CAFFE NERO",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "GAILS GLOUCESTER ROAD",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "SPICY AND SALT CHINESE",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "TASTE DELIGHTS RESTA",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "MG TACO VIDA",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "SQ *THE ROASTING PARTY",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "DAROCO SOHO",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "FARM GIRL SOUTH KENSIN",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "UMAMIDO BAILLI",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "APOTHEEK BAILLI-LOUISE",
+      "category": "Health"
+    },
+    {
+      "name": "RUKN AL YASMEEN PHAR",
+      "category": "Health"
+    },
+    {
+      "name": "BRITISH MED COMPLEX",
+      "category": "Health"
+    },
+    {
+      "name": "EUROSTAR INTERNATIONAL",
+      "category": "Travel"
+    },
+    {
+      "name": "TEE JAY LIMOUSINE LLC",
+      "category": "Fuel & transport"
+    },
+    {
+      "name": "YANGO",
+      "category": "Fuel & transport"
+    },
+    {
+      "name": "GOVT OF SHARJAH",
+      "category": "Government & fees"
+    },
+    {
+      "name": "VUE ENTERTAINMENT LTD",
+      "category": "Entertainment"
+    },
+    {
+      "name": "DISNEY STORE OXFORD ST",
+      "category": "Shopping"
+    },
+    {
+      "name": "JABAL AL RAHMAH GROC",
+      "category": "Groceries"
+    },
+    {
+      "name": "AL KARAR FRESH FRUIT",
+      "category": "Groceries"
+    },
+    {
+      "name": "AL QASIMIA VEG & FRUIT",
+      "category": "Groceries"
     }
   ],
   "skipped": [
@@ -2358,6 +2442,26 @@
     "Y B P FRAGRANCES TRA",
     "ETERNAL LIMITED",
     "SHOWAROUND",
-    "M S SOCIETY OF THE SERVAN"
+    "M S SOCIETY OF THE SERVAN",
+    "BELABN SWEETS LLC",
+    "CANDYLICIOUS DUBAI MAL",
+    "DIPPED",
+    "FORTNUM",
+    "AMBASSADE BIOLOGIQUE",
+    "INFINITY FITNESS CLU",
+    "PADEL FITNESS HUB",
+    "HYDROFIT TR LLC",
+    "EUROPCAR SWITZERLAND",
+    "HUMAN APPEAL",
+    "CHARITY-REL",
+    "MADINAT JUMEIRAH LLC",
+    "SASSOON COVENT GARDEN",
+    "ZIINA *PRIMLIMOACCOUNT",
+    "ZETTLE REBEL",
+    "AFLATON POULTRY TRAD",
+    "GREEN CAPITAL FOOD LTD",
+    "LPQ LOUISE",
+    "QUICK STATION",
+    "MG KING JULIANS SIDESH"
   ]
 }

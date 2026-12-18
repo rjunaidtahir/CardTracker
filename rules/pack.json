@@ -1,5 +1,5 @@
 {
-  "version": 86,
+  "version": 87,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -1201,7 +1201,10 @@
         "BLINKIT",
         "AL AIN CO-OP",
         "NEW W MART",
-        "BARAKAT VEG"
+        "BARAKAT VEG",
+        "JABAL AL RAHMAH",
+        "AL KARAR FRESH",
+        "AL QASIMIA VEG"
       ]
     },
     {
@@ -1342,7 +1345,16 @@
         "SAHIL ZAM ZAM",
         "LAKSHMI TEA",
         "ALAMAR FOODS",
-        "THE BREAD BASKET"
+        "THE BREAD BASKET",
+        "CAFFE NERO",
+        "GAILS",
+        "SPICY AND SALT",
+        "TASTE DELIGHTS",
+        "TACO VIDA",
+        "ROASTING PARTY",
+        "DAROCO",
+        "FARM GIRL",
+        "UMAMIDO"
       ]
     },
     {
@@ -1365,7 +1377,9 @@
         "Q MOBILITY",
         "ZOFEUR",
         "HEATHROW BLACK CAB",
-        "TFL TRAVEL"
+        "TFL TRAVEL",
+        "TEE JAY LIMO",
+        "YANGO"
       ]
     },
     {
@@ -1480,7 +1494,8 @@
         "LENSKART",
         "BOOKS KINO",
         "ZEGNA",
-        "YUSUF MADAPPEN"
+        "YUSUF MADAPPEN",
+        "DISNEY STORE"
       ]
     },
     {
@@ -1537,7 +1552,8 @@
         "MARRIOTT INTERNATIONAL",
         "PARK HYATT",
         "W DUBAI - THE PALM",
-        "IXIGO"
+        "IXIGO",
+        "EUROSTAR"
       ]
     },
     {
@@ -1560,7 +1576,8 @@
         "SAIF ZONE",
         "SAAED FOR TRAFFIC",
         "DUBAI DIGITAL AUTHORITY",
-        "DIGITAL SHARJAH"
+        "DIGITAL SHARJAH",
+        "GOVT OF SHARJAH"
       ]
     },
     {
@@ -1634,7 +1651,8 @@
         "MERLIN ATTRACTIONS",
         "MEGOGO",
         "LANDESMUSEUM",
-        "BABYLON PARK"
+        "BABYLON PARK",
+        "VUE ENTERTAINMENT"
       ]
     },
     {
@@ -1674,7 +1692,10 @@
         "SAUDI GERMAN",
         "BAIT AL HIKMAH PHA",
         "ANATOMY REHAB",
-        "KOTTAKKAL AYURVEDIC"
+        "KOTTAKKAL AYURVEDIC",
+        "APOTHEEK",
+        "RUKN AL YASMEEN",
+        "BRITISH MED"
       ]
     }
   ],
