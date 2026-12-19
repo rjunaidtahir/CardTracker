@@ -1,5 +1,5 @@
 {
-  "lastTimestamp": "12/18/2026 10:07:08",
+  "lastTimestamp": "12/19/2026 9:45:16",
   "examples": [
     {
       "name": "SUNRISE CITY SPMKT OUD",
@@ -1968,6 +1968,38 @@
     {
       "name": "AL QASIMIA VEG & FRUIT",
       "category": "Groceries"
+    },
+    {
+      "name": "PASTACAFFE",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "ESPRESSO LAB",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "HAKKIZADE SWEETS",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "LONGCHAMP",
+      "category": "Shopping"
+    },
+    {
+      "name": "CORNELIANI",
+      "category": "Shopping"
+    },
+    {
+      "name": "CRATE AND BARREL-MAJID",
+      "category": "Shopping"
+    },
+    {
+      "name": "ZIMMERMANN EAU TRADING",
+      "category": "Shopping"
+    },
+    {
+      "name": "TRAVEL GATE",
+      "category": "Travel"
     }
   ],
   "skipped": [
@@ -2462,6 +2494,39 @@
     "GREEN CAPITAL FOOD LTD",
     "LPQ LOUISE",
     "QUICK STATION",
-    "MG KING JULIANS SIDESH"
+    "MG KING JULIANS SIDESH",
+    "WINES AND SPIRI",
+    "SERVICE ZONE COMPUTER",
+    "HERMES",
+    "I ERALPH LAUREN",
+    "EATALY",
+    "WOW LADIES BEAUTY SALO",
+    "WATERFRONT MARKET",
+    "BKOFAFRICA MARRAKECH",
+    "OURIKA TAZI FRE",
+    "LABO DES XV",
+    "GARNIER-THIEBAUT",
+    "INSTITUT WALTER",
+    "HOUSE OF CHURCHILL",
+    "BAKESHOP",
+    "PRT WALKTHROUGH T",
+    "SPARKYS TERMINAL",
+    "PAUL",
+    "ALPHA FLIGHT",
+    "MP**EXPDJULIO",
+    "NARYBU",
+    "LA PLAZA",
+    "BACCARA DELI & MARKET",
+    "LA PETITE MAISON",
+    "AER MALAGA FINANCIERA",
+    "SSP S.A. - AEROPUERTO DE",
+    "A.T.U TURIZM- LUXURY SQU",
+    "ASTIR BEACH",
+    "INA POLO RALPH",
+    "TAKSIDE",
+    "EKINCIOGLU TICARET TUF",
+    "PYU PLATINUM RENT A CA",
+    "RAZ FOOD MATTERS INDIA",
+    "APRIL MOON RETAIL PRIV"
   ]
 }

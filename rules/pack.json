@@ -1,5 +1,5 @@
 {
-  "version": 87,
+  "version": 88,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -1354,7 +1354,10 @@
         "ROASTING PARTY",
         "DAROCO",
         "FARM GIRL",
-        "UMAMIDO"
+        "UMAMIDO",
+        "PASTACAFFE",
+        "ESPRESSO LAB",
+        "HAKKIZADE"
       ]
     },
     {
@@ -1495,7 +1498,11 @@
         "BOOKS KINO",
         "ZEGNA",
         "YUSUF MADAPPEN",
-        "DISNEY STORE"
+        "DISNEY STORE",
+        "LONGCHAMP",
+        "CORNELIANI",
+        "CRATE AND BARREL",
+        "ZIMMERMANN"
       ]
     },
     {
@@ -1553,7 +1560,8 @@
         "PARK HYATT",
         "W DUBAI - THE PALM",
         "IXIGO",
-        "EUROSTAR"
+        "EUROSTAR",
+        "TRAVEL GATE"
       ]
     },
     {
