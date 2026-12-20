@@ -1,15 +1,15 @@
 {
-  "lastTimestamp": "2026-12-20T10:24:39",
+  "lastTimestamp": "2026-12-20T21:45:15",
   "lastRun": {
-    "timestamp": "2026-12-20T07:50:00Z",
-    "packVersion": 89,
-    "newRules": 0,
+    "timestamp": "2026-12-20T20:05:00Z",
+    "packVersion": 90,
+    "newRules": 1,
     "newIgnores": 0,
     "newWords": 0,
     "sendMore": 0,
     "askGatedEntries": 0,
-    "categoryWords": 1,
-    "commit": "984c771",
-    "note": "Loop run 20 Dec 11-23: v89 published (1 shop-name category word only; no reading rules, no ignores: ignore gate not runnable; ask/askGated stay until 136). Build APK green on 984c771; Publish signed rules success."
+    "categoryWords": 0,
+    "commit": "a671ee6",
+    "note": "Loop run 20 Dec 23-23: v90 published (1 reading rule: Al Hilal transfer out to a named beneficiary; no ignores; no category step on the 23:23 run). Build APK and Replay audit green on a671ee6; Publish signed rules success; live file equals main. ask/askGated stay until 136."
   }
 }
