@@ -1,5 +1,5 @@
 {
-  "version": 88,
+  "version": 89,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -1502,7 +1502,8 @@
         "LONGCHAMP",
         "CORNELIANI",
         "CRATE AND BARREL",
-        "ZIMMERMANN"
+        "ZIMMERMANN",
+        "AMIN BABA"
       ]
     },
     {

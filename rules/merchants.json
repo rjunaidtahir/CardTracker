@@ -1,5 +1,5 @@
 {
-  "lastTimestamp": "12/19/2026 9:45:16",
+  "lastTimestamp": "12/19/2026 17:49:37",
   "examples": [
     {
       "name": "SUNRISE CITY SPMKT OUD",
@@ -2000,6 +2000,10 @@
     {
       "name": "TRAVEL GATE",
       "category": "Travel"
+    },
+    {
+      "name": "AMIN BABA FURNITURES",
+      "category": "Shopping"
     }
   ],
   "skipped": [
@@ -2527,6 +2531,12 @@
     "EKINCIOGLU TICARET TUF",
     "PYU PLATINUM RENT A CA",
     "RAZ FOOD MATTERS INDIA",
-    "APRIL MOON RETAIL PRIV"
+    "APRIL MOON RETAIL PRIV",
+    "AQUARIUS M E A TEXTILE",
+    "MOHAMMAD MAKKI USED FU",
+    "PLANET ECO BUILDING",
+    "BEST HAIR GENERAL TRAD DUBAI",
+    "NOMOD- SILVER CENTUR",
+    "KHANSAHEB INVESTMENT"
   ]
 }
