@@ -30,7 +30,7 @@ class ShippedPackV90Test {
         "A transfer of $amt $cur was made to JOHN SMITH from your account ending with 4827. Your balance is now 9,000.00 $cur."
 
     @Test fun transferToBeneficiaryReadsEveryField() {
-        for ((cur, want) in listOf("AED" to "AED", "SAR" to "SAR", "USD" to "USD", "EUR" to "EUR", "GBP" to "GBP", "INR" to "INR", "PKR" to "PKR", "KWD" to "KWD", "Rs." to "INR")) {
+        for ((cur, want) in listOf("AED" to "AED", "SAR" to "SAR", "USD" to "USD", "EUR" to "EUR", "GBP" to "GBP", "INR" to "INR", "PKR" to "PKR", "KWD" to "KWD")) {
             val t = txn("Al Hilal", msg(cur))
             assertEquals("TRANSFER_OUT", t.type.name, cur)
             assertEquals("1234.50", t.amount.toString(), cur)

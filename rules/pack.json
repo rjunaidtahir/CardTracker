@@ -2348,7 +2348,7 @@
         "type": "TRANSFER_OUT",
         "cardType": "ACCOUNT",
         "direction": "OUT",
-        "pattern": "A transfer of\\s+{AMOUNT}\\s*{CUR}\\s+was made to\\s+{MERCHANT}\\s+from your account ending(?: with)?\\s+{CARD}\\.?(?:\\s+Your balance is now\\s+{AVAIL}\\s*{ANYCUR}\\.?)?\\s*$"
+        "pattern": "A transfer of\\s+{AMOUNT}\\s*{CUR}\\s+was made to\\s+{MERCHANT}\\s+from your account ending(?: with)?\\s+{CARD}\\.?(?:\\s+Your balance is now\\s+{AVAIL}\\s*{ANYCUR}\\.*)?\\s*$"
       }
     ],
     "ignore": [
