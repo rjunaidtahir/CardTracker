@@ -1,5 +1,5 @@
 {
-  "version": 89,
+  "version": 90,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -2340,6 +2340,15 @@
         "cardType": "CREDIT",
         "direction": "OUT",
         "pattern": "POS Purchase of\\s+{CUR}\\s*{AMOUNT}\\s+on Covered Card\\s+{CARD}\\s+on\\s+\\d{1,2}-[A-Za-z]{3}-\\d{2}(?:\\d{2})?\\s+\\d{1,2}:\\d{2}(?::\\d{2})?(?:\\s*[AP]M)?\\s*from\\s+{MERCHANT}\\s*\\.?\\s*Available Credit Limit is\\s+{ANYCUR}\\s*{AVAIL}"
+      },
+      {
+        "bank": "Al Hilal",
+        "id": "alhilal-transfer-to-beneficiary-20261220",
+        "kind": "TRANSACTION",
+        "type": "TRANSFER_OUT",
+        "cardType": "ACCOUNT",
+        "direction": "OUT",
+        "pattern": "A transfer of\\s+{AMOUNT}\\s*{CUR}\\s+was made to\\s+{MERCHANT}\\s+from your account ending(?: with)?\\s+{CARD}\\.?(?:\\s+Your balance is now\\s+{AVAIL}\\s*{ANYCUR}\\.?)?\\s*$"
       }
     ],
     "ignore": [
