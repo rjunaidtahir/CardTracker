@@ -1,15 +1,15 @@
 {
-  "lastTimestamp": "2026-12-22T10:18:36",
+  "lastTimestamp": "2026-12-22T21:50:35",
   "lastRun": {
-    "timestamp": "2026-12-22T07:30:00Z",
+    "timestamp": "2026-12-22T19:30:00Z",
     "packVersion": 91,
     "newRules": 0,
     "newIgnores": 0,
     "newWords": 0,
     "sendMore": 0,
     "askGatedEntries": 0,
-    "categoryWords": 16,
+    "categoryWords": 0,
     "commit": "90c2886",
-    "note": "Loop run 22 Dec 11-23: v91 published (16 shop-name category words, daily step; no reading rules, no ignores). Build APK green on 90c2886 (branch and main); Publish signed rules success; live file equals main. ask/askGated stay until 136."
+    "note": "Loop run 22 Dec 23-23: nothing published (no group passed the confidence gate; no kotlinc in sandbox so no replay). Pack v91 stays live. ask/askGated stay until 136."
   }
 }
