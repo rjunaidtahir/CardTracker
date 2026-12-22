@@ -1,5 +1,5 @@
 {
-  "lastTimestamp": "12/19/2026 17:49:37",
+  "lastTimestamp": "12/22/2026 10:18:36",
   "examples": [
     {
       "name": "SUNRISE CITY SPMKT OUD",
@@ -2004,6 +2004,70 @@
     {
       "name": "AMIN BABA FURNITURES",
       "category": "Shopping"
+    },
+    {
+      "name": "SBUX CAN KAVAKKOY CANA",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "SUGAHOLIC BAKESHOP",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "ZUMA YALIKAVAK",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "CHARLES AND KEITH",
+      "category": "Shopping"
+    },
+    {
+      "name": "FARFETCH",
+      "category": "Shopping"
+    },
+    {
+      "name": "IHERB",
+      "category": "Shopping"
+    },
+    {
+      "name": "SKIMS MOE",
+      "category": "Shopping"
+    },
+    {
+      "name": "BABY CENTER PI 06",
+      "category": "Shopping"
+    },
+    {
+      "name": "EVERESTSTARFURNITUREFA",
+      "category": "Shopping"
+    },
+    {
+      "name": "SUNEXPRESS - INFLIGHT",
+      "category": "Travel"
+    },
+    {
+      "name": "MANDARIN ORIENTAL BODR",
+      "category": "Travel"
+    },
+    {
+      "name": "MASLINA RESORT",
+      "category": "Travel"
+    },
+    {
+      "name": "VOYAGE TORBA OTEL",
+      "category": "Travel"
+    },
+    {
+      "name": "EMIRATES GAS LLC",
+      "category": "Utilities & bills"
+    },
+    {
+      "name": "LEKARNA ROG.SLATINA",
+      "category": "Health"
+    },
+    {
+      "name": "AMERIKAN HASTANESI BOD",
+      "category": "Health"
     }
   ],
   "skipped": [

@@ -1,5 +1,5 @@
 {
-  "version": 90,
+  "version": 91,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -1357,7 +1357,10 @@
         "UMAMIDO",
         "PASTACAFFE",
         "ESPRESSO LAB",
-        "HAKKIZADE"
+        "HAKKIZADE",
+        "SBUX",
+        "SUGAHOLIC",
+        "ZUMA"
       ]
     },
     {
@@ -1503,7 +1506,13 @@
         "CORNELIANI",
         "CRATE AND BARREL",
         "ZIMMERMANN",
-        "AMIN BABA"
+        "AMIN BABA",
+        "CHARLES AND KEITH",
+        "FARFETCH",
+        "IHERB",
+        "SKIMS",
+        "BABY CENTER",
+        "EVERESTSTAR"
       ]
     },
     {
@@ -1562,7 +1571,11 @@
         "W DUBAI - THE PALM",
         "IXIGO",
         "EUROSTAR",
-        "TRAVEL GATE"
+        "TRAVEL GATE",
+        "SUNEXPRESS",
+        "MANDARIN ORIENTAL",
+        "MASLINA RESORT",
+        "VOYAGE TORBA"
       ]
     },
     {
@@ -1628,7 +1641,8 @@
         "EMIRATES CENTRAL COOLING",
         "LYCAMOBILE",
         "VODAFONE",
-        "ABU DHABI DISTRIBUTION"
+        "ABU DHABI DISTRIBUTION",
+        "EMIRATES GAS"
       ]
     },
     {
@@ -1704,7 +1718,9 @@
         "KOTTAKKAL AYURVEDIC",
         "APOTHEEK",
         "RUKN AL YASMEEN",
-        "BRITISH MED"
+        "BRITISH MED",
+        "LEKARNA",
+        "AMERIKAN HASTANESI"
       ]
     }
   ],
