@@ -1,5 +1,5 @@
 {
-  "lastTimestamp": "12/22/2026 10:18:36",
+  "lastTimestamp": "12/23/2026 10:55:36",
   "examples": [
     {
       "name": "SUNRISE CITY SPMKT OUD",
@@ -2068,6 +2068,38 @@
     {
       "name": "AMERIKAN HASTANESI BOD",
       "category": "Health"
+    },
+    {
+      "name": "PHP*ZEPTO",
+      "category": "Groceries"
+    },
+    {
+      "name": "DMART READY",
+      "category": "Groceries"
+    },
+    {
+      "name": "STUBHUB",
+      "category": "Entertainment"
+    },
+    {
+      "name": "ODEON",
+      "category": "Entertainment"
+    },
+    {
+      "name": "YOUTUBE",
+      "category": "Entertainment"
+    },
+    {
+      "name": "WHSMITH",
+      "category": "Shopping"
+    },
+    {
+      "name": "STOCKMANN HELSINKI",
+      "category": "Shopping"
+    },
+    {
+      "name": "PARKONIC",
+      "category": "Fuel & transport"
     }
   ],
   "skipped": [
