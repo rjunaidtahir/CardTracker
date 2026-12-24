@@ -1,5 +1,5 @@
 {
-  "version": 92,
+  "version": 93,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -1206,7 +1206,9 @@
         "AL KARAR FRESH",
         "AL QASIMIA VEG",
         "ZEPTO",
-        "DMART"
+        "DMART",
+        "ABUDHABICOOP",
+        "AD COOPS"
       ]
     },
     {
@@ -1580,7 +1582,8 @@
         "SUNEXPRESS",
         "MANDARIN ORIENTAL",
         "MASLINA RESORT",
-        "VOYAGE TORBA"
+        "VOYAGE TORBA",
+        "PRINCESS TOURISM"
       ]
     },
     {
@@ -1619,7 +1622,8 @@
         "PRIVATE SCHO",
         "SPIRES TUTORING",
         "SHARJAH INDIAN SCHOO",
-        "ATOM LEARNING"
+        "ATOM LEARNING",
+        "SHINING STAR INTL"
       ]
     },
     {
@@ -1628,7 +1632,8 @@
         "ROYAL AND SUN",
         "TOKIO MARINE",
         "ADNIC",
-        "AIG EUROPE"
+        "AIG EUROPE",
+        "ABUDHABI NAT INS"
       ]
     },
     {
@@ -1647,7 +1652,8 @@
         "LYCAMOBILE",
         "VODAFONE",
         "ABU DHABI DISTRIBUTION",
-        "EMIRATES GAS"
+        "EMIRATES GAS",
+        "EMIRATES CENTRAL COOL"
       ]
     },
     {

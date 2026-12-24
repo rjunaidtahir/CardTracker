@@ -1,15 +1,15 @@
 {
-  "lastTimestamp": "2026-12-23T10:55:36",
+  "lastTimestamp": "2026-12-24T10:41:21",
   "lastRun": {
-    "timestamp": "2026-12-23T07:45:00Z",
-    "packVersion": 92,
+    "timestamp": "2026-12-24T07:30:00Z",
+    "packVersion": 93,
     "newRules": 0,
     "newIgnores": 0,
     "newWords": 0,
     "sendMore": 0,
     "askGatedEntries": 0,
-    "categoryWords": 8,
-    "commit": "aded2e3",
-    "note": "Loop run 23 Dec 11-23: pack v92, 8 category words. No reading rule or ignore (no kotlinc, no replay). ask/askGated stay until 136."
+    "categoryWords": 6,
+    "commit": "pending",
+    "note": "Loop run 24 Dec 11-23: pack v93, 6 category words. No reading rule or ignore (no parser replay available). ask/askGated stay until 136."
   }
 }

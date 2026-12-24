@@ -1,5 +1,5 @@
 {
-  "lastTimestamp": "12/23/2026 10:55:36",
+  "lastTimestamp": "12/24/2026 10:41:21",
   "examples": [
     {
       "name": "SUNRISE CITY SPMKT OUD",
@@ -2100,6 +2100,30 @@
     {
       "name": "PARKONIC",
       "category": "Fuel & transport"
+    },
+    {
+      "name": "ABUDHABICOOP.COM, ABU DHABI",
+      "category": "Groceries"
+    },
+    {
+      "name": "AD COOPS - ELECTRA BR ABUDHABI",
+      "category": "Groceries"
+    },
+    {
+      "name": "PRINCESS TOURISM, DUBAI",
+      "category": "Travel"
+    },
+    {
+      "name": "SHINING STAR INTL SCH",
+      "category": "Education"
+    },
+    {
+      "name": "ABUDHABI NAT INSADNI",
+      "category": "Insurance"
+    },
+    {
+      "name": "EMIRATES CENTRAL COOLI",
+      "category": "Utilities & bills"
     }
   ],
   "skipped": [
