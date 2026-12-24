@@ -9,7 +9,7 @@
     "sendMore": 0,
     "askGatedEntries": 0,
     "categoryWords": 6,
-    "commit": "pending",
+    "commit": "0c80266",
     "note": "Loop run 24 Dec 11-23: pack v93, 6 category words. No reading rule or ignore (no parser replay available). ask/askGated stay until 136."
   }
 }
