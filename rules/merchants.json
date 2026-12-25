@@ -1,5 +1,5 @@
 {
-  "lastTimestamp": "12/24/2026 10:41:21",
+  "lastTimestamp": "12/25/2026 11:11:58",
   "examples": [
     {
       "name": "SUNRISE CITY SPMKT OUD",
@@ -2124,6 +2124,22 @@
     {
       "name": "EMIRATES CENTRAL COOLI",
       "category": "Utilities & bills"
+    },
+    {
+      "name": "HARVEY NICHOLS (DUBAI)",
+      "category": "Shopping"
+    },
+    {
+      "name": "CAS*MAHANAGAR GAS LIMIT",
+      "category": "Utilities & bills"
+    },
+    {
+      "name": "FLIGHTCONNECTIONS",
+      "category": "Travel"
+    },
+    {
+      "name": "TOURIST AL MADEENA SPM",
+      "category": "Groceries"
     }
   ],
   "skipped": [

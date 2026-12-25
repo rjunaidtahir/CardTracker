@@ -1,5 +1,5 @@
 {
-  "version": 93,
+  "version": 94,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -1208,7 +1208,8 @@
         "ZEPTO",
         "DMART",
         "ABUDHABICOOP",
-        "AD COOPS"
+        "AD COOPS",
+        "TOURIST AL MADEENA"
       ]
     },
     {
@@ -1519,7 +1520,8 @@
         "BABY CENTER",
         "EVERESTSTAR",
         "WHSMITH",
-        "STOCKMANN"
+        "STOCKMANN",
+        "HARVEY NICHOLS"
       ]
     },
     {
@@ -1583,7 +1585,8 @@
         "MANDARIN ORIENTAL",
         "MASLINA RESORT",
         "VOYAGE TORBA",
-        "PRINCESS TOURISM"
+        "PRINCESS TOURISM",
+        "FLIGHTCONNECTIONS"
       ]
     },
     {
@@ -1653,7 +1656,8 @@
         "VODAFONE",
         "ABU DHABI DISTRIBUTION",
         "EMIRATES GAS",
-        "EMIRATES CENTRAL COOL"
+        "EMIRATES CENTRAL COOL",
+        "MAHANAGAR GAS"
       ]
     },
     {
