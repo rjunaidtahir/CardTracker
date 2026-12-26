@@ -1,15 +1,15 @@
 {
- "lastTimestamp": "2026-12-25T22:39:44",
- "lastRun": {
-  "timestamp": "2026-12-25T19:30:00Z",
-  "packVersion": 94,
-  "newRules": 0,
-  "newIgnores": 0,
-  "newWords": 0,
-  "sendMore": 0,
-  "askGatedEntries": 0,
-  "categoryWords": 0,
-  "commit": "3bd6f0e",
-  "note": "Loop run 25 Dec 23-23: nothing published (pack v94 stays). Replay works (kotlinc download), tracker rebuilt. ask/askGated stay until 136."
- }
+  "lastTimestamp": "2026-12-26T08:19:22",
+  "lastRun": {
+    "timestamp": "2026-12-26T07:30:00Z",
+    "packVersion": 94,
+    "newRules": 0,
+    "newIgnores": 0,
+    "newWords": 0,
+    "sendMore": 0,
+    "askGatedEntries": 0,
+    "categoryWords": 0,
+    "commit": "3bd6f0e",
+    "note": "Loop run 26 Dec 11-23: nothing published (pack v94 stays). 18 new rows, none stuck. Category step: 3 names skipped."
+  }
 }
