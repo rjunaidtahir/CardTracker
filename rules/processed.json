@@ -1,7 +1,7 @@
 {
-  "lastTimestamp": "2026-12-26T08:19:22",
+  "lastTimestamp": "2026-12-26T23:18:25",
   "lastRun": {
-    "timestamp": "2026-12-26T07:30:00Z",
+    "timestamp": "2026-12-26T19:30:00Z",
     "packVersion": 94,
     "newRules": 0,
     "newIgnores": 0,
@@ -10,6 +10,6 @@
     "askGatedEntries": 0,
     "categoryWords": 0,
     "commit": "3bd6f0e",
-    "note": "Loop run 26 Dec 11-23: nothing published (pack v94 stays). 18 new rows, none stuck. Category step: 3 names skipped."
+    "note": "Loop run 26 Dec 23-23: nothing published (pack v94 stays). 13 new rows, none stuck. Category step not due (23:23 run)."
   }
 }
