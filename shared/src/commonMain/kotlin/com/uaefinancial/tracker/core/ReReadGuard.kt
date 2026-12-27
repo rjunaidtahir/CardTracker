@@ -15,6 +15,7 @@ import com.uaefinancial.tracker.parser.TxnType
  *  - two digit forms of one account of the same bank ("789" and "6XXX789"), when exactly one account of that bank matches;
  *  - a generic merchant ("Card purchase", "Account debit") becoming a real one.
  * With a gate-passed rules-file rule (`verifiedCorrection`), type and direction may also change (amount, currency, bank equal).
+ * 3.0: a rules entry marked `repair` may also remove or correct one entry you never touched; anything you touched is held for you.
  * Always held: a known card or account turning blank or not named, a known key changing to a different known key (unless the
  * rules file says so: applyKeyChangeFor / heldPolicy), a money change, a removed reading, more than one message or reading.
  */
@@ -50,6 +51,7 @@ object ReReadGuard {
         const val HELD_POLICY = "heldPolicy"
         const val SOFT_NEW = "softNew"
         const val MERCHANT = "merchant-named"
+        const val REPAIR = "repair"
     }
 
     /** Reason codes (report `held:<reason>`). Plain words, no digits. */
@@ -100,6 +102,8 @@ object ReReadGuard {
             val allowCountedChange: Boolean = false,
             val changes: List<String> = emptyList(),
         ) : Decision
+        /** 3.0: a rules entry marked `repair` says this saved entry was never a transaction, and you never touched it: it goes. */
+        data object Remove : Decision
         /** The old reading is put back. [review]: a Needs review card is shown (held); false = kept silently. */
         data class Keep(val reason: String, val review: Boolean, val changes: List<String> = emptyList()) : Decision
     }
@@ -124,6 +128,10 @@ object ReReadGuard {
         val heldAction: (Set<String>) -> String? = { null },
         /** The rules file lists this bank in softNew (date or merchant only changes take the new reading). */
         val softNewBank: Boolean = false,
+        /** 3.0: the new reading comes from a rules-file entry marked `repair`. */
+        val repairRule: Boolean = false,
+        /** 3.0: you never edited, categorised, noted or fixed this entry, and no other message is joined to it. */
+        val untouched: Boolean = false,
     )
 
     val placeholderMerchants = ReadingGaps.placeholderMerchants
@@ -192,7 +200,15 @@ object ReReadGuard {
         if (before.isEmpty()) return Decision.Unchanged
         val changes = changedFields(before, after)
         if (!isMaterial(before, after)) return Decision.Unchanged
-        if (after.isEmpty()) return Decision.Keep(Reason.READING_REMOVED, review = false, changes)
+        val repairable = ctx.repairRule && ctx.untouched && ctx.messages == 1 && before.size == 1
+        if (after.isEmpty()) return if (repairable) Decision.Remove else Decision.Keep(Reason.READING_REMOVED, review = ctx.repairRule, changes)
+        // 3.0: a `repair` rule may correct the money of one entry you never touched, on the same card of the same bank.
+        if (repairable && after.size == 1) {
+            val b = before.single(); val a = after.single()
+            if (b.money() != a.money() && b.kind == a.kind && b.bank == a.bank && b.cardKey == a.cardKey) {
+                return Decision.Apply(By.REPAIR, keepOldTime = true, allowCountedChange = true, changes = changes)
+            }
+        }
         // Money first: no setting of any kind applies a change of amount, currency or kind.
         if (before.size == after.size) {
             val b = before.sortedWith(compareBy({ it.amountMinor }, { it.currency }, { it.timestamp }))
@@ -346,13 +362,14 @@ object ReReadGuard {
     ): String? {
         if (stored.size > before.size) return "duplicate"
         if (stored.size < before.size) return "missing"
-        val typeOk = apply.by == By.VERIFIED_RULE
+        val repair = apply.by == By.REPAIR
+        val typeOk = repair || apply.by == By.VERIFIED_RULE
         fun order(l: List<Row>) = l.sortedWith(compareBy({ it.amountMinor }, { it.currency }, { it.timestamp }, { it.cardKey }))
         val b = order(before); val s = order(stored); val e = order(expected)
         for (i in b.indices) {
             val o = b[i]; val n = s[i]; val x = e[i]
-            if (o.amountMinor != n.amountMinor) return "amount"
-            if (o.currency != n.currency) return "currency"
+            if ((if (repair) x else o).amountMinor != n.amountMinor) return "amount"
+            if ((if (repair) x else o).currency != n.currency) return "currency"
             if (o.kind != n.kind) return "kind"
             if (!typeOk && (o.type != n.type || o.direction != n.direction)) return "type"
             if (typeOk && (n.type != x.type)) return "type"
@@ -425,6 +442,7 @@ object ReReadGuard {
         out += "by" to when (decision) {
             is Decision.Apply -> decision.by
             is Decision.Keep -> "held"
+            is Decision.Remove -> By.REPAIR
             is Decision.Unchanged -> "none"
         }
         if (ctx.verifiedRule) out += "vr" to "yes"

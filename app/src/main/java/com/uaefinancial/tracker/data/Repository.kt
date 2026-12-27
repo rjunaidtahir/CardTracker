@@ -427,6 +427,11 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
             if (dao.countNearDuplicates(bank.name, hash, receivedAt - window, receivedAt + window, sent) > 0) {
                 return IngestOutcome.DUPLICATE
             }
+            // 3.0: the bank app rewrote a notification that was already read (same event time, same money): still one purchase.
+            if (parsed is ParseResult.Transaction && source == SmsSource.NOTIF && sent != null && dao.countSameNotification(
+                    parsed.txn.bank, Money.toMinor(parsed.txn.amount), parsed.txn.currency, parsed.txn.type.name, sent, receivedAt - window, receivedAt + window,
+                ) > 0
+            ) return IngestOutcome.DUPLICATE
             // The same purchase as an SMS and as a bank-app notification is one transaction.
             if (parsed is ParseResult.Transaction && !leverOn(com.uaefinancial.tracker.parser.RulesPack.Lever.CROSS_SOURCE_MERGE)) {
                 val twins = dao.countCrossSourceTwins(
@@ -500,6 +505,7 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
         passTouched.clear()
         keyChangesByBank.clear()
         readMeta.clear()
+        repairIgnored.clear()
         guardOut.clear()
         guardEvents.clear()
         readingChangedPass = 0
@@ -518,6 +524,7 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
                 val o = applyParse(s.id, s.dedupKey, SmsParser.parse(s.sender, s.body, s.receivedAt), s.receivedAt, s.bank)
                 counts[o] = (counts[o] ?: 0) + 1
             }
+            rejoinDuplicates()
             if (!force) guardChanges(all, oldTxns, oldStmts, oldCards, cardSteps)
             // 2.6.1: cards held earlier for a date/time or merchant-only change are cleared; the reading you have stays.
             for (h in dao.heldReadingsNow()) if (ReadingGuard.isSoftSummary(h.newSummary)) {
@@ -658,8 +665,16 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
         }
 
     /** 2.9.1: what the reader gave a message during the current re-read (filled by applyTransaction / storeStatement). */
-    private class ReadMeta(val cardType: String, val assumedKey: Boolean, val verifiedRule: Boolean)
+    private class ReadMeta(val cardType: String, val assumedKey: Boolean, val verifiedRule: Boolean, val repairRule: Boolean)
     private val readMeta = HashMap<Long, ReadMeta>()
+
+    /** 3.0: messages hidden in the current re-read by a rules-file ignore marked `repair`. */
+    private val repairIgnored = HashSet<Long>()
+
+    /** 3.0: you never changed this entry and no other message is joined to it, so a rules-file `repair` may correct it. */
+    private suspend fun untouched(t: TransactionEntity, sms: SmsEntity?): Boolean =
+        sms != null && !t.categoryUserSet && t.note == null && t.pairedSmsId == null && !t.inferred &&
+            dao.overrideFor(sms.dedupKey) == null && dao.fixFor(sms.dedupKey) == null
 
     /** 2.9.1: thrown when a card merge fails its check after it was written; the re-read is rolled back and run without merges. */
     private class GuardRollback(why: String) : Exception(why)
@@ -784,12 +799,16 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
                 keyChangeBank = firstBank != null && firstBank in com.uaefinancial.tracker.parser.ReadingPolicy.keyChangeBanks,
                 heldAction = { f -> if (firstBank != null && after.isNotEmpty()) com.uaefinancial.tracker.parser.ReadingPolicy.heldAction(firstBank, f) else null },
                 softNewBank = firstBank != null && firstBank in com.uaefinancial.tracker.parser.ReadingPolicy.softNewBanks,
+                repairRule = if (after.isEmpty()) ids.all { it in repairIgnored } else metas.size == ids.size && metas.all { it.repairRule },
+                untouched = os.isEmpty() && ot.size == 1 && untouched(ot.single(), firstSms),
             )
             val d = ReReadGuard.decide(before, after, ctx)
             ReReadGuard.typeMoveOf(before, after, ctx, d)?.let { typeMoves += it }
             when (d) {
                 // Nothing differs any more: a card held by an earlier re-read is stale (for example the rules file now applies it).
                 ReReadGuard.Decision.Unchanged -> for (id in ids) dao.clearReadings(id)
+                // The entry is already gone from the rebuilt rows; the message stays, hidden with the rule's label.
+                ReReadGuard.Decision.Remove -> { readingChangedPass++; for (id in ids) dao.clearReadings(id) }
                 is ReReadGuard.Decision.Apply -> {
                     // The date is a money field: the stored date and time stay unless the rules file said otherwise.
                     if (d.keepOldTime) {
@@ -1147,6 +1166,21 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
     }
 
     /**
+     * 3.0: [canonicalKey], and for a new message whose account is printed another way than the one you have ("6XXX789" for "789")
+     * the account you have, when exactly one fits. It is remembered like a merge you made, so re-reads agree.
+     */
+    private suspend fun knownKey(rawKey: String, bank: String, last4: String?, type: CardType): String {
+        val key = canonicalKey(rawKey)
+        if (reparsing || key != rawKey || type != CardType.ACCOUNT || last4 == null) return key
+        val mine = dao.allCards().filter { it.bank.equals(bank, ignoreCase = true) && it.cardType == CardTypes.ACCOUNT && it.last4 != null }
+        if (mine.any { it.cardKey == rawKey }) return key
+        val same = com.uaefinancial.tracker.core.CardKeys.sameAccount(last4, mine.mapNotNull { it.last4 }) ?: return key
+        val to = mine.singleOrNull { it.last4 == same }?.cardKey ?: return key
+        dao.insertCardAlias(CardAliasEntity(rawKey, to))
+        return to
+    }
+
+    /**
      * Merges card [from] into [to]: its transactions, statements, plans and fixed payments move over, the card is
      * removed, and later messages that would create [from] go to [to]. Returns false if the cards can't be merged.
      * Totals don't change unless the two cards were counted differently (then [to] decides).
@@ -1277,8 +1311,7 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
                             (!realMerchant(o.merchant) || !realMerchant(t.merchant) || merchantSimilarity(o.merchant, t.merchant) >= 0.5) &&
                             !rowHasWallet(o)
                     }
-                val certain = t.cardLast4?.takeIf { cands.isEmpty() }?.let { l4 -> dao.cardsByLast4(l4).filter { !isAggBank(it.bank) && !it.archived }.singleOrNull() }
-                val step = com.uaefinancial.tracker.core.Pairing.walletStep(cands.size, certain != null)
+                val step = com.uaefinancial.tracker.core.Pairing.walletStep(cands.size)
                 if (step == com.uaefinancial.tracker.core.Pairing.WalletStep.MERGE) {
                     val o = cands[0]
                     // Card, account, bank and balance stay the bank's; the wallet's real merchant name is used; money never changes.
@@ -1293,17 +1326,10 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
                     dao.setSmsResult(smsId, SmsStatus.WAITING, t.bank, r.ruleId, WAIT_AMBIGUOUS_NOTE)
                     return IngestOutcome.IGNORED
                 }
-                // No bank message yet. Card digits in the wallet text count only when they are one card of yours at a bank (not a wallet).
-                if (certain != null) {
-                    t = t.copy(
-                        bank = certain.bank,
-                        cardType = when (certain.cardType) { CardTypes.ACCOUNT -> CardType.ACCOUNT; CardTypes.DEBIT -> CardType.DEBIT; else -> CardType.CREDIT },
-                    )
-                } else {
-                    passTouched += smsId
-                    dao.setSmsResult(smsId, SmsStatus.WAITING, t.bank, r.ruleId, WAIT_NOTE)
-                    return IngestOutcome.IGNORED
-                }
+                // No bank message yet (3.0: a wallet text never counts alone, whatever card it names).
+                passTouched += smsId
+                dao.setSmsResult(smsId, SmsStatus.WAITING, t.bank, r.ruleId, WAIT_NOTE)
+                return IngestOutcome.IGNORED
             }
         }
         // 2.9.1 "Which account?" (pairing was tried above for pairs, below for the same money from another source). The message reads right
@@ -1336,9 +1362,9 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
             }
         }
         val rawKey = com.uaefinancial.tracker.core.CardKeys.forReading(t.bank, t.cardLast4, product, t.accountNotNamed || t.cardType == CardType.ACCOUNT)
-        val key = rawKey?.let { canonicalKey(it) }
+        val key = rawKey?.let { knownKey(it, t.bank, t.cardLast4, t.cardType) }
         if (key != null && !needsAnswer) ensureCard(key, t.bank, t.cardLast4, t.cardType, nickname = product)
-        if (reparsing) readMeta[smsId] = ReadMeta(t.cardType.dbName(), assumedKey, SmsParser.packRuleById(r.ruleId)?.verifiedCorrection == true)
+        if (reparsing) readMeta[smsId] = SmsParser.packRuleById(r.ruleId).let { ReadMeta(t.cardType.dbName(), assumedKey, it?.verifiedCorrection == true, it?.repair == true) }
         val card = key?.let { k -> dao.allCards().firstOrNull { it.cardKey == k } }
         val aed = Money.toAedMinor(t.amount, t.currency, rates)
         val amountMinor = Money.toMinor(t.amount)
@@ -1437,8 +1463,10 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
                 fun isAgg(b: String) = b.trim().lowercase() in agg
                 // 2.9.1: an account the app would only have guessed is not a name: the other message must supply it.
                 val myLast4 = if (needsAnswer) null else t.cardLast4
+                val keptApart = undonePartners(dedupKey)
                 val cands = dao.crossSourceCandidates(amountMinor, t.currency, t.type.name, me.receivedAt - w, me.receivedAt + w, if (incomingNotif) 1 else 0, smsId)
                     .filter { o ->
+                        (keptApart.isEmpty() || o.smsId?.let { dao.smsById(it)?.dedupKey } !in keptApart) &&
                         (o.bank.equals(t.bank, ignoreCase = true) || isAgg(o.bank) || isAgg(t.bank)) &&
                             (!needsAnswer || o.cardLast4 != null) &&
                             (o.cardLast4 == null || myLast4 == null || o.cardLast4 == myLast4) &&
@@ -1612,6 +1640,7 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
             is ParseResult.Transaction -> applyTransaction(smsId, dedupKey, r)
             is ParseResult.Statement -> storeStatement(smsId, receivedAt, r.statement, r.ruleId)
             is ParseResult.Ignored -> {
+                if (reparsing && r.repair) repairIgnored += smsId
                 if (!r.store) {
                     // An old SMS that a newer rule now recognises as OTP. During a re-read it is only deleted at the
                     // end, and only if nothing had been read from it (a stored transaction is never deleted by this).
@@ -1636,9 +1665,9 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
 
     /** Saves a statement (read by the app or fixed by you) and marks the message as a statement. */
     private suspend fun storeStatement(smsId: Long, receivedAt: Long, s: ParsedStatement, ruleId: String?): IngestOutcome {
-        val key = canonicalKey(cardKeyOf(s.bank, s.cardLast4))
+        val key = knownKey(cardKeyOf(s.bank, s.cardLast4), s.bank, s.cardLast4, s.cardType)
         ensureCard(key, s.bank, s.cardLast4, s.cardType)
-        if (reparsing) readMeta[smsId] = ReadMeta(s.cardType.dbName(), false, SmsParser.packRuleById(ruleId)?.verifiedCorrection == true)
+        if (reparsing) readMeta[smsId] = ReadMeta(s.cardType.dbName(), false, SmsParser.packRuleById(ruleId)?.verifiedCorrection == true, false)
         dao.insertStatement(
             StatementEntity(
                 smsId = smsId, receivedAt = receivedAt, bank = s.bank, cardLast4 = s.cardLast4, cardKey = key,
@@ -2213,11 +2242,78 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
         t.pairedSmsId?.let { dao.setSmsStatus(it, SmsStatus.DISMISSED) }
     }
 
-    /** 3.0: joins purchases saved twice (Duplicates.clearPairs). Returns how many were joined. */
-    suspend fun mergeClearDuplicates(): Int = 0
+    // ---- 3.0: purchases an older version saved twice. What was joined is kept in Prefs as "state<TAB>SMS key<TAB>notification key".
+
+    private fun savedMerges(state: String): List<Pair<String, String>> =
+        prefs?.duplicateMerges.orEmpty().map { it.split('\t') }.filter { it.size == 3 && it[0] == state }.map { it[1] to it[2] }
+
+    /** Messages you said (Undo) are not the same purchase as this one. */
+    private fun undonePartners(dedupKey: String): Set<String> =
+        savedMerges("undone").mapNotNull { (a, b) -> if (a == dedupKey) b else if (b == dedupKey) a else null }.toSet()
+
+    private suspend fun joinDuplicate(keep: TransactionEntity, drop: TransactionEntity) {
+        val note = drop.smsId ?: return
+        dao.deleteTxn(drop.id)
+        dao.setPaired(keep.id, note)
+        dao.setSmsResult(note, SmsStatus.TRANSACTION, drop.bank, drop.ruleId, "Same transaction as #${keep.id} (merged)")
+    }
+
+    /** Joins purchases saved twice, once from the SMS and once from the app's notification (Duplicates.clearPairs). Returns how many. */
+    suspend fun mergeClearDuplicates(): Int = lock.withLock {
+        val p = prefs ?: return@withLock 0
+        db.withTransaction {
+            val sms = dao.allSms().associateBy { it.id }
+            val rows = dao.allTxns().filter { it.smsId in sms }.associateBy { it.id }
+            val undone = savedMerges("undone").toSet()
+            val items = rows.values.map { t ->
+                val s = sms.getValue(t.smsId!!)
+                com.uaefinancial.tracker.core.Duplicates.Item(
+                    t.id, t.bank, t.cardKey, t.amountMinor, t.currency, t.type, s.receivedAt, s.source == SmsSource.NOTIF, untouched(t, s),
+                )
+            }
+            val done = com.uaefinancial.tracker.core.Duplicates.clearPairs(items).mapNotNull { m ->
+                val keep = rows.getValue(m.keep); val drop = rows.getValue(m.drop)
+                val keys = sms.getValue(keep.smsId!!).dedupKey to sms.getValue(drop.smsId!!).dedupKey
+                // Two real shop names that do not agree are two purchases.
+                val otherShop = realMerchant(keep.merchant) && realMerchant(drop.merchant) && merchantSimilarity(keep.merchant, drop.merchant) < 0.5
+                if (keys in undone || otherShop) null else { joinDuplicate(keep, drop); keys }
+            }
+            if (done.isNotEmpty()) p.duplicateMerges = p.duplicateMerges + done.map { "merged\t${it.first}\t${it.second}" }
+            done.size
+        }
+    }
+
+    /** A re-read rebuilt every row: what [mergeClearDuplicates] joined is joined again. */
+    private suspend fun rejoinDuplicates() {
+        for ((a, b) in savedMerges("merged")) {
+            val found = dao.smsByDedupKeys(listOf(a, b)).associateBy { it.dedupKey }
+            val keep = found[a]?.let { dao.txnsForSmsNow(it.id).singleOrNull() } ?: continue
+            val drop = found[b]?.let { dao.txnsForSmsNow(it.id).singleOrNull() } ?: continue
+            if (keep.pairedSmsId == null && keep.amountMinor == drop.amountMinor && keep.currency == drop.currency && keep.type == drop.type) joinDuplicate(keep, drop)
+        }
+    }
 
     /** Puts back every purchase [mergeClearDuplicates] joined; those are never joined again. */
-    suspend fun undoDuplicateMerges() {}
+    suspend fun undoDuplicateMerges() = lock.withLock {
+        val p = prefs ?: return@withLock
+        val merged = savedMerges("merged")
+        if (merged.isEmpty()) return@withLock
+        ensureLearned()
+        val before = p.duplicateMerges
+        p.duplicateMerges = before.map { it.replaceFirst("merged\t", "undone\t") }.toSet()
+        // As in a re-read: the row comes back where it was (it asks nothing and raises no alert).
+        reparsing = true
+        try {
+            db.withTransaction {
+                val notes = dao.smsByDedupKeys(merged.map { it.second })
+                reparseHadRow = notes.map { it.id }.toSet()
+                for (s in notes) applyParse(s.id, s.dedupKey, SmsParser.parse(s.sender, s.body, s.receivedAt), s.receivedAt, s.bank)
+            }
+        } catch (e: Exception) {
+            p.duplicateMerges = before
+            throw e
+        } finally { reparsing = false; reparseHadRow = emptySet(); readMeta.clear(); repairIgnored.clear(); passTouched.clear() }
+    }
 
     /** Saves the Cards-tab order: [keys] top to bottom. */
     suspend fun setCardOrder(keys: List<String>) = db.withTransaction {

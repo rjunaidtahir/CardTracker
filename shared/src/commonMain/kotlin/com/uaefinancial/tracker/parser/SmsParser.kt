@@ -583,7 +583,7 @@ object SmsParser {
         }?.let {
             return ParseResult.Ignored(cb.bank.name, it.first.label, it.first.store)
         }
-        packIgnoreFor(cb.bank.name, text)?.let { return ParseResult.Ignored(cb.bank.name, it.label, it.store, fromPack = true) }
+        packIgnoreFor(cb.bank.name, text)?.let { return ParseResult.Ignored(cb.bank.name, it.label, it.store, fromPack = true, repair = it.repair) }
         // 2.9.1 (item 11): an amount next to a currency code or sign the app does not know is never hidden: it stays in Needs
         // review with the missing piece named, and the code (public: 3 letters, or the sign's code point) goes in the report.
         val unknownCur = unknownCurrencyIn(text)
@@ -705,7 +705,7 @@ object SmsParser {
             cb.ignore.firstOrNull { it.first.label !in disabledIgnore && it.second.containsMatchIn(text) &&
                 !(BankRules.completedAction.containsMatchIn(text) && it.first.label in BankRules.SOFT_IGNORE_LABELS) }
                 ?.let { return ParseResult.Ignored(cb.bank.name, it.first.label, it.first.store) }
-            packIgnoreFor(cb.bank.name, text)?.let { return ParseResult.Ignored(cb.bank.name, it.label, it.store, fromPack = true) }
+            packIgnoreFor(cb.bank.name, text)?.let { return ParseResult.Ignored(cb.bank.name, it.label, it.store, fromPack = true, repair = it.repair) }
             return null
         }
         val reads = mutableListOf<Pair<WordingRead, String>>()

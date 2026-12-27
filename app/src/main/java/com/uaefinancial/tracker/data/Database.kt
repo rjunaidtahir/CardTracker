@@ -390,6 +390,14 @@ interface AppDao {
     )
     suspend fun countCrossSourceTwins(bank: String, amountMinor: Long, type: String, from: Long, to: Long, incomingNotif: Int): Int
 
+    /** 3.0: rows read from the very same app notification (same event time): the app rewrote its text, it is not a second purchase. */
+    @Query(
+        "SELECT COUNT(*) FROM transactions t JOIN sms s ON (s.id = t.smsId OR s.id = t.pairedSmsId) " +
+            "WHERE t.bank = :bank AND t.amountMinor = :amountMinor AND t.currency = :currency AND t.type = :type " +
+            "AND s.source = 'NOTIF' AND s.sentAt = :sentAt AND s.receivedAt BETWEEN :from AND :to",
+    )
+    suspend fun countSameNotification(bank: String, amountMinor: Long, currency: String, type: String, sentAt: Long, from: Long, to: Long): Int
+
     /** 2.8 (lever crossSourceMerge): rows from the OTHER source (SMS vs notification) that could be the same money; checked in code. */
     @Query(
         "SELECT t.* FROM transactions t JOIN sms s ON s.id = t.smsId " +

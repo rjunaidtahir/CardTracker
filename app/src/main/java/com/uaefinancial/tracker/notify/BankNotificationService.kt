@@ -66,8 +66,10 @@ class BankNotificationService : NotificationListenerService() {
         // One-time codes never reach the work queue.
         val quick = SmsParser.parse(label, body, now)
         if (quick is ParseResult.Ignored && !quick.store) return
+        // The event's own time, which stays the same when the app rewrites its notification (an update is not a second purchase).
+        val sent = n.`when`.takeIf { it > 0 && kotlin.math.abs(sbn.postTime - it) < 24 * 60 * 60 * 1000L } ?: sbn.postTime
         val req = OneTimeWorkRequestBuilder<ProcessSmsWorker>()
-            .setInputData(workDataOf("sender" to label, "body" to body, "receivedAt" to now, "sentAt" to sbn.postTime, "source" to SmsSource.NOTIF))
+            .setInputData(workDataOf("sender" to label, "body" to body, "receivedAt" to now, "sentAt" to sent, "source" to SmsSource.NOTIF))
             .build()
         WorkManager.getInstance(applicationContext).enqueue(req)
     }

@@ -69,14 +69,10 @@ class PairingTest {
     }
 
     @Test fun oneCandidateMergesNeverMoreAndNeverGuesses() {
-        assertEquals(WalletStep.MERGE, Pairing.walletStep(1, certainCard = false))
-        assertEquals(WalletStep.MERGE, Pairing.walletStep(1, certainCard = true))
-        assertEquals(WalletStep.AMBIGUOUS, Pairing.walletStep(2, certainCard = false))
-        assertEquals(WalletStep.AMBIGUOUS, Pairing.walletStep(3, certainCard = true), "several candidates: even a certain card does not file it")
+        assertEquals(WalletStep.MERGE, Pairing.walletStep(1))
+        assertEquals(WalletStep.AMBIGUOUS, Pairing.walletStep(2))
+        assertEquals(WalletStep.AMBIGUOUS, Pairing.walletStep(3))
     }
 
-    @Test fun noCandidateAlwaysWaitsEvenOnACertainCard() {
-        assertEquals(WalletStep.WAIT, Pairing.walletStep(0, certainCard = true))
-        assertEquals(WalletStep.WAIT, Pairing.walletStep(0, certainCard = false))
-    }
+    @Test fun noCandidateAlwaysWaits() = assertEquals(WalletStep.WAIT, Pairing.walletStep(0))
 }

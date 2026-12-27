@@ -74,6 +74,10 @@ class TrackerApp : Application() {
                 runCatching { repo.autoFillCardDays() }
                 if (unfinishedReread) runCatching { repo.reapplyAutoCategories() }
             }
+            // 3.0: purchases an older version saved twice (SMS and app notification) are joined once; Home says so, with Undo.
+            if (!prefs.duplicateCleanupDone) {
+                runCatching { repo.mergeClearDuplicates() }.onSuccess { if (it > 0) prefs.duplicateNotice = it; prefs.duplicateCleanupDone = true }
+            }
             // 22 Nov decision: no unsolicited list of unknown senders. Close what an older build kept, once.
             if (!prefs.unknownCleanupDone) {
                 runCatching { repo.closeWaitingUnknownSenders() }.onSuccess { prefs.unknownCleanupDone = true }

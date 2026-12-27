@@ -9,7 +9,7 @@ import com.uaefinancial.tracker.parser.TxnType
  *  - "Which account?" / "Which card?": a bank reading whose message names no account or card is never filed under an unnamed or a
  *    guessed account. After pairing was tried it asks. A product the message names ("Tabby Card") counts as named.
  *  - Wallet texts are secondary: they never count on their own and never open an account. They join the bank's row when exactly one
- *    row fits; with no row they wait (unless the card digits name one certain card of yours); with several they wait and are never merged.
+ *    row fits; with no row they wait, not counted (3.0: even when their card digits name one of your cards); with several they wait and are never merged.
  */
 object Pairing {
     /** Same money from another source must arrive within this time of the other message. */
@@ -41,16 +41,13 @@ object Pairing {
         MERGE,
         /** More than one fits: nothing is merged and nothing is filed. */
         AMBIGUOUS,
-        /** No bank row, and the card digits name one certain card of yours: file under that card. */
-        FILE_ON_CARD,
-        /** No bank row and no certain card: wait quietly, not counted. */
+        /** No bank row: wait quietly, not counted. */
         WAIT,
     }
 
-    fun walletStep(candidates: Int, certainCard: Boolean): WalletStep = when {
+    fun walletStep(candidates: Int): WalletStep = when {
         candidates == 1 -> WalletStep.MERGE
         candidates > 1 -> WalletStep.AMBIGUOUS
-        certainCard -> WalletStep.FILE_ON_CARD
         else -> WalletStep.WAIT
     }
 

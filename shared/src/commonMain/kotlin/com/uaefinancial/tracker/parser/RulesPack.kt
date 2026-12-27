@@ -311,6 +311,7 @@ object RulesPack {
                     productName = if (m["productName"] == null) null
                     else com.uaefinancial.tracker.core.CardKeys.cleanProduct(m["productName"] as? String) ?: bad("rule $id: bad productName"),
                     verifiedCorrection = bool("verifiedCorrection"),
+                    repair = bool("repair"),
                 )
             }
             PackRule(bank, rule)
@@ -349,7 +350,8 @@ object RulesPack {
             unless?.let { safeRegex(it, "ignore rule $label unless", 3, 200, canaryCheck = false) }
             val minWords = when (val v = m["minWords"]) { null -> 0; is Long -> v.toInt().takeIf { it in 0..20 } ?: bad("ignore rule $label: bad minWords"); else -> bad("ignore rule $label: bad minWords") }
             if (literalWords(pattern) < minWords) bad("ignore rule $label: fewer than $minWords distinctive words")
-            IgnoreRule(label, pattern, bank = bank, unless = unless)
+            val repair = when (val v = m["repair"]) { null -> false; is Boolean -> v; else -> bad("ignore rule $label: bad repair") }
+            IgnoreRule(label, pattern, bank = bank, unless = unless, repair = repair)
         }
     }
 

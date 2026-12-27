@@ -70,6 +70,8 @@ data class Rule(
      * re-read guard, then verified. A rule without it never changes a stored type or direction by itself.
      */
     val verifiedCorrection: Boolean = false,
+    /** 3.0 (`ext.rules`): a re-read may correct the amount, currency or type of a saved entry this rule reads, but only one you never touched. */
+    val repair: Boolean = false,
 ) {
     val namesDestination: Boolean get() = describesDestination ?: pattern.contains("{TO}")
 }
@@ -83,6 +85,8 @@ data class IgnoreRule(
     val bank: String? = null,
     /** 2.8 (`ext.ignore`): when this also matches, the ignore does NOT apply (e.g. a notice that yields to a purchase). */
     val unless: String? = null,
+    /** 3.0 (`ext.ignore`): a re-read may remove a wrong saved entry of a message this hides, but only one you never touched. */
+    val repair: Boolean = false,
 )
 
 data class Bank(
@@ -140,7 +144,7 @@ sealed interface ParseResult {
     data class Transaction(val txn: ParsedTransaction, val ruleId: String, val attributedBank: String? = null, val attributedBy: String? = null) : ParseResult
     data class Statement(val statement: ParsedStatement, val ruleId: String, val attributedBank: String? = null, val attributedBy: String? = null) : ParseResult
     /** [store] = false: don't keep this SMS at all (OTP). [fromPack]: the ignore came from the signed rules file. */
-    data class Ignored(val bank: String, val reason: String, val store: Boolean = true, val fromPack: Boolean = false) : ParseResult
+    data class Ignored(val bank: String, val reason: String, val store: Boolean = true, val fromPack: Boolean = false, val repair: Boolean = false) : ParseResult
     /** [stage] (2.8): why it could not be read ([Stage]); [fieldsRead]: letters of the fields that WERE found (A C D K M T B). */
     data class Failed(
         val bank: String, val reason: String, val stage: String? = null, val fieldsRead: String? = null,
