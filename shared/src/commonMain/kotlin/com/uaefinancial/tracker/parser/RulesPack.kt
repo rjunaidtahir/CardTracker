@@ -179,7 +179,8 @@ object RulesPack {
     data class SendMore(val hashes: Set<String> = emptySet(), val banks: Set<String> = emptySet(), val layoutBanks: Set<String> = emptySet())
 
     sealed class Outcome {
-        data class Ok(val pack: Pack) : Outcome()
+        /** [skipped] (3.0): bad entries left out of a file read with `lenient`, as section and index ("rules[1]"). */
+        data class Ok(val pack: Pack, val skipped: List<String> = emptyList()) : Outcome()
         data class Rejected(val reason: String) : Outcome()
     }
 
@@ -191,7 +192,7 @@ object RulesPack {
      * [legacyOnly] reads the file the way a 2.7 phone does (no `ext`, 2.7 limits): used by tests and the audit to prove
      * that older phones keep accepting a 2.8 file.
      */
-    fun parse(json: String, currentVersion: Int = 0, legacyOnly: Boolean = false): Outcome {
+    fun parse(json: String, currentVersion: Int = 0, legacyOnly: Boolean = false, lenient: Boolean = false): Outcome {
         val maxBytes = if (legacyOnly) Legacy.MAX_BYTES else MAX_BYTES
         if (json.length > maxBytes) return Outcome.Rejected("file too large")
         val root = try { MiniJson.parse(json) } catch (e: MiniJson.JsonError) { return Outcome.Rejected("not valid JSON: ${e.message}") }

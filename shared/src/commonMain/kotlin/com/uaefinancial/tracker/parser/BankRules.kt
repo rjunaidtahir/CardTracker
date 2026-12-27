@@ -690,6 +690,27 @@ object BankRules {
     /** A text that says money has been credited to the customer's account is a real credit even when an offer follows it. */
     val creditedToAccount = Regex("""\b(?:has|have) been credited to your\b""", RegexOption.IGNORE_CASE)
 
+    private val codeWord = Regex("""\b(?:OTP|one[\s-]?time\s+pass(?:word|code)|passcode|PIN|(?:verification|activation|auth(?:entication|ori[sz]ation)?)\s+code)\b""", RegexOption.IGNORE_CASE)
+    private val sharingWarning = Regex("""\b(?:never|do\s+not|don'?t)\s+(?:share|tell|give|disclose|reveal)\b[^.\n]*""", RegexOption.IGNORE_CASE)
+    private val finishedPurchase = Regex("""\bpurchase\s+of\b|\b(?:was|has\s+been)\s+used\s+for\b|\bdebited\b|\bspent\b""", RegexOption.IGNORE_CASE)
+    private val asksForCode = Regex(
+        """\bcode\b|\b(?:use|enter|type|quote|submit)\b|\bto\s+(?:confirm|approve|authori[sz]e|complete|verify|proceed)\b|\b\d{4,8}\s+is\b""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /**
+     * 3.0: a finished purchase whose only mention of a PIN or OTP is a "never share your PIN" footer. A 6 to 8 digit number in
+     * such a message is a shop or reference number, not a code. Anything that could still be a code (a code word outside the
+     * footer, a number inside it, "use" / "enter" / "to confirm") is not one of these, so it is dropped as before.
+     */
+    fun isPurchaseWithCodeWarning(text: String): Boolean {
+        if (!finishedPurchase.containsMatchIn(text)) return false
+        val warnings = sharingWarning.findAll(text).map { it.value }.toList()
+        if (warnings.none { codeWord.containsMatchIn(it) } || warnings.any { w -> Regex("""\d{4,}""").containsMatchIn(w) }) return false
+        val rest = sharingWarning.replace(text, " ")
+        return !codeWord.containsMatchIn(rest) && !asksForCode.containsMatchIn(rest)
+    }
+
     val otpPreCheck = IgnoreRule(
         "OTP",
         """^(?=.*\b(OTP|one[\s-]?time\s+pass(word|code)|verification\s+code|activation\s+code|passcode|PIN|auth(?:entication|ori[sz]ation)?\s+code)\b)(?=.*(\b\d{6,8}\b|\b(is|:)\s*\d{4,8}\b|\b\d{4,8}\s+is\s+(your|the)\b)).*""",

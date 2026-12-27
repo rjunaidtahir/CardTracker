@@ -105,6 +105,13 @@ object CardKeys {
         return compared >= 3 && x.last().isDigit() && y.last().isDigit()
     }
 
-    /** 3.0: the one key in [existing] that is the same account as [last4] printed another way. */
-    fun sameAccount(last4: String, existing: List<String>): String? = null
+    /**
+     * 3.0: the one number in [existing] that is the same account as [last4], where one bank message prints only the last three
+     * digits ("789") and another the masked form ("6XXX789"). Null when none fits or more than one could: never a guess.
+     */
+    fun sameAccount(last4: String, existing: List<String>): String? {
+        fun short(s: String) = s.length == 3 && s.all { it.isDigit() }
+        fun masked(s: String) = s.length > 3 && isDigitForm(s) && s.any { it == 'X' || it == 'x' }
+        return existing.distinct().filter { ((short(last4) && masked(it)) || (masked(last4) && short(it))) && it.takeLast(3) == last4.takeLast(3) }.singleOrNull()
+    }
 }

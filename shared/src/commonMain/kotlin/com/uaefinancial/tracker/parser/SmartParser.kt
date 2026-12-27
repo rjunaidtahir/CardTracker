@@ -39,7 +39,7 @@ object SmartParser {
         val cur = SmsParser.currencyAlternation
         val amt = SmsParser.AMT
         // Not IGNORE_CASE: currency codes are upper case in bank SMS ([currencyAlternation] handles "Dhs").
-        Regex("""(?<![A-Za-z])(?<c1>$cur)\.?\s?(?<a1>-?\s?$amt)|(?<![A-Za-z0-9*•#.,])(?<a2>-?$amt)\s?(?<c2>$cur)(?![A-Za-z])""")
+        Regex("""(?<![A-Za-z])(?<c1>$cur)\.?\s?(?<a1>-?\s?$amt)|(?<![A-Za-z0-9*•#.,])(?<![*•Xx#]-)(?<a2>-?$amt)\s?(?<c2>$cur)(?![A-Za-z])""")
     }
 
     private val availLabel = Regex(
@@ -118,8 +118,8 @@ object SmartParser {
     private val refPatterns = listOf(
         Regex("""(?<![A-Za-z0-9])[X*x•#]{2,}[\s-]?(\d{3,})\b"""),               // XXXX1234, *** 5258, xx3538, XXX810001
         Regex("""\b\d{4,6}[X*x•]{4,}(\d{4})\b"""),                               // 529106******3976
-        Regex("""\b(?:ending(?:\s+(?:with|in))?|ends?\s+with)\s*[:#-]?\s*\(?\s*(?:[X*x•]+\s*)?(\d{4})\)?""", I), // ending 1234, ending with (3976)
-        Regex("""\b(?:card|a/?c|acc(?:oun)?t|account|acct)\.?\s*(?:no\.?|number|num|#)?\s*[:.#-]?\s*(\d{4})\b""", I), // card 3976, A/C 1234
+        Regex("""\b(?:ending(?:\s+(?:with|in))?|ends?\s+with)\s*[:#-]?\s*\(?\s*(?:[X*x•]+\s*)?(\d{4,})\)?""", I), // ending 1234, ending with (3976), ending with 45871234 (the last four)
+        Regex("""\b(?:card|a/?c|acc(?:oun)?t|account|acct)\.?\s*(?:no\.?|number|num|#)?\s*(?:[:#-]|\.{1,3}|\()?\s*(\d{4})\b""", I), // card 3976, A/C 1234
         // Other languages: "terminada en 1234", "final 1234", "se terminant par 1234", "endet auf 1234", "المنتهية بـ 1234"
         Regex(
             """(?:$L(?:final|terminad[ao]\s+(?:en|em)|con\s+terminaci[oó]n|que\s+termina\s+(?:en|em|com)|se\s+terminant\s+par|""" +
@@ -128,7 +128,8 @@ object SmartParser {
                 """\s*[:#-]?\s*\(?\s*(?:[X*x•·]+\s*)?(\d{4})(?!\d)""",
             I,
         ),
-        Regex("""(?<![\d·])·\s?(\d{4})(?!\d)"""), // tarjeta ·1234
+        Regex("""(?<![\d·])·+\s?(\d{4})(?!\d)"""), // tarjeta ·1234, ··1234
+        Regex("""(?<![A-Za-z0-9*])\*(\d{4})(?![\d*#])"""), // *1234 (never a dial code such as *1234#)
     )
 
     private fun refs(text: String): List<Ref> {

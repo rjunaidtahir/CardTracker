@@ -16,7 +16,7 @@ object SmsParser {
      * The apps re-read every stored message once when it changes, so fixes reach messages already in Needs review
      * (and a message a newer rule recognises as an OTP is deleted).
      */
-    const val ENGINE_VERSION: Int = 9
+    const val ENGINE_VERSION: Int = 10
 
     /** UAE time: UTC+4 all year. Zones are passed as minutes ahead of UTC. */
     const val UAE_ZONE: Int = UAE_OFFSET_MINUTES
@@ -96,7 +96,8 @@ object SmsParser {
         "{TOTAL}" to "(?<total>$SAMT)",
         "{MIN}" to "(?<min>$AMT)",
         "{CARDTYPE}" to "(?<cardtype>Credit|Debit)",
-        "{CARD}" to """(?:[X*\d]+\s*)?(?<card>\d{4})\b""",
+        // 3.0: also bullets, middle dots, a dash, two or more dots or a bracket before the digits ("•• 1234", "..1234", "(1234)").
+        "{CARD}" to """(?:[X*•·\d]+\s*|\.{2,}\s*|-|\()?(?<card>\d{4})\b\)?""",
         "{TO}" to """(?:[X*\d]+\s*)?(?<to>\d{4})\b""",
         "{MERCHANT}" to "(?<merchant>.+?)",
         "{CITY}" to """(?:,\s*[^.,]+?)?""",
@@ -299,7 +300,7 @@ object SmsParser {
 
     /** One-time code check on an already-normalized message (English, then other languages on the lower-cased text). */
     private fun otpIn(text: String): Boolean =
-        otpRegex.containsMatchIn(text) || otpCodeRegex.containsMatchIn(text) || otpIntlRegex.containsMatchIn(text.lowercase())
+        (otpRegex.containsMatchIn(text) && !BankRules.isPurchaseWithCodeWarning(text)) || otpCodeRegex.containsMatchIn(text) || otpIntlRegex.containsMatchIn(text.lowercase())
 
     /** True when the message is a one-time code (never stored). */
     fun isOtp(body: String): Boolean = otpIn(normalizeBody(body))
@@ -573,6 +574,7 @@ object SmsParser {
         val done = BankRules.completedAction.containsMatchIn(text)
         cb.ignore.firstOrNull {
             if (it.first.label in disabledIgnore) return@firstOrNull false
+            if (it.first.label == BankRules.otpPreCheck.label && BankRules.isPurchaseWithCodeWarning(text)) return@firstOrNull false
             val hit = it.second.find(text)
             // A bank promotion tacked on AFTER a finished card event ("... Avl Bal AED 500. Learn more www... T&C apply") must not hide the
             // purchase; the advert rule only counts when the message has not already reported a transaction before the promotion.
