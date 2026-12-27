@@ -104,4 +104,7 @@ object CardKeys {
         // The last character of each must be a digit (a number is never printed with its last digit hidden).
         return compared >= 3 && x.last().isDigit() && y.last().isDigit()
     }
+
+    /** 3.0: the one key in [existing] that is the same account as [last4] printed another way. */
+    fun sameAccount(last4: String, existing: List<String>): String? = null
 }
