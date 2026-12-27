@@ -121,6 +121,9 @@ fun shownAmount(minor: Long, currency: String = Home.code): String = if (Home.hi
 /** "1,235": the big figures and tiles, rounded to whole units. */
 fun shownWhole(minor: Long): String = if (Home.hidden) DOTS else wholeFmt.get()!!.format(Money.fromMinor(minor).toJava())
 
+/** [shownWhole], with the code in front when it is not your own currency. */
+fun shownWhole(minor: Long, currency: String): String = if (currency == Home.code) shownWhole(minor) else "$currency ${shownWhole(minor)}"
+
 fun fmtMoney(minor: Long, currency: String = Home.code) = "$currency ${fmtAmount(minor, currency)}"
 
 /** 1,234.56 without a currency (whole numbers for currencies without cents, like JPY or IDR). */

@@ -21,6 +21,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -71,6 +74,17 @@ fun HeaderWash(modifier: Modifier = Modifier, content: @Composable ColumnScope.(
             .padding(start = Gutter, end = Gutter, top = 12.dp, bottom = 16.dp),
         content = content,
     )
+}
+
+/** Keeps the clock and battery readable once a page has scrolled under them. */
+@Composable
+fun Modifier.coverStatusBar(state: androidx.compose.foundation.lazy.LazyListState): Modifier {
+    val height = androidx.compose.foundation.layout.WindowInsets.statusBars.getTop(androidx.compose.ui.platform.LocalDensity.current).toFloat()
+    val color = Ink.bg.copy(alpha = 0.94f)
+    return drawWithContent {
+        drawContent()
+        if (state.canScrollBackward) drawRect(color, size = size.copy(height = height))
+    }
 }
 
 /** Title row: back button (when [onBack] is given), title with a one-line note, and round buttons at the end. */
@@ -206,7 +220,7 @@ fun FilterPill(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
             .clickable(role = Role.Button, onClick = onClick).padding(start = 14.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text, style = MaterialTheme.typography.labelLarge, color = Ink.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        Text(text, style = MaterialTheme.typography.labelLarge, color = Ink.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 200.dp)) // not weight(): inside a sideways-scrolling row that is zero wide
         Icon(Icons.Rounded.KeyboardArrowDown, null, Modifier.size(20.dp), tint = Ink.muted)
     }
 }

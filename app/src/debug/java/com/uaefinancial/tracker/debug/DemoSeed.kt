@@ -17,7 +17,7 @@ import java.util.Locale
 import kotlin.random.Random
 
 /**
- * Debug only. `adb shell am broadcast -n <pkg>/com.uaefinancial.tracker.debug.DemoSeed --es theme midnight --ez seed true`
+ * Debug only. `adb shell am broadcast -n <pkg>/com.uaefinancial.tracker.debug.DemoSeed --es theme neon --ez seed true`
  * Skips onboarding, picks a theme, and (once) feeds made-up bank SMS through the real reading pipeline.
  */
 class DemoSeed : BroadcastReceiver() {

@@ -237,10 +237,13 @@ def screens():
         time.sleep(1.2); shot("demo-" + page.lower().replace(" ", "-"))
         for t in tabs:
             check(tap(t, exact=True, wait=4), f"{page} has {t}"); time.sleep(1); shot("demo-" + page.split()[0].lower() + "-" + t.lower())
-    demo("midnight", "false")
-    time.sleep(2); restart(); shot("dark-home"); down(2); shot("dark-home-2")
+    demo("neon", "false")
+    time.sleep(2); restart(); check(bool(find("Total spent")), "Home in the dark theme"); shot("dark-home"); down(2); shot("dark-home-2")
     tap("Cards", exact=True); time.sleep(1.5); shot("dark-cards")
     tap("Activity", exact=True); time.sleep(1.5); shot("dark-activity")
+    check(bool(find("Everything", exact=True)), "the filter pills in Activity can be read")
+    for page in ["Insights", "Plan", "Appearance"]:
+        restart(); tap("More", exact=True); scroll_to(page); tap(page, exact=True); time.sleep(1.5); shot("dark-" + page.lower())
 
 
 (screens if PART == "screens" else first_run)()

@@ -103,7 +103,7 @@ private fun tiny(minor: Long): String = when {
     Home.hidden -> ""
     minor <= 0 -> ""
     minor >= 1_000_00 -> "%.1fk".format(Locale.ENGLISH, minor / 100_000.0).replace(".0k", "k")
-    else -> (minor / 100).toString()
+    else -> ((minor + 50) / 100).toString()
 }
 
 /** Everything a row needs besides the transaction. */
@@ -158,7 +158,8 @@ fun ActivityScreen(vm: MainViewModel, onSync: () -> Unit, onOpenInsights: () -> 
     var byVisits by rememberSaveable { mutableStateOf(false) }
     var openPlace by remember { mutableStateOf<String?>(null) }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 28.dp)) {
+    val scroll = androidx.compose.foundation.lazy.rememberLazyListState()
+    LazyColumn(Modifier.fillMaxSize().coverStatusBar(scroll), state = scroll, contentPadding = PaddingValues(bottom = 28.dp)) {
         item(key = "top") {
             HeaderWash {
                 TitleRow("Activity") {

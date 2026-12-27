@@ -136,7 +136,8 @@ fun HomeScreen(
     if (arranging) ArrangeHomeSheet(sections, onChange = vm::setHomeSections, onDismiss = { arranging = false })
     if (pickingPeriod) PeriodSheet(period, vm, onDismiss = { pickingPeriod = false })
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val scroll = androidx.compose.foundation.lazy.rememberLazyListState()
+    LazyColumn(Modifier.fillMaxSize().coverStatusBar(scroll), state = scroll, contentPadding = PaddingValues(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item(key = "top") {
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(bottomStart = 34.dp, bottomEnd = 34.dp)).background(Brush.linearGradient(Ink.wash))
@@ -170,7 +171,7 @@ fun HomeScreen(
                 }
             }
         }
-        if (lastSyncAt == null && o.txnCount == 0) item(key = "welcome") {
+        if (o.loaded && lastSyncAt == null && o.txnCount == 0) item(key = "welcome") {
             Panel(Modifier.padding(horizontal = Gutter).fillMaxWidth(), padding = PaddingValues(20.dp)) {
                 Text("Let's fill this page", style = MaterialTheme.typography.titleLarge)
                 Text("Read your bank messages, or type a spend yourself. Everything stays on this phone.", style = MaterialTheme.typography.bodyMedium, color = Ink.muted, modifier = Modifier.padding(top = 4.dp))
@@ -196,7 +197,7 @@ fun HomeScreen(
                 HomeSection.CARDS -> o.byCard.takeIf { it.isNotEmpty() }?.let { _ -> { CardStack(o, cards, summaries, onOpenCard) } }
                 HomeSection.RECURRING -> o.recurring.takeIf { it.isNotEmpty() }?.let { l -> { l.take(3).forEach { Ticket(it) } } }
                 HomeSection.TREND -> o.timeline.takeIf { it.size > 1 && o.spentMinor > 0 }?.let { _ -> { TrendBars(o) } }
-                HomeSection.BUDGETS -> ({ BudgetJars(budgets, names) { onOpenPlan(1) } })
+                HomeSection.BUDGETS -> if (!o.loaded) null else ({ BudgetJars(budgets, names) { onOpenPlan(1) } })
                 HomeSection.LATEST -> o.latest.takeIf { it.isNotEmpty() }?.let { l -> { LatestList(l.take(6), onOpenActivity) } }
                 HomeSection.GOALS -> goals.takeIf { it.isNotEmpty() }?.let { l -> { GoalBars(l) { onOpenPlan(4) } } }
                 HomeSection.FOREIGN -> o.byCurrency.takeIf { it.isNotEmpty() }?.let { l -> { Stamps(l) } }

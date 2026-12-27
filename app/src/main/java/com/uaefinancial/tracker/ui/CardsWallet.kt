@@ -99,7 +99,8 @@ fun CardsWalletScreen(
     val wallet = summaries.sortedByDescending { it.card.countInSpending }
     val pager = rememberPagerState { wallet.size.coerceAtLeast(1) }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val scroll = androidx.compose.foundation.lazy.rememberLazyListState()
+    LazyColumn(Modifier.fillMaxSize().coverStatusBar(scroll), state = scroll, contentPadding = PaddingValues(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item(key = "top") {
             HeaderWash {
                 TitleRow("Cards") {
@@ -227,7 +228,7 @@ private fun Wallet(
                     if (due == null) StatTile("Due", "—", "no statement", Modifier.weight(1f))
                     else StatTile(
                         "Due ${LocalDate.ofEpochDay(due.statement.dueDateEpochDay).format(shortDay)}",
-                        if (word == DueWord.UNKNOWN) "—" else if (!open) "Paid" else if (Home.hidden) shownWhole(0) else fmtAmount(due.status.remainingMinor, due.statement.currency).substringBeforeLast('.'),
+                        if (word == DueWord.UNKNOWN) "—" else if (!open) "Paid" else shownWhole(due.status.remainingMinor, due.statement.currency),
                         when (word) { DueWord.MARKED_PAID -> "marked by you"; DueWord.UNKNOWN -> "old statement"; DueWord.OPEN -> dueIn(due.status.daysLeft); else -> "nothing due" }, Modifier.weight(1f),
                         color = if (open) (if (due.status.daysLeft < 0) Ink.red else Ink.amber) else null, onClick = { onOpen(c.cardKey, 1) },
                     )

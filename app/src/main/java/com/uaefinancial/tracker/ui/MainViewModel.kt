@@ -135,6 +135,8 @@ data class OverviewState(
     val biggest: InsightTxn? = null,
     /** Money that came into your bank accounts (salary, transfers in) in the period. */
     val moneyInMinor: Long = 0,
+    /** False until the first figures are in, so Home does not call itself empty while it is still reading them. */
+    val loaded: Boolean = true,
 )
 
 fun TransactionEntity.txnType(): TxnType = runCatching { TxnType.valueOf(type) }.getOrDefault(TxnType.PURCHASE)
@@ -445,7 +447,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         combine(overviewInputs, recentTxns, excludedCards, dao.cards(), cardFilter) { w, recent, hidden, cardList, picked ->
             overviewOf(w.period, w.txns, recent, hidden, cardList, picked)
         }.flowOn(Dispatchers.Default)
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), OverviewState(Period.of(PeriodKind.MONTH, LocalDate.now(zone))))
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), OverviewState(Period.of(PeriodKind.MONTH, LocalDate.now(zone)), loaded = false))
 
     // ------------------------------------------------------------ usuals, days
     /** Places you go to often (last ~13 months), for one-tap adding. */
