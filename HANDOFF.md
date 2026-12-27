@@ -25,6 +25,17 @@ This repository is public: never add real bank messages, sheet links or keys.
 - **`release/2.9.2-r8`:** draft that turns on R8 for release builds. Not merged, not tested.
 - **3.0:** plan only. No `release/3.0` branch, no code.
 
+## Still to do
+In suggested order:
+1. Owner: approve or change the 3.0 plan.
+2. Check that phones report HSBC cleared on v96.
+3. Rebuild the stuck tracker, then work through the "Messages" tab, biggest groups first.
+4. Owner: decide whether to publish bullet card forms for Wallet alerts. It would turn stored alerts into purchases without a bank SMS to prove them.
+5. Build 3.0 on `release/3.0`, following `docs/fils-3.0-build-plan.md` (16 tasks).
+6. Plan the iPhone work, including signed rules.
+7. Owner: review consent text, privacy policy and Play Data safety form before uploading.
+8. Release checks, closed test, then Play.
+
 ## Known bugs
 Seen in the code (by reading or by an earlier test), not fixed:
 1. Card forms with bullets (`•• 1234`) are not accepted by `{CARD}`. Wallet rules read `*1234` and `XX1234` but not bullets. Probably why many wallet alerts stay unread; not proven on a phone.
