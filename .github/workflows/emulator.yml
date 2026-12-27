@@ -5,7 +5,7 @@ name: Emulator smoke test
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, engine-redesign]
     paths: ['app/**', 'shared/**', '.github/workflows/emulator.yml', '.github/scripts/smoke.py']
 
 permissions:

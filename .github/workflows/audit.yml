@@ -6,8 +6,8 @@ name: Replay audit
 on:
   workflow_dispatch:
   push:
-    branches: ['release/**']
-    paths: ['tools/audit/**', 'rules/pack.json', '.github/workflows/audit.yml', 'app/src/test/java/com/uaefinancial/tracker/qa/AuditReplayTest.kt']
+    branches: ['release/**', engine-redesign]
+    paths: ['shared/src/commonMain/**', 'tools/audit/**', 'rules/pack.json', '.github/workflows/audit.yml', 'app/src/test/java/com/uaefinancial/tracker/qa/AuditReplayTest.kt']
 
 permissions:
   contents: read
