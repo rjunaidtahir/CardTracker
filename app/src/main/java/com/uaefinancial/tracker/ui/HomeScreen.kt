@@ -458,14 +458,14 @@ private fun Cart(fraction: Float, color: Color, modifier: Modifier) {
 private fun TopMerchants(list: List<MerchantTotal>, total: Long, period: Period, onOpen: (String) -> Unit) {
     Panel(Modifier.fillMaxWidth(), padding = PaddingValues(10.dp)) {
         val max = list.first().amountMinor.coerceAtLeast(1)
-        list.forEachIndexed { i, m -> MerchantRow(i + 1, m, total, m.amountMinor.toFloat() / max, Modifier.padding(bottom = 7.dp)) { onOpen(m.name) } }
+        list.forEachIndexed { i, m -> MerchantRow(i + 1, m, total, m.amountMinor.toFloat() / max, Modifier.padding(bottom = 7.dp), compared = list.any { it.changePercent != null }) { onOpen(m.name) } }
         if (list.any { it.changePercent != null }) Text("Arrows compare with ${period.beforeName().let { if (period.kind == PeriodKind.MONTH) period.previous()?.beforeName() ?: it else it }}.", style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(start = 4.dp, bottom = 2.dp))
     }
 }
 
 /** A ranked shop; the pale colour behind it shows its share against the first one. */
 @Composable
-fun MerchantRow(rank: Int, m: MerchantTotal, total: Long, fraction: Float, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun MerchantRow(rank: Int, m: MerchantTotal, total: Long, fraction: Float, modifier: Modifier = Modifier, compared: Boolean = true, onClick: () -> Unit) {
     val c = CategoryStyle.color(m.categoryId)
     val shape = RoundedCornerShape(18.dp)
     Box(modifier.fillMaxWidth().height(IntrinsicSize.Min).clip(shape).background(Ink.surfaceHigh).clickable(role = Role.Button, onClick = onClick)) {
@@ -481,7 +481,8 @@ fun MerchantRow(rank: Int, m: MerchantTotal, total: Long, fraction: Float, modif
             Column(horizontalAlignment = Alignment.End) {
                 Text(shownWhole(m.amountMinor), style = MaterialTheme.typography.titleMedium, maxLines = 1)
                 val p = m.changePercent
-                Text(
+                // With no earlier period to compare with, "new" would be said of every shop.
+                if (compared) Text(
                     when { p == null -> "new"; p > 0 -> "▲ $p%"; p < 0 -> "▼ ${-p}%"; else -> "same" }, style = MaterialTheme.typography.labelMedium,
                     color = when { p == null || p == 0 -> Ink.muted; p > 0 -> Ink.red; else -> Ink.violet },
                 )

@@ -4,10 +4,10 @@ import com.uaefinancial.tracker.parser.TxnType
 import org.junit.Test
 import java.time.LocalDate
 import java.time.YearMonth
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 
 /** 3.0: the figures behind the redesigned screens (core/ScreenFigures.kt). */
 class ScreenFiguresTest {
@@ -80,7 +80,7 @@ class ScreenFiguresTest {
         assertTrue("a switched-off card you pick is shown", CardFilter.shows("A", setOf("A", "B"), hidden = setOf("A")))
         assertFalse(CardFilter.shows("C", setOf("A", "B"), emptySet())); assertFalse(CardFilter.shows(null, setOf("A"), emptySet()))
         assertTrue(CardFilter.shows(null, setOf(CardFilter.TYPED), emptySet()))
-        assertEquals(setOf("A"), CardFilter.toggle(emptySet(), "A")); assertEquals(emptySet(), CardFilter.toggle(setOf("A"), "A"))
+        assertEquals(setOf("A"), CardFilter.toggle(emptySet(), "A")); assertEquals(emptySet<String>(), CardFilter.toggle(setOf("A"), "A"))
     }
 
     // ---- to pay

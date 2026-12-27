@@ -36,7 +36,7 @@ import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.CreditCard
 import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.EventNote
+import androidx.compose.material.icons.automirrored.outlined.EventNote
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
@@ -125,7 +125,7 @@ fun MoreScreen(vm: MainViewModel, reviewCount: Int, versionName: String, onOpen:
             SectionTitle("Your data")
             TileRow {
                 ToneTile(Icons.Outlined.WarningAmber, "Needs review", if (reviewCount == 0) "All clear" else "$reviewCount ${if (reviewCount == 1) "thing" else "things"} waiting", Ink.amber, { onOpen(Route.Review) }, Modifier.weight(1f), reviewCount)
-                ToneTile(Icons.Outlined.EventNote, "Plan", "Budgets, fixed, goals", Ink.violet, { onOpen(Route.Plan(0)) }, Modifier.weight(1f))
+                ToneTile(Icons.AutoMirrored.Outlined.EventNote, "Plan", "Budgets, fixed, goals", Ink.violet, { onOpen(Route.Plan(0)) }, Modifier.weight(1f))
             }
             TileRow {
                 ToneTile(Icons.Outlined.BarChart, "Insights", "Days, months, merchants", Sky, { onOpen(Route.Insights(0)) }, Modifier.weight(1f))

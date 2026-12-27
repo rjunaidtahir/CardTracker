@@ -196,7 +196,7 @@ def back():
     time.sleep(1)
 
 demo("lavender", "true")
-time.sleep(60)
+time.sleep(45)
 restart()
 check(bool(find("Spent", exact=False)), "Home shows what was spent")
 shot("demo-home")
@@ -236,6 +236,7 @@ check("FATAL EXCEPTION" not in log and PKG not in log.split("FATAL")[-1] if "FAT
 if "FATAL" in log:
     print(log[-3000:])
 
+for f in failures[:9]: print("::error::Smoke test: " + f)
 if failures:
     print("\n%d check(s) failed" % len(failures)); sys.exit(1)
 print("\nall checks passed")

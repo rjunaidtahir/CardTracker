@@ -1,34 +1,46 @@
 name: Emulator smoke test
 
-# Installs the debug app on a virtual phone, walks the first run, every tab and the bank-app notification list,
-# and keeps screenshots on the `ci-screens` branch so they can be looked at.
+# Three checks on a virtual phone, side by side: the database tests; a walk through the first run, every screen and the
+# bank-app list (screenshots are kept on the `ci-screens` branch); and an update from the public version with data in it.
 on:
   workflow_dispatch:
   push:
     branches: [main, engine-redesign]
-    paths: ['app/**', 'shared/**', '.github/workflows/emulator.yml', '.github/scripts/smoke.py']
+    paths: ['app/**', 'shared/**', '.github/workflows/emulator.yml', '.github/scripts/*.py']
 
 permissions:
   contents: write
 
 jobs:
-  smoke:
+  phone:
+    name: ${{ matrix.check }}
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [smoke, database, update]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v5
-      - name: Build debug APK
-        run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+      - name: Build
+        run: |
+          chmod +x gradlew
+          if [ "${{ matrix.check }}" = database ]; then ./gradlew assembleDebug assembleDebugAndroidTest --no-daemon; else ./gradlew assembleDebug --no-daemon; fi
+      - name: Build the public version (2.9.1) for the update check
+        if: matrix.check == 'update'
+        run: |
+          git fetch -q --depth 1 origin tag build-701
+          git worktree add -q "$RUNNER_TEMP/old" build-701
+          (cd "$RUNNER_TEMP/old" && chmod +x gradlew && ./gradlew assembleDebug --no-daemon)
+          cp "$RUNNER_TEMP/old/app/build/outputs/apk/debug/app-debug.apk" old.apk
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Run on emulator
-        id: smoke
-        continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -36,20 +48,30 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: |
-            ./gradlew connectedDebugAndroidTest --no-daemon || touch db-tests-failed.flag
-            adb install -r app/build/outputs/apk/debug/app-debug.apk
-            python3 .github/scripts/smoke.py
-            test ! -f db-tests-failed.flag
+          script: bash .github/scripts/phone.sh ${{ matrix.check }}
+      - name: Name the failed database tests
+        if: always() && matrix.check == 'database'
+        run: |
+          python3 - <<'E'
+          import glob, xml.etree.ElementTree as ET
+          ran, bad = 0, []
+          for f in glob.glob("app/build/outputs/androidTest-results/**/*.xml", recursive=True):
+              for c in ET.parse(f).getroot().iter("testcase"):
+                  ran += 1
+                  for x in c.findall("failure") + c.findall("error"):
+                      bad.append(f"{c.get('classname').split('.')[-1]}.{c.get('name')}: {((x.text or x.get('message') or '').strip().splitlines() or [''])[0][:220]}")
+          print(f"::notice::Database tests on the emulator: {ran} ran, {len(bad)} failed")
+          for b in bad[:9]: print("::error::Database test " + b)
+          E
       - name: Keep the database test report
-        if: always()
+        if: always() && matrix.check == 'database'
         uses: actions/upload-artifact@v4
         with:
           name: db-test-report
           path: app/build/reports/androidTests
           if-no-files-found: ignore
       - name: Publish screenshots
-        if: always()
+        if: always() && matrix.check == 'smoke'
         run: |
           if [ -d shots ]; then
             git config user.name "ci"; git config user.email "ci@users.noreply.github.com"
@@ -57,6 +79,3 @@ jobs:
             git checkout --orphan ci-screens && git rm -rf . >/dev/null 2>&1 || true
             cp -r /tmp/s/shots . && git add shots && git commit -qm "Emulator screenshots for ${GITHUB_SHA::7}" && git push -f origin ci-screens
           fi
-      - name: Fail if the smoke test failed
-        if: steps.smoke.outcome != 'success'
-        run: exit 1

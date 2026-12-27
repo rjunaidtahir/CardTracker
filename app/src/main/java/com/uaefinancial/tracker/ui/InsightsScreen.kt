@@ -75,7 +75,7 @@ fun InsightsScreen(
                         2 -> Months(o, vm)
                         3 -> if (o.merchants.isEmpty()) Nothing() else Panel(Modifier.fillMaxWidth(), padding = PaddingValues(10.dp)) {
                             val max = o.merchants.first().amountMinor.coerceAtLeast(1)
-                            o.merchants.take(25).forEachIndexed { i, m -> MerchantRow(i + 1, m, o.spentMinor, m.amountMinor.toFloat() / max, Modifier.padding(bottom = 7.dp)) { onOpenShop(m.name) } }
+                            o.merchants.take(25).forEachIndexed { i, m -> MerchantRow(i + 1, m, o.spentMinor, m.amountMinor.toFloat() / max, Modifier.padding(bottom = 7.dp), compared = o.merchants.any { it.changePercent != null }) { onOpenShop(m.name) } }
                             if (o.merchants.size > 25) Text("The 25 largest of ${o.merchants.size}. Activity, Places lists them all.", style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(4.dp))
                         }
                         4 -> if (o.byCard.isEmpty()) Nothing() else Panel(Modifier.fillMaxWidth()) {

@@ -123,174 +123,175 @@ fun ReviewScreen(vm: MainViewModel, onBack: () -> Unit) {
                 0 -> {
                     if (failed.isEmpty()) item(key = "clear") { EmptyNote("Nothing to fix", "Every bank message was read.") }
                     else item(key = "how") { Muted("Fils wasn't sure what these mean. Tell it what each one was; it can do the same for similar messages. Updates read them again by themselves.") }
-                items(failed, key = { it.id }) { s ->
-                    Panel(Modifier.fillMaxWidth()) {
-                        Text("${s.bank ?: s.sender} · ${fmtDateTime(s.receivedAt)}", style = MaterialTheme.typography.titleSmall)
-                        if (s.ruleId == com.uaefinancial.tracker.data.Repository.SI_RULE && s.note != null) {
-                            Text("⚠ " + s.note, style = MaterialTheme.typography.bodySmall, color = Ink.amber, modifier = Modifier.padding(top = 4.dp))
-                        }
-                        Spacer(Modifier.height(6.dp))
-                        SelectionContainer {
-                            Text(
-                                s.body, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, color = Ink.muted,
-                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp, 18.dp, 18.dp, 4.dp)).background(Ink.surfaceHigh).padding(14.dp),
-                            )
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 4.dp)) {
-                            TextButton(onClick = { fixing = s }) { Text("Fix") }
-                            TextButton(onClick = { notTxn = s }) { Text("Not a transaction") }
-                            TextButton(onClick = { vm.dismiss(s.id) }) { Text("Dismiss", color = Ink.muted) }
-                        }
-                    }
-                }
-                if (walletOnly.isNotEmpty()) {
-                    item {
-                        Panel(Modifier.fillMaxWidth()) {
-                            Text("Wallet only (${walletOnly.size})", style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                "Wallet messages still waiting for the bank's message. They are not counted. If the bank message comes, they join it by themselves.",
-                                style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(top = 4.dp),
-                            )
-                            walletOnly.forEach { w ->
-                                val line by produceState("", w.id) { value = vm.walletLine(w) ?: "" }
-                                Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text(line.ifEmpty { w.bank ?: w.sender }, style = MaterialTheme.typography.bodyMedium)
-                                        Text("${w.bank ?: w.sender} · ${fmtDateTime(w.receivedAt)}", style = MaterialTheme.typography.bodySmall, color = Ink.faint)
-                                    }
-                                    TextButton(onClick = { vm.dismiss(w.id) }) { Text("Hide", color = Ink.muted) }
+                    if (nudge && failed.isNotEmpty()) {
+                        item {
+                            Panel(Modifier.fillMaxWidth()) {
+                                Text("Help Fils read these next time", style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    "${failed.size} message${if (failed.size == 1) "" else "s"} here couldn't be read. If you share just their format (no amounts, names, " +
+                                        "numbers or card digits, never the message itself), Fils can learn them for you and for everyone with the same bank. " +
+                                        "You can turn this off any time in More → Security and backup → Privacy.",
+                                    style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(top = 4.dp),
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 4.dp)) {
+                                    TextButton(onClick = { vm.setShareConsent(true); nudge = false }) { Text("Share formats") }
+                                    TextButton(onClick = { vm.snoozeShareNudge(); nudge = false }) { Text("Not now", color = Ink.muted) }
+                                    TextButton(onClick = { vm.neverShareNudge(); nudge = false }) { Text("Never", color = Ink.muted) }
                                 }
                             }
                         }
                     }
-                }
+                    items(failed, key = { it.id }) { s ->
+                        Panel(Modifier.fillMaxWidth()) {
+                            Text("${s.bank ?: s.sender} · ${fmtDateTime(s.receivedAt)}", style = MaterialTheme.typography.titleSmall)
+                            if (s.ruleId == com.uaefinancial.tracker.data.Repository.SI_RULE && s.note != null) {
+                                Text("⚠ " + s.note, style = MaterialTheme.typography.bodySmall, color = Ink.amber, modifier = Modifier.padding(top = 4.dp))
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            SelectionContainer {
+                                Text(
+                                    s.body, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, color = Ink.muted,
+                                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp, 18.dp, 18.dp, 4.dp)).background(Ink.surfaceHigh).padding(14.dp),
+                                )
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 4.dp)) {
+                                TextButton(onClick = { fixing = s }) { Text("Fix") }
+                                TextButton(onClick = { notTxn = s }) { Text("Not a transaction") }
+                                TextButton(onClick = { vm.dismiss(s.id) }) { Text("Dismiss", color = Ink.muted) }
+                            }
+                        }
+                    }
+                    if (walletOnly.isNotEmpty()) {
+                        item {
+                            Panel(Modifier.fillMaxWidth()) {
+                                Text("Wallet only (${walletOnly.size})", style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    "Wallet messages still waiting for the bank's message. They are not counted. If the bank message comes, they join it by themselves.",
+                                    style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(top = 4.dp),
+                                )
+                                walletOnly.forEach { w ->
+                                    val line by produceState("", w.id) { value = vm.walletLine(w) ?: "" }
+                                    Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(line.ifEmpty { w.bank ?: w.sender }, style = MaterialTheme.typography.bodyMedium)
+                                            Text("${w.bank ?: w.sender} · ${fmtDateTime(w.receivedAt)}", style = MaterialTheme.typography.bodySmall, color = Ink.faint)
+                                        }
+                                        TextButton(onClick = { vm.dismiss(w.id) }) { Text("Hide", color = Ink.muted) }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
                 1 -> {
                     if (held.isEmpty()) item(key = "clear") { EmptyNote("Nothing on hold", "When an update would read a message differently, it waits here for you.") }
-                if (held.isNotEmpty()) {
-                    item {
-                        Panel(Modifier.fillMaxWidth()) {
-                            Text("${held.size} message${if (held.size == 1) "" else "s"} would be read differently", style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                "An update reads these differently from before. Nothing was changed: your current reading is still in use. " +
-                                    "Keep yours, or switch to the new reading.",
-                                style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(top = 4.dp),
-                            )
+                    if (held.isNotEmpty()) {
+                        item {
+                            Panel(Modifier.fillMaxWidth()) {
+                                Text("${held.size} message${if (held.size == 1) "" else "s"} would be read differently", style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    "An update reads these differently from before. Nothing was changed: your current reading is still in use. " +
+                                        "Keep yours, or switch to the new reading.",
+                                    style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(top = 4.dp),
+                                )
+                            }
                         }
-                    }
-                    items(held.size) { i ->
-                        val h = held[i]
-                        Panel(Modifier.fillMaxWidth()) {
-                            Text("Now: ${h.keptSummary}", style = MaterialTheme.typography.bodyMedium)
-                            Text("New reading: ${h.newSummary}", style = MaterialTheme.typography.bodyMedium, color = Ink.muted)
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 4.dp)) {
-                                TextButton(onClick = { vm.keepReading(h.smsId) }) { Text("Keep mine") }
-                                TextButton(onClick = { vm.useNewReading(h.smsId) }) { Text("Use new") }
+                        items(held.size) { i ->
+                            val h = held[i]
+                            Panel(Modifier.fillMaxWidth()) {
+                                Text("Now: ${h.keptSummary}", style = MaterialTheme.typography.bodyMedium)
+                                Text("New reading: ${h.newSummary}", style = MaterialTheme.typography.bodyMedium, color = Ink.muted)
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 4.dp)) {
+                                    TextButton(onClick = { vm.keepReading(h.smsId) }) { Text("Keep mine") }
+                                    TextButton(onClick = { vm.useNewReading(h.smsId) }) { Text("Use new") }
+                                }
                             }
                         }
                     }
-                }
                 }
                 2 -> {
                     if (whichItems.isEmpty() && waiting.size < 2) item(key = "clear") { EmptyNote("Nothing to place", "Money that names no account or card waits here until you choose.") }
-                if (whichItems.isNotEmpty()) {
-                    item {
-                        Panel(Modifier.fillMaxWidth()) {
-                            Text("${whichItems.size} to place on an account", style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                "These messages don't say which account or card. They are not counted anywhere until you choose.",
-                                style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(top = 4.dp),
-                            )
+                    if (whichItems.isNotEmpty()) {
+                        item {
+                            Panel(Modifier.fillMaxWidth()) {
+                                Text("${whichItems.size} to place on an account", style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    "These messages don't say which account or card. They are not counted anywhere until you choose.",
+                                    style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(top = 4.dp),
+                                )
+                            }
                         }
+                        items(whichItems, key = { "which-" + it.id }) { s -> WhichAccountPanel(vm, s, onIgnore = { notTxn = s }) }
                     }
-                    items(whichItems, key = { "which-" + it.id }) { s -> WhichAccountPanel(vm, s, onIgnore = { notTxn = s }) }
-                }
-                if (waiting.size > 1) {
-                    item {
-                        Panel(Modifier.fillMaxWidth()) {
-                            Text("${waiting.size} transfers waiting for an account", style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                "These standing-instruction messages don't say which account the money left, and the balances don't settle it. " +
-                                    "If you know it was one account, count them all there in one tap. Each becomes a transfer out (not spending).",
-                                style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(top = 4.dp),
-                            )
-                            val banks = waiting.map { it.bank ?: it.sender }.distinct()
-                            accountsByBank.filter { it.bank in banks }.forEach { c ->
-                                val n = waiting.count { (it.bank ?: it.sender) == c.bank }
-                                TextButton(onClick = { vm.countWaitingStandingOn(c.cardKey) }) {
-                                    Text("Count all $n on ${c.nickname?.takeIf { it.isNotBlank() } ?: (c.bank + " ·" + (c.last4 ?: "????"))}")
+                    if (waiting.size > 1) {
+                        item {
+                            Panel(Modifier.fillMaxWidth()) {
+                                Text("${waiting.size} transfers waiting for an account", style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    "These standing-instruction messages don't say which account the money left, and the balances don't settle it. " +
+                                        "If you know it was one account, count them all there in one tap. Each becomes a transfer out (not spending).",
+                                    style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(top = 4.dp),
+                                )
+                                val banks = waiting.map { it.bank ?: it.sender }.distinct()
+                                accountsByBank.filter { it.bank in banks }.forEach { c ->
+                                    val n = waiting.count { (it.bank ?: it.sender) == c.bank }
+                                    TextButton(onClick = { vm.countWaitingStandingOn(c.cardKey) }) {
+                                        Text("Count all $n on ${c.nickname?.takeIf { it.isNotBlank() } ?: (c.bank + " ·" + (c.last4 ?: "????"))}")
+                                    }
                                 }
                             }
                         }
                     }
-                }
                 }
                 else -> {
-                if (unknown.isNotEmpty()) {
-                    item {
-                        Panel(Modifier.fillMaxWidth()) {
-                            Text("${unknown.size} message${if (unknown.size == 1) "" else "s"} from senders Fils doesn't know", style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                "These read like a bank transaction but come from a sender that isn't one of your banks yet. Nothing here is counted. " +
-                                    "If a sender is your bank, tap \"These are from my bank\" and Fils will read its messages. They stay here until you decide.",
-                                style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(top = 4.dp),
-                            )
-                        }
-                    }
-                    items(unknownGroups.size) { gi ->
-                        val msgs = unknownGroups[gi]
-                        val first = msgs.first()
-                        Panel(Modifier.fillMaxWidth()) {
-                            Text("${first.sender} · ${msgs.size} message${if (msgs.size == 1) "" else "s"}", style = MaterialTheme.typography.titleSmall)
-                            msgs.take(3).forEach { m ->
-                                Spacer(Modifier.height(6.dp))
+                    if (unknown.isNotEmpty()) {
+                        item {
+                            Panel(Modifier.fillMaxWidth()) {
+                                Text("${unknown.size} message${if (unknown.size == 1) "" else "s"} from senders Fils doesn't know", style = MaterialTheme.typography.titleMedium)
                                 Text(
-                                    if (m.kind == "RECOGNISABLE") "Looks like a transaction: ${m.reading ?: "amount found"}" else "Unfamiliar format (has an amount)",
-                                    style = MaterialTheme.typography.bodySmall, color = Ink.amber,
+                                    "These read like a bank transaction but come from a sender that isn't one of your banks yet. Nothing here is counted. " +
+                                        "If a sender is your bank, tap \"These are from my bank\" and Fils will read its messages. They stay here until you decide.",
+                                    style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(top = 4.dp),
                                 )
-                                SelectionContainer {
-                                    Text(m.body, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, color = Ink.muted)
-                                }
-                                TextButton(onClick = { vm.dismissUnknown(m.id) }) { Text("Not financial", color = Ink.muted) }
                             }
-                            if (msgs.size > 3) Text("+ ${msgs.size - 3} more from this sender", style = MaterialTheme.typography.bodySmall, color = Ink.faint)
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 4.dp)) {
-                                TextButton(onClick = { vm.acceptUnknownSender(first.sender, first.body) }) { Text("These are from my bank") }
-                                TextButton(onClick = { vm.hideUnknownSender(first.sender) }) { Text("Hide this sender", color = Ink.muted) }
+                        }
+                        items(unknownGroups.size) { gi ->
+                            val msgs = unknownGroups[gi]
+                            val first = msgs.first()
+                            Panel(Modifier.fillMaxWidth()) {
+                                Text("${first.sender} · ${msgs.size} message${if (msgs.size == 1) "" else "s"}", style = MaterialTheme.typography.titleSmall)
+                                msgs.take(3).forEach { m ->
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(
+                                        if (m.kind == "RECOGNISABLE") "Looks like a transaction: ${m.reading ?: "amount found"}" else "Unfamiliar format (has an amount)",
+                                        style = MaterialTheme.typography.bodySmall, color = Ink.amber,
+                                    )
+                                    SelectionContainer {
+                                        Text(m.body, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, color = Ink.muted)
+                                    }
+                                    TextButton(onClick = { vm.dismissUnknown(m.id) }) { Text("Not financial", color = Ink.muted) }
+                                }
+                                if (msgs.size > 3) Text("+ ${msgs.size - 3} more from this sender", style = MaterialTheme.typography.bodySmall, color = Ink.faint)
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 4.dp)) {
+                                    TextButton(onClick = { vm.acceptUnknownSender(first.sender, first.body) }) { Text("These are from my bank") }
+                                    TextButton(onClick = { vm.hideUnknownSender(first.sender) }) { Text("Hide this sender", color = Ink.muted) }
+                                }
                             }
                         }
                     }
-                }
-                item {
-                    Panel(Modifier.fillMaxWidth()) {
-                        Text("Is one of your banks missing?", style = MaterialTheme.typography.titleSmall)
-                        Text("Choose any sender from your messages and tell Fils it is your bank. Its messages are then read like any other bank.", style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(top = 4.dp))
-                        TextButton(onClick = { pickingBank = true }) { Text("Choose a bank from my messages") }
-                    }
-                }
-                if (nudge && failed.isNotEmpty()) {
                     item {
                         Panel(Modifier.fillMaxWidth()) {
-                            Text("Help Fils read these next time", style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                "${failed.size} message${if (failed.size == 1) "" else "s"} here couldn't be read. If you share just their format (no amounts, names, " +
-                                    "numbers or card digits, never the message itself), Fils can learn them for you and for everyone with the same bank. " +
-                                    "You can turn this off any time in More → Security and backup → Privacy.",
-                                style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(top = 4.dp),
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 4.dp)) {
-                                TextButton(onClick = { vm.setShareConsent(true); nudge = false }) { Text("Share formats") }
-                                TextButton(onClick = { vm.snoozeShareNudge(); nudge = false }) { Text("Not now", color = Ink.muted) }
-                                TextButton(onClick = { vm.neverShareNudge(); nudge = false }) { Text("Never", color = Ink.muted) }
-                            }
+                            Text("Is one of your banks missing?", style = MaterialTheme.typography.titleSmall)
+                            Text("Choose any sender from your messages and tell Fils it is your bank. Its messages are then read like any other bank.", style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(top = 4.dp))
+                            TextButton(onClick = { pickingBank = true }) { Text("Choose a bank from my messages") }
                         }
                     }
-                }
                 }
             }
         }
     }
 }
+
 
 /** 2.9.1 "Which account?" / "Which card?": amount, direction, date and bank; your accounts at that bank; one tap to answer. */
 @OptIn(ExperimentalLayoutApi::class)
