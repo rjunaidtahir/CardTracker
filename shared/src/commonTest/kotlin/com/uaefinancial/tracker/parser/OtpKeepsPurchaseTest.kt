@@ -32,6 +32,7 @@ class OtpKeepsPurchaseTest {
             "482913. Purchase of AED 60.00 with card ending 1234 at STORE. Never share your PIN",
             "Purchase of AED 60.00 with card ending 1234 at STORE: 482913. Never share your OTP",
             "Dear customer, 482913 for purchase of AED 60.00 with card ending 1234. Never share your OTP",
+            "Dear customer: 482913. Purchase of AED 60.00 with card ending 1234 at STORE. Never share your PIN",
             "Your card 1234 was used for AED 60.00? Enter 123456 to confirm. Do not share your PIN",
         )) {
             val r = SmsParser.parse("DIB", text, at)
