@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.IosShare
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -81,7 +82,7 @@ fun SettingSwitchRow(title: String, subtitle: String, checked: Boolean, onChange
 // ================================================================ Needs review
 
 @Composable
-fun ReviewScreen(vm: MainViewModel, onBack: () -> Unit) {
+fun ReviewScreen(vm: MainViewModel, onBack: () -> Unit, onShare: () -> Unit) {
     val failedAll by vm.failedSms.collectAsStateWithLifecycle()
     // 2.9.1: money that names no account or card waits here as "Which account?" (not an unread message).
     val whichItems = remember(failedAll) { failedAll.filter { it.note?.startsWith(com.uaefinancial.tracker.data.Repository.WHICH_PREFIX) == true } }
@@ -109,7 +110,9 @@ fun ReviewScreen(vm: MainViewModel, onBack: () -> Unit) {
     // Opens on the first page that has something waiting; after that it stays where you put it.
     var tab by rememberSaveable { mutableStateOf(-1) }
     val at = if (tab >= 0) tab else counted.indexOfFirst { it > 0 }.coerceAtLeast(0)
-    SubPage("Needs review", if (open == 0) "All clear. Nothing waiting." else "$open quick ${if (open == 1) "check" else "checks"} for you.", onBack) {
+    SubPage("Needs review", if (open == 0) "All clear. Nothing waiting." else "$open quick ${if (open == 1) "check" else "checks"} for you.", onBack, actions = {
+        if (failed.isNotEmpty()) RoundButton(Icons.Outlined.IosShare, "Share the messages Fils couldn't read", onShare)
+    }) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = Gutter, end = Gutter, top = 12.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item(key = "counts") {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

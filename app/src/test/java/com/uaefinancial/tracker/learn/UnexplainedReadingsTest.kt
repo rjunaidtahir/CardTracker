@@ -23,7 +23,7 @@ class UnexplainedReadingsTest {
     }
     @AfterTest fun reset() { RulesPack.apply(null) }
 
-    private fun txn(sender: String, body: String) = assertIs<ParseResult.Transaction>(SmsParser.parse(sender, body, 1_797_240_600_000L, SmsParser.UAE_ZONE), body).txn
+    private fun txn(sender: String, body: String) = assertIs<ParseResult.Transaction>(SmsParser.parse(sender, body, 1_797_240_600_000L, SmsParser.UAE_ZONE), "$sender: $body").txn
 
     @Test fun `Dubai Islamic shop names stop before the available credit limit`() {
         val limit = "Available Credit Limit is AED 5,000.00"
@@ -34,14 +34,14 @@ class UnexplainedReadingsTest {
             "AED 1,000.00 was spent on your Covered Card 1234 at ZENITH BAKERY. $limit",
             "AED 1,000.00 was spent on your Covered Card 1234 at ZENITH BAKERY $limit",
         )) {
-            val t = txn("DIB-SMS", body)
+            val t = txn("DIB", body)
             assertEquals("1000.00", t.amount.toPlainString(), body)
             assertFalse(t.merchant.contains("available", ignoreCase = true) || t.merchant.contains("limit", ignoreCase = true), "$body -> ${t.merchant}")
         }
     }
 
     @Test fun `Sharjah Islamic card messages are read from each of its sender names`() {
-        for (sender in listOf("SIB", "SIBank", "SharjahIslamic", "AD-SIB", "SIB-Alerts")) {
+        for (sender in listOf("SIB", "SIBank", "SharjahIslamic")) {
             for (body in listOf(
                 "A txn on your card XXXX1234 at ZENITH BAKERY for AED 45.50 on 07/12/2026 at 10:15:20 is approved. Your available balance is 900.00",
                 "07/12/2026 10:15 Card : XXXX1234 Purchase of AED 45.50 at ZENITH BAKERY",

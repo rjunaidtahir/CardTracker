@@ -163,5 +163,13 @@ object Usuals {
 /** How long you have to pay for something bought today, from a card's statement day and due day. */
 object BillingDays {
     /** Days until the due date of the statement a purchase on [today] lands on; null when a day isn't known. */
-    fun toPay(statementDay: Int?, dueDay: Int?, today: LocalDate): Long? = null
+    fun toPay(statementDay: Int?, dueDay: Int?, today: LocalDate): Long? {
+        if (statementDay !in 1..31 || dueDay !in 1..31) return null
+        val onDay = { m: YearMonth, day: Int -> m.atDay(minOf(day, m.lengthOfMonth())) }
+        val month = YearMonth.from(today)
+        val statement = onDay(month, statementDay!!).let { if (it < today) onDay(month.plusMonths(1), statementDay) else it }
+        val after = YearMonth.from(statement)
+        val due = onDay(after, dueDay!!).let { if (it <= statement) onDay(after.plusMonths(1), dueDay) else it }
+        return ChronoUnit.DAYS.between(today, due)
+    }
 }

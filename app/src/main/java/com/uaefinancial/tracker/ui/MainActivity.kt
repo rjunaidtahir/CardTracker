@@ -55,6 +55,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -62,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 
 /** FragmentActivity (a ComponentActivity) because BiometricPrompt needs one. */
 class MainActivity : FragmentActivity() {
@@ -200,6 +202,7 @@ fun AppRoot(vm: MainViewModel, biometricAvailable: Boolean) {
     }
 
     // Reports: PDF or CSV for the selected period.
+    val scope = rememberCoroutineScope()
     var showReport by remember { mutableStateOf(false) }
     val pdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         if (uri != null) vm.exportReport(uri, pdf = true)
@@ -406,7 +409,14 @@ fun AppRoot(vm: MainViewModel, biometricAvailable: Boolean) {
                 Route.Practise -> PractiseScreen(vm, onBack, onHome = { nav.selectTab(Tab.HOME) })
                 Route.Stories -> StoriesScreen { vm.setStoriesSeen(true); nav.selectTab(Tab.HOME) }
                 is Route.StatementCheck -> SubPage("Check a statement", "Add what is missing.", onBack) { StatementCheckScreen(vm) }
-                Route.Review -> ReviewScreen(vm, onBack)
+                Route.Review -> ReviewScreen(vm, onBack, onShare = {
+                    scope.launch {
+                        val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+                            .putExtra(Intent.EXTRA_SUBJECT, "Bank SMS Fils couldn't read")
+                            .putExtra(Intent.EXTRA_TEXT, vm.reviewExportText())
+                        ctx.startActivity(Intent.createChooser(send, "Share messages (check them first: they include amounts)"))
+                    }
+                })
                 Route.Senders -> SubPage("Bank senders", "Which messages are from your banks.", onBack) { SendersScreen(vm, onScan = { withSms { vm.scanSenders() } }) }
                 Route.Help -> SubPage("Help and questions", "How can we help?", onBack) { HelpScreen() }
                 Route.Feedback -> SubPage("Share feedback", "Tell us what would make Fils better.", onBack) { FeedbackScreen() }

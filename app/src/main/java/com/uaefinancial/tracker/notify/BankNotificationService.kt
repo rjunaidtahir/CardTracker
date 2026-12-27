@@ -105,7 +105,8 @@ object NotifApps {
     fun looksLikeBank(pkg: String, label: String): Boolean = bankish.containsMatchIn(label) || bankish.containsMatchIn(pkg)
 
     /** The bank an app belongs to, when Fils knows it (from the rules file or the app's name); null = ask. */
-    fun bankFor(pkg: String, label: String): String? = null
+    fun bankFor(pkg: String, label: String): String? =
+        com.uaefinancial.tracker.parser.RulesPack.notificationBankFor(pkg, "")?.bank ?: com.uaefinancial.tracker.parser.SmsParser.anyBankFor(label)?.name
 
     fun noteSeen(prefs: Prefs, pkg: String, label: String) {
         val seen = prefs.seenNotifApps
