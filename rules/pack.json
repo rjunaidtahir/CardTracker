@@ -1,5 +1,5 @@
 {
-  "version": 94,
+  "version": 95,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -1521,7 +1521,8 @@
         "EVERESTSTAR",
         "WHSMITH",
         "STOCKMANN",
-        "HARVEY NICHOLS"
+        "HARVEY NICHOLS",
+        "RIVOLI"
       ]
     },
     {

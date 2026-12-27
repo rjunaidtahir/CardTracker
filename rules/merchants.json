@@ -1,5 +1,5 @@
 {
-  "lastTimestamp": "12/26/2026 8:19:22",
+  "lastTimestamp": "12/27/2026 8:37:14",
   "examples": [
     {
       "name": "SUNRISE CITY SPMKT OUD",
@@ -2140,6 +2140,10 @@
     {
       "name": "TOURIST AL MADEENA SPM",
       "category": "Groceries"
+    },
+    {
+      "name": "RIVOLI",
+      "category": "Shopping"
     }
   ],
   "skipped": [
@@ -2676,6 +2680,9 @@
     "KHANSAHEB INVESTMENT",
     "DUBAI MOE WOMEN",
     "LIME TXT FASHION TRADING",
-    "ZIINA"
+    "ZIINA",
+    "BIN*NCE*AED",
+    "R AND B SHARJAH CITY C",
+    "PADMA SERVICES"
   ]
 }
