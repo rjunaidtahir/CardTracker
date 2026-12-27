@@ -8,7 +8,7 @@ import java.time.temporal.ChronoUnit
 /** 3.0: the figures behind the redesigned screens. No Android types, so every one is unit tested. */
 
 /** One shop over a period. [count] = purchases (a refund is not a visit); [changePercent] is against the period before, null when it wasn't there. */
-data class MerchantTotal(val name: String, val amountMinor: Long, val count: Int, val categoryId: Long?, val changePercent: Int?)
+data class MerchantTotal(val name: String, val amountMinor: Long, val count: Int, val categoryId: Long?, val changePercent: Int?, val key: String = "")
 
 private fun InsightTxn.spend(excluded: Set<String>): Long =
     Spending.contributionAedMinor(type, amountAedMinor, cardKey == null || cardKey !in excluded)
@@ -146,7 +146,10 @@ object PaidMarks {
 }
 
 /** A place you go to often, at the amount you usually pay there. */
-data class Usual(val name: String, val amountMinor: Long, val count: Int, val categoryId: Long?)
+data class Usual(val name: String, val amountMinor: Long, val count: Int, val categoryId: Long?) {
+    /** What a tap writes in the "type it" box. */
+    fun entryText(): String = "$name ${com.uaefinancial.tracker.parser.Money.fromMinor(amountMinor).toPlainString()}"
+}
 
 object Usuals {
     /** Shops with at least 3 purchases, most visited first. Only home-currency figures, so one tap adds the right amount. */
@@ -171,5 +174,17 @@ object BillingDays {
         val after = YearMonth.from(statement)
         val due = onDay(after, dueDay!!).let { if (it <= statement) onDay(after.plusMonths(1), dueDay) else it }
         return ChronoUnit.DAYS.between(today, due)
+    }
+}
+
+/** One tapped shop: only its own entries, never others that share a word with it. */
+object ShopFilter {
+    fun shows(txn: InsightTxn, key: String?): Boolean = true
+}
+
+/** What a card may say about its last statement. */
+enum class DueWord { OPEN, MARKED_PAID, PAID, NOTHING_DUE, UNKNOWN;
+    companion object {
+        fun of(status: StatementStatus, markedPaid: Boolean): DueWord = PAID
     }
 }

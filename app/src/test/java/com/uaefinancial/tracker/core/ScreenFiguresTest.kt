@@ -133,4 +133,28 @@ class ScreenFiguresTest {
         assertEquals(null, BillingDays.toPay(23, null, LocalDate.of(2026, 12, 12)))
         assertEquals(null, BillingDays.toPay(0, 40, LocalDate.of(2026, 12, 12)))
     }
+
+    // ---- found by the 3.0 review
+    @Test fun `a tapped usual fills in its own price even when the name starts with a number`() {
+        for (name in listOf("7 ELEVEN", "1004 GOURMET", "BURGER 28")) {
+            val e = com.uaefinancial.tracker.parser.ManualEntryParser.parse(Usual(name, 1_250, 3, null).entryText())!!
+            assertEquals(name, "12.50", e.amount.toPlainString())
+            assertEquals(name, e.description.uppercase())
+        }
+    }
+
+    @Test fun `a tapped shop shows only that shop`() {
+        val shop = t(today, 5_000, "Al Maya Market")
+        assertEquals("AL MAYA MARKET", Merchants.of(listOf(shop), emptyList(), emptySet()).single().key)
+        assertTrue(ShopFilter.shows(shop, "AL MAYA MARKET")); assertTrue(ShopFilter.shows(shop, null))
+        assertFalse(ShopFilter.shows(t(today, 5_000, "Al Safeer Market"), "AL MAYA MARKET"))
+    }
+
+    @Test fun `a card says paid only when that is known`() {
+        fun s(state: DueState, days: Long) = StatementStatus(state, 0, 300_000, days)
+        assertEquals("an old unpaid statement can no longer be judged", DueWord.UNKNOWN, DueWord.of(s(DueState.OVERDUE, -60), false))
+        assertEquals(DueWord.OPEN, DueWord.of(s(DueState.UNPAID, 5), false)); assertEquals(DueWord.OPEN, DueWord.of(s(DueState.OVERDUE, -10), false))
+        assertEquals(DueWord.MARKED_PAID, DueWord.of(s(DueState.UNPAID, 5), true))
+        assertEquals(DueWord.PAID, DueWord.of(s(DueState.PAID, -60), false)); assertEquals(DueWord.NOTHING_DUE, DueWord.of(s(DueState.NOTHING_DUE, 5), false))
+    }
 }

@@ -134,7 +134,11 @@ assertEquals("•• 9999", ReportFields.accountForm("card •• 1234 used"))
 - Emirates Islamic rows held because the totals check rolled back (16 Dec).
 - HSBC Global Money Account: reads in test, phones say no card.
 - Sharjah Islamic card messages: read in test, reported unread (note of 27 Nov).
-- [ ] One failing test each. Fix what fails. What cannot be reproduced is written down with the `af=` detail to wait for.
+- [x] Tried on 27 Dec (`UnexplainedReadingsTest`, invented messages, shipped rules file v96):
+  - DIB: the shop name stops before "Available Credit Limit" in five wordings. Not reproduced. `DIB-SMS` is in the rules file without `track`, so its messages are read only after the owner of the phone adds the sender.
+  - Sharjah Islamic: both card wordings are read from all three known sender names. Not reproduced. Next: the sender name in the reports.
+  - HSBC Global Money Account: the message names no account digits, so "no card" is right. Fils asks "Which account?" and does not guess.
+  - Emirates Islamic: a hold after the totals check rolled back is what the guard is built to do (`KeyGuard291DbTest`). No wrong reading found. Next: the `held:` reason in the reports.
 
 ## Part D: Tour and release
 
