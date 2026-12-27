@@ -693,6 +693,8 @@ object BankRules {
     private val codeWord = Regex("""\b(?:OTP|one[\s-]?time\s+pass(?:word|code)|passcode|PIN|(?:verification|activation|auth(?:entication|ori[sz]ation)?)\s+code)\b""", RegexOption.IGNORE_CASE)
     private val sharingWarning = Regex("""\b(?:never|do\s+not|don'?t)\s+(?:share|tell|give|disclose|reveal)\b[^.\n]*""", RegexOption.IGNORE_CASE)
     private val finishedPurchase = Regex("""\bpurchase\s+of\b|\b(?:was|has\s+been)\s+used\s+for\b|\bdebited\b|\bspent\b""", RegexOption.IGNORE_CASE)
+    /** A bare number that starts the message, follows a greeting or a colon, or is "for" something: how banks print a code. */
+    private val standsAsCode = Regex("""^\W*\d{4,8}\b|^[^.\d]{0,40},\s*\d{4,8}\b|:\s*\d{4,8}\b|\b\d{4,8}\s+for\b""", RegexOption.IGNORE_CASE)
     private val asksForCode = Regex(
         """\bcode\b|\b(?:use|enter|type|quote|submit)\b|\bto\s+(?:confirm|approve|authori[sz]e|complete|verify|proceed)\b|\b\d{4,8}\s+is\b""",
         RegexOption.IGNORE_CASE,
@@ -704,7 +706,7 @@ object BankRules {
      * footer, a number inside it, "use" / "enter" / "to confirm") is not one of these, so it is dropped as before.
      */
     fun isPurchaseWithCodeWarning(text: String): Boolean {
-        if (!finishedPurchase.containsMatchIn(text)) return false
+        if (!finishedPurchase.containsMatchIn(text) || standsAsCode.containsMatchIn(text)) return false
         val warnings = sharingWarning.findAll(text).map { it.value }.toList()
         if (warnings.none { codeWord.containsMatchIn(it) } || warnings.any { w -> Regex("""\d{4,}""").containsMatchIn(w) }) return false
         val rest = sharingWarning.replace(text, " ")

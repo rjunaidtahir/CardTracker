@@ -310,7 +310,7 @@ private fun WhichAccountPanel(vm: MainViewModel, sms: SmsEntity, onIgnore: () ->
         Text(sms.note ?: "Which account?", style = MaterialTheme.typography.titleSmall)
         if (i != null) {
             Text(
-                (if (i.moneyIn) "Money in " else "Money out ") + fmtMoney(i.amountMinor, i.currency) + " · ${i.bank} · ${fmtDateTime(i.receivedAt)}",
+                (if (i.moneyIn) "Money in " else "Money out ") + shown(i.amountMinor, i.currency) + " · ${i.bank} · ${fmtDateTime(i.receivedAt)}",
                 style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp),
             )
             val chosen = pick ?: i.suggestedKey

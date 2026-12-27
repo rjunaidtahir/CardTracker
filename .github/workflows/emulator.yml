@@ -1,7 +1,7 @@
 name: Emulator smoke test
 
-# Three checks on a virtual phone, side by side: the database tests; a walk through the first run, every screen and the
-# bank-app list (screenshots are kept on the `ci-screens` branch); and an update from the public version with data in it.
+# Four checks on a virtual phone, side by side: the database tests; a walk through the first run and the bank-app
+# list, and one through every screen (screenshots on the `ci-screens` and `ci-screens-demo` branches); and an update from the public version with data in it.
 on:
   workflow_dispatch:
   push:
@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        check: [smoke, database, update]
+        check: [smoke, screens, database, update]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
@@ -71,11 +71,12 @@ jobs:
           path: app/build/reports/androidTests
           if-no-files-found: ignore
       - name: Publish screenshots
-        if: always() && matrix.check == 'smoke'
+        if: always() && (matrix.check == 'smoke' || matrix.check == 'screens')
         run: |
           if [ -d shots ]; then
             git config user.name "ci"; git config user.email "ci@users.noreply.github.com"
             mkdir -p /tmp/s && cp -r shots /tmp/s/
-            git checkout --orphan ci-screens && git rm -rf . >/dev/null 2>&1 || true
-            cp -r /tmp/s/shots . && git add shots && git commit -qm "Emulator screenshots for ${GITHUB_SHA::7}" && git push -f origin ci-screens
+            B=$([ "${{ matrix.check }}" = smoke ] && echo ci-screens || echo ci-screens-demo)
+            git checkout --orphan "$B" && git rm -rf . >/dev/null 2>&1 || true
+            cp -r /tmp/s/shots . && git add shots && git commit -qm "Emulator screenshots for ${GITHUB_SHA::7}" && git push -f origin "$B"
           fi

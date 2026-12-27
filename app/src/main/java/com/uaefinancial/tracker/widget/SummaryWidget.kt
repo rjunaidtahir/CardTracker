@@ -55,6 +55,7 @@ class SummaryWidget : AppWidgetProvider() {
             val spend = spendingTotal(dao.txnsSince(from).filter { it.timestamp < to }, excluded)
             val next = app.cardDues.currentDues().filter { it.card.countInSpending }
                 .filter { (it.status.state == DueState.UNPAID || it.status.state == DueState.MIN_PAID) && it.status.daysLeft >= 0 }
+                .filterNot { com.uaefinancial.tracker.core.PaidMarks.has(app.prefs.paidMarks, it.card.cardKey, it.statement.dueDateEpochDay) }
                 .minByOrNull { it.status.daysLeft }
             val dueText = next?.let {
                 "${it.label}: ${fmtMoney(it.status.remainingMinor, it.statement.currency)} due ${fmtEpochDay(it.statement.dueDateEpochDay)}"

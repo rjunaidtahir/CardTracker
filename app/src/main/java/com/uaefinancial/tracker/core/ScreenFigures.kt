@@ -24,7 +24,7 @@ object Merchants {
             if (total <= 0) return@mapNotNull null
             val was = earlier[key] ?: 0L
             MerchantTotal(
-                name = l.maxBy { it.date }.merchant, amountMinor = total, count = l.count { it.type == TxnType.PURCHASE },
+                key = key, name = l.maxBy { it.date }.merchant, amountMinor = total, count = l.count { it.type == TxnType.PURCHASE },
                 categoryId = l.firstNotNullOfOrNull { it.categoryId },
                 changePercent = if (was > 0) ((total - was) * 100 / was).toInt() else null,
             )
@@ -148,7 +148,7 @@ object PaidMarks {
 /** A place you go to often, at the amount you usually pay there. */
 data class Usual(val name: String, val amountMinor: Long, val count: Int, val categoryId: Long?) {
     /** What a tap writes in the "type it" box. */
-    fun entryText(): String = "$name ${com.uaefinancial.tracker.parser.Money.fromMinor(amountMinor).toPlainString()}"
+    fun entryText(): String = "${com.uaefinancial.tracker.parser.Money.fromMinor(amountMinor).toPlainString()} $name" // the first number is read as the amount
 }
 
 object Usuals {
@@ -179,12 +179,18 @@ object BillingDays {
 
 /** One tapped shop: only its own entries, never others that share a word with it. */
 object ShopFilter {
-    fun shows(txn: InsightTxn, key: String?): Boolean = true
+    fun shows(txn: InsightTxn, key: String?): Boolean = key == null || txn.shopKey() == key
 }
 
 /** What a card may say about its last statement. */
 enum class DueWord { OPEN, MARKED_PAID, PAID, NOTHING_DUE, UNKNOWN;
     companion object {
-        fun of(status: StatementStatus, markedPaid: Boolean): DueWord = PAID
+        fun of(status: StatementStatus, markedPaid: Boolean): DueWord = when {
+            markedPaid -> MARKED_PAID
+            status.state == DueState.PAID -> PAID
+            status.state == DueState.NOTHING_DUE -> NOTHING_DUE
+            status.isStale -> UNKNOWN // the payment SMS may never have been read
+            else -> OPEN
+        }
     }
 }

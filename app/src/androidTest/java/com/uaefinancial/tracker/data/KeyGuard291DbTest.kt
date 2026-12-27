@@ -133,12 +133,14 @@ class KeyGuard291DbTest {
 
     @Test fun an_alias_with_two_candidate_accounts_is_held() {
         Pack28.apply(listOf("acctToken"), listOf(acct))
-        ingest("CBD", acctBody("XXX789", "99.00"), at(10))
-        ingest("CBD", acctBody("1XXX789", "15.00"), at(11))   // another account of the same bank ending the same way
-        setBody(sms().first().id, acctBody("6XXX789", "99.00"))
+        // Two accounts of the same bank ending the same way, so (3.0) the short form cannot be placed on either as it arrives.
+        ingest("CBD", acctBody("1XXX789", "15.00"), at(10))
+        ingest("CBD", acctBody("5XXX789", "25.00"), at(11))
+        ingest("CBD", acctBody("XXX789", "99.00"), at(12))
+        setBody(sms().last().id, acctBody("6XXX789", "99.00"))
         reread()
         assertEquals(1, held().size)
-        assertEquals(setOf("CBD ·789", "CBD ·1XXX789"), txns().map { it.cardKey }.toSet())
+        assertEquals(setOf("CBD ·789", "CBD ·1XXX789", "CBD ·5XXX789"), txns().map { it.cardKey }.toSet())
         assertTrue(reports.any { it.first == "held:alias-ambiguous" })
     }
 

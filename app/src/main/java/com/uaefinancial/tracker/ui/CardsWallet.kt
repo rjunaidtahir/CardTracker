@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.uaefinancial.tracker.core.BillingDays
 import com.uaefinancial.tracker.core.DueState
+import com.uaefinancial.tracker.core.DueWord
 import com.uaefinancial.tracker.core.PaidMarks
 import com.uaefinancial.tracker.core.Utilisation
 import com.uaefinancial.tracker.data.CardDue
@@ -213,7 +214,8 @@ private fun Wallet(
 
             val due = s.due
             val markedPaid = due != null && PaidMarks.has(marks, c.cardKey, due.statement.dueDateEpochDay)
-            val open = due != null && !due.status.isStale && due.status.state in setOf(DueState.UNPAID, DueState.OVERDUE, DueState.MIN_PAID)
+            val word = due?.let { DueWord.of(it.status, markedPaid) }
+            val open = word == DueWord.OPEN
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (c.cardType == CardTypes.ACCOUNT) {
                     StatTile("Money in", shownWhole(s.monthInMinor), period, Modifier.weight(1f))
@@ -225,9 +227,9 @@ private fun Wallet(
                     if (due == null) StatTile("Due", "—", "no statement", Modifier.weight(1f))
                     else StatTile(
                         "Due ${LocalDate.ofEpochDay(due.statement.dueDateEpochDay).format(shortDay)}",
-                        if (markedPaid || !open) "Paid" else if (Home.hidden) shownWhole(0) else fmtAmount(due.status.remainingMinor, due.statement.currency).substringBeforeLast('.'),
-                        if (markedPaid) "marked by you" else if (!open) "nothing due" else dueIn(due.status.daysLeft), Modifier.weight(1f),
-                        color = if (open && !markedPaid) (if (due.status.daysLeft < 0) Ink.red else Ink.amber) else null, onClick = { onOpen(c.cardKey, 1) },
+                        if (word == DueWord.UNKNOWN) "—" else if (!open) "Paid" else if (Home.hidden) shownWhole(0) else fmtAmount(due.status.remainingMinor, due.statement.currency).substringBeforeLast('.'),
+                        when (word) { DueWord.MARKED_PAID -> "marked by you"; DueWord.UNKNOWN -> "old statement"; DueWord.OPEN -> dueIn(due.status.daysLeft); else -> "nothing due" }, Modifier.weight(1f),
+                        color = if (open) (if (due.status.daysLeft < 0) Ink.red else Ink.amber) else null, onClick = { onOpen(c.cardKey, 1) },
                     )
                 }
             }

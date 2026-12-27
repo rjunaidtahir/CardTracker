@@ -263,14 +263,16 @@ private fun schemeFor(p: Palette) = if (p.isLight) {
 private val weights = listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold)
 
 @OptIn(ExperimentalTextApi::class)
-private fun variable(res: Int) = FontFamily(
-    weights.map { w -> Font(res, weight = w, variationSettings = FontVariation.Settings(FontVariation.weight(w.weight))) },
+private fun variable(res: Int, vararg own: FontVariation.Setting) = FontFamily(
+    weights.map { w -> Font(res, weight = w, variationSettings = FontVariation.Settings(FontVariation.weight(w.weight), *own)) },
 )
 
 /** Headings and money figures. */
 val Rubik: FontFamily = variable(R.font.rubik)
 /** Everything you read. */
-val NunitoSans: FontFamily = variable(R.font.nunito_sans)
+// Its settings must differ from Rubik's: Android skips a setting equal to the last one, which left the second font at its thinnest.
+@OptIn(ExperimentalTextApi::class)
+val NunitoSans: FontFamily = variable(R.font.nunito_sans, FontVariation.width(100f))
 
 private val typography = Typography().let { t ->
     fun TextStyle.head(w: FontWeight) = copy(fontFamily = Rubik, fontWeight = w, letterSpacing = 0.sp)

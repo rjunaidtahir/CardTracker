@@ -119,6 +119,7 @@ fun ActivityScreen(vm: MainViewModel, onSync: () -> Unit, onOpenInsights: () -> 
     val picked by vm.cardFilter.collectAsStateWithLifecycle()
     val catFilter by vm.categoryFilter.collectAsStateWithLifecycle()
     val query by vm.search.collectAsStateWithLifecycle()
+    val shop by vm.shopFilter.collectAsStateWithLifecycle()
     val cards by vm.cards.collectAsStateWithLifecycle()
     val categories by vm.categories.collectAsStateWithLifecycle()
     val excluded by vm.excludedCards.collectAsStateWithLifecycle()
@@ -200,6 +201,7 @@ fun ActivityScreen(vm: MainViewModel, onSync: () -> Unit, onOpenInsights: () -> 
                 style = MaterialTheme.typography.bodyMedium, color = Ink.muted, modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
             )
         }
+        shop?.let { s -> item(key = "shop") { ClearLine("${s.second} only. Show all") { vm.showEveryShop() } } }
         if (query.isNotBlank() && !searching) item(key = "query") { ClearLine("“$query” only. Show all") { vm.setSearch("") } }
         val account = cards.firstOrNull { it.cardKey == picked.singleOrNull() && it.cardType == CardTypes.ACCOUNT }
         if (account != null && view == 0) item(key = "account") { Box(Modifier.padding(horizontal = Gutter, vertical = 10.dp)) { AccountSummary(account, txns) } }
@@ -427,7 +429,6 @@ private fun LazyListScope.places(
     }
     val shops = if (byVisits) all.sortedWith(compareByDescending<com.uaefinancial.tracker.core.MerchantTotal> { it.count }.thenByDescending { it.amountMinor }) else all
     val visits = txns.filter { it.type == TxnType.PURCHASE.name || it.type == TxnType.REFUND.name }.groupBy { (it.merchantKey ?: "").ifBlank { it.merchant } }
-    val byName = visits.values.associateBy { l -> l.maxBy { it.day() }.merchant }
     val start = period.start ?: txns.minOf { it.day() }
     val end = listOfNotNull(period.end, today).min().let { if (it.isBefore(start)) start else it }
     val span = (ChronoUnit.DAYS.between(start, end) + 1).coerceAtLeast(1)
@@ -462,10 +463,10 @@ private fun LazyListScope.places(
         }
     }
     shops.take(more * 2).forEachIndexed { i, p ->
-        val list = byName[p.name].orEmpty()
-        item(key = "place-$i-${p.name}") {
+        val list = visits[p.key].orEmpty()
+        item(key = "place-$i-${p.key}") {
             val c = CategoryStyle.color(p.categoryId)
-            Panel(Modifier.padding(horizontal = Gutter, vertical = 4.dp).fillMaxWidth(), onClick = { onOpen(if (open == p.name) null else p.name) }, padding = PaddingValues(14.dp)) {
+            Panel(Modifier.padding(horizontal = Gutter, vertical = 4.dp).fillMaxWidth(), onClick = { onOpen(if (open == p.key) null else p.key) }, padding = PaddingValues(14.dp)) {
                 Row {
                     Column(Modifier.weight(1f)) {
                         Text(p.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -487,7 +488,7 @@ private fun LazyListScope.places(
                 Meter(p.amountMinor.toFloat() / max, Modifier.padding(top = 4.dp), Brush.linearGradient(listOf(c, c)), 7.dp)
             }
         }
-        if (open == p.name) {
+        if (open == p.key) {
             val rowMax = list.maxOfOrNull { it.amountAedMinor ?: 0L }?.coerceAtLeast(1) ?: 1L
             items(list.take(12), key = { it.id }) { t -> TimelineRow(t, rowMax, rows, out) }
         }

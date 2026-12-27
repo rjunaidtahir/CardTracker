@@ -19,6 +19,8 @@ class TrackerApp : Application() {
     val db: AppDatabase by lazy { AppDatabase.create(this) }
     val repo: Repository by lazy { Repository(db, prefs) }
     val prefs: Prefs by lazy { Prefs(this) }
+    /** Purchases just joined as duplicates, for Home; set when the background work after an update ends. */
+    val duplicateNotice by lazy { kotlinx.coroutines.flow.MutableStateFlow(prefs.duplicateNotice) }
     val smsSync: SmsSync by lazy { SmsSync(this, repo, prefs) }
     val cardDues: CardDues by lazy { CardDues(repo.dao) }
     val backup: Backup by lazy { Backup(db, repo, prefs) }
@@ -77,7 +79,7 @@ class TrackerApp : Application() {
             }
             // 3.0: purchases an older version saved twice (SMS and app notification) are joined once; Home says so, with Undo.
             if (!prefs.duplicateCleanupDone) {
-                runCatching { repo.mergeClearDuplicates() }.onSuccess { if (it > 0) prefs.duplicateNotice = it; prefs.duplicateCleanupDone = true }
+                runCatching { repo.mergeClearDuplicates() }.onSuccess { if (it > 0) { prefs.duplicateNotice = it; duplicateNotice.value = it }; prefs.duplicateCleanupDone = true }
             }
             // 22 Nov decision: no unsolicited list of unknown senders. Close what an older build kept, once.
             if (!prefs.unknownCleanupDone) {

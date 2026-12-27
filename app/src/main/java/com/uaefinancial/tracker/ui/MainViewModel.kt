@@ -9,6 +9,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.uaefinancial.tracker.TrackerApp
 import com.uaefinancial.tracker.core.CardFilter
+import com.uaefinancial.tracker.core.ShopFilter
 import com.uaefinancial.tracker.core.DueState
 import com.uaefinancial.tracker.core.FixedSchedule
 import com.uaefinancial.tracker.core.HomeLayout
@@ -156,6 +157,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val period = MutableStateFlow(Period.of(PeriodKind.MONTH, LocalDate.now(zone)))
     /** Transactions search text (merchant, category, card, amount). */
     val search = MutableStateFlow("")
+    /** The one shop you tapped (key, name); null = every shop. */
+    val shopFilter = MutableStateFlow<Pair<String, String>?>(null)
     /** Cards ticked in "Which cards?" (core.CardFilter); empty = all the cards you count. */
     val cardFilter = MutableStateFlow<Set<String>>(emptySet())
     /** null = all categories */
@@ -185,7 +188,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun onForeground() {
         // 2.9.1: look for new rules when the app comes to the front (at most every 15 minutes; never blocks).
         runCatching { com.uaefinancial.tracker.learn.RulesUpdater.checkSoon(ctApp, com.uaefinancial.tracker.core.RulesFetch.Trigger.APP_OPEN) }
-        duplicateNotice.value = prefs.duplicateNotice
         if (LockPolicy.shouldLock(prefs.lockEnabled, backgroundedAt, System.currentTimeMillis(), prefs.lockTimeoutMs) && backgroundedAt != null) {
             locked.value = true
         }
@@ -245,11 +247,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         filtered(m.atDay(1).startMs(), m.plusMonths(1).atDay(1).startMs())
 
     private fun filtered(from: Long, to: Long): kotlinx.coroutines.flow.Flow<List<TransactionEntity>> =
-        combine(cardFilter, categoryFilter) { c, cat -> c to cat }.flatMapLatest { (picked, cat) ->
+        combine(cardFilter, categoryFilter, shopFilter) { c, cat, shop -> Triple(c, cat, shop) }.flatMapLatest { (picked, cat, shop) ->
             combine(dao.txns(from, to, null), dao.cards(), dao.categories(), search) { list, cards, cats, q ->
                 val hidden = cards.filterNot { it.countInSpending }.map { it.cardKey }.toSet()
                 val visible = list.filter { CardFilter.shows(it.cardKey, picked, hidden) }
-                val byCat = if (cat == null) visible else visible.filter { it.categoryId == cat }
+                val byCat = visible.filter { (cat == null || it.categoryId == cat) && (shop == null || ShopFilter.shows(it.toInsight(), shop.first)) }
                 val query = q.trim()
                 if (query.isEmpty()) byCat else {
                     val names = cats.associate { it.id to it.name }
@@ -469,6 +471,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun markCardPaid(d: CardDue, paid: Boolean) {
         prefs.paidMarks = PaidMarks.set(paidMarks.value, d.card.cardKey, d.statement.dueDateEpochDay, paid)
         paidMarks.value = prefs.paidMarks
+        refreshWidget()
         message.value = if (paid) "${CardArts.displayName(d.card)} marked paid" else "Marked as not paid"
     }
 
@@ -758,8 +761,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Transactions tab: this card, from the day after its last statement until today. */
     fun showSinceStatement(cardKey: String, start: LocalDate) {
-        cardFilter.value = setOf(cardKey)
-        categoryFilter.value = null
+        showOnlyCard(cardKey)
         period.value = Period.custom(start, LocalDate.now(zone))
     }
 
@@ -792,7 +794,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ------------------------------------------------------------ duplicates joined after the update
     /** Purchases that were saved twice and are now joined; 0 = nothing to tell. */
-    val duplicateNotice = MutableStateFlow(prefs.duplicateNotice)
+    val duplicateNotice: MutableStateFlow<Int> = ctApp.duplicateNotice
     fun dismissDuplicateNotice() { prefs.duplicateNotice = 0; duplicateNotice.value = 0 }
     fun undoDuplicates() = viewModelScope.launch {
         withContext(Dispatchers.IO) { repo.undoDuplicateMerges() }
@@ -965,9 +967,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setCustomPeriod(from: LocalDate, to: LocalDate) { period.value = Period.custom(from, to) }
     fun selectMonth(m: YearMonth) { period.value = Period.month(m) }
     fun setSearch(q: String) { search.value = q }
+    fun showEveryShop() { shopFilter.value = null }
+    /** Activity shows only this: anything else you had picked there (shop, category, search) is let go. */
+    fun showOnlyShop(key: String, name: String) { clearListFilters(); shopFilter.value = key to name }
+    fun showOnlyCategory(id: Long?) { clearListFilters(); categoryFilter.value = id }
+    fun showOnlyCard(key: String) { clearListFilters(); cardFilter.value = setOf(key) }
+    private fun clearListFilters() { categoryFilter.value = null; search.value = ""; shopFilter.value = null }
     fun selectCard(key: String?) { cardFilter.value = setOfNotNull(key) }
     fun toggleCard(key: String) { cardFilter.value = CardFilter.toggle(cardFilter.value, key) }
-    fun clearFilters() { cardFilter.value = emptySet(); categoryFilter.value = null; search.value = "" }
+    fun clearFilters() { cardFilter.value = emptySet(); clearListFilters() }
     fun selectCategory(id: Long?) { categoryFilter.value = id }
 
     // ------------------------------------------------------------------- sync
@@ -1047,8 +1055,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Shows the Activity list for one card over a statement's period. */
     fun showStatementPeriod(cardKey: String, start: LocalDate, end: LocalDate) {
-        cardFilter.value = setOf(cardKey)
-        categoryFilter.value = null
+        showOnlyCard(cardKey)
         period.value = Period.custom(start, end)
     }
 

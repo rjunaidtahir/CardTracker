@@ -113,10 +113,10 @@ internal fun GoalsSection(goals: List<GoalEntity>, onSave: (GoalEntity) -> Unit,
                     val remaining = (g.targetMinor - g.savedMinor).coerceAtLeast(0)
                     val perMonth = g.targetDateEpochDay?.let { d ->
                         val months = java.time.temporal.ChronoUnit.MONTHS.between(YearMonth.now(), YearMonth.from(LocalDate.ofEpochDay(d))).coerceAtLeast(1)
-                        " · about ${fmtMoney(remaining / months)} a month to reach it by ${fmtEpochDay(d)}"
+                        " · about ${shown(remaining / months)} a month to reach it by ${fmtEpochDay(d)}"
                     } ?: ""
                     Text(
-                        "${fmtMoney(g.savedMinor)} of ${fmtMoney(g.targetMinor)}$perMonth",
+                        "${shown(g.savedMinor)} of ${shown(g.targetMinor)}$perMonth",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

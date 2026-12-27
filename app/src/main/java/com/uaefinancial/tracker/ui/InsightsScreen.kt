@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.uaefinancial.tracker.core.MerchantTotal
 import com.uaefinancial.tracker.core.Bucket
 import com.uaefinancial.tracker.core.PeriodKind
 import java.time.YearMonth
@@ -40,7 +41,7 @@ private val shortMonth = DateTimeFormatter.ofPattern("MMM", Locale.ENGLISH)
 /** 3.0 Insights: one period, seen seven ways. [startTab]: 0 Categories, 1 Days, 2 Months, 3 Merchants, 4 Cards, 5 Currency, 6 Recurring. */
 @Composable
 fun InsightsScreen(
-    vm: MainViewModel, startTab: Int, onBack: () -> Unit, onActivity: () -> Unit, onOpenCategory: (Long?) -> Unit, onOpenShop: (String) -> Unit,
+    vm: MainViewModel, startTab: Int, onBack: () -> Unit, onActivity: () -> Unit, onOpenCategory: (Long?) -> Unit, onOpenShop: (MerchantTotal) -> Unit,
     onOpenCard: (String) -> Unit, onRates: () -> Unit, onReport: () -> Unit,
 ) {
     val o by vm.overview.collectAsStateWithLifecycle()
@@ -75,7 +76,7 @@ fun InsightsScreen(
                         2 -> Months(o, vm)
                         3 -> if (o.merchants.isEmpty()) Nothing() else Panel(Modifier.fillMaxWidth(), padding = PaddingValues(10.dp)) {
                             val max = o.merchants.first().amountMinor.coerceAtLeast(1)
-                            o.merchants.take(25).forEachIndexed { i, m -> MerchantRow(i + 1, m, o.spentMinor, m.amountMinor.toFloat() / max, Modifier.padding(bottom = 7.dp), compared = o.merchants.any { it.changePercent != null }) { onOpenShop(m.name) } }
+                            o.merchants.take(25).forEachIndexed { i, m -> MerchantRow(i + 1, m, o.spentMinor, m.amountMinor.toFloat() / max, Modifier.padding(bottom = 7.dp), compared = o.merchants.any { it.changePercent != null }) { onOpenShop(m) } }
                             if (o.merchants.size > 25) Text("The 25 largest of ${o.merchants.size}. Activity, Places lists them all.", style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(4.dp))
                         }
                         4 -> if (o.byCard.isEmpty()) Nothing() else Panel(Modifier.fillMaxWidth()) {

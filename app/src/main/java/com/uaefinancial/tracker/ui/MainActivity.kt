@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.uaefinancial.tracker.core.MerchantTotal
 import kotlinx.coroutines.launch
 
 /** FragmentActivity (a ComponentActivity) because BiometricPrompt needs one. */
@@ -319,10 +320,10 @@ fun AppRoot(vm: MainViewModel, biometricAvailable: Boolean) {
 
     val onBack: () -> Unit = { nav.back() }
     val toActivity: () -> Unit = { nav.selectTab(Tab.ACTIVITY) }
-    val openCategory: (Long?) -> Unit = { id -> vm.setSearch(""); vm.selectCategory(id); toActivity() }
-    val openShop: (String) -> Unit = { shop -> vm.selectCategory(null); vm.setSearch(shop); toActivity() }
+    val openCategory: (Long?) -> Unit = { id -> vm.showOnlyCategory(id); toActivity() }
+    val openShop: (MerchantTotal) -> Unit = { shop -> vm.showOnlyShop(shop.key, shop.name); toActivity() }
     val openStatement: (String?) -> Unit = { key -> vm.startStatementCheck(key); nav.push(Route.StatementCheck(key)) }
-    val openCardSpends: (String) -> Unit = { key -> vm.setSearch(""); vm.selectCategory(null); vm.selectCard(key); toActivity() }
+    val openCardSpends: (String) -> Unit = { key -> vm.showOnlyCard(key); toActivity() }
 
     Box(Modifier.fillMaxSize().background(screenBrush)) {
     Scaffold(
@@ -376,7 +377,7 @@ fun AppRoot(vm: MainViewModel, biometricAvailable: Boolean) {
                     figuresFor = { p -> vm.cardFigures(route.cardKey, p) },
                     onSetType = { vm.setCardType(route.cardKey, it) },
                     onToggleCounted = { vm.setCardCounted(route.cardKey, it) },
-                    onShowTransactions = { vm.selectCategory(null); vm.selectCard(route.cardKey); nav.selectTab(Tab.ACTIVITY) },
+                    onShowTransactions = { openCardSpends(route.cardKey) },
                     onSaveProfile = { n, l, sd, dd, r -> vm.saveCardProfile(route.cardKey, n, l, sd, dd, r) },
                     onSetTheme = { vm.setCardTheme(route.cardKey, it) },
                     onCheckStatement = { vm.startStatementCheck(route.cardKey); nav.push(Route.StatementCheck(route.cardKey)) },

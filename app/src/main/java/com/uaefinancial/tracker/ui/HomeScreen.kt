@@ -111,7 +111,7 @@ fun HomeScreen(
     onAdd: () -> Unit,
     onOpenActivity: () -> Unit,
     onOpenCategory: (Long?) -> Unit,
-    onOpenShop: (String) -> Unit,
+    onOpenShop: (MerchantTotal) -> Unit,
     onOpenCard: (String) -> Unit,
     onOpenPlan: (Int) -> Unit,
     onOpenInsights: (Int) -> Unit,
@@ -455,10 +455,10 @@ private fun Cart(fraction: Float, color: Color, modifier: Modifier) {
 }
 
 @Composable
-private fun TopMerchants(list: List<MerchantTotal>, total: Long, period: Period, onOpen: (String) -> Unit) {
+private fun TopMerchants(list: List<MerchantTotal>, total: Long, period: Period, onOpen: (MerchantTotal) -> Unit) {
     Panel(Modifier.fillMaxWidth(), padding = PaddingValues(10.dp)) {
         val max = list.first().amountMinor.coerceAtLeast(1)
-        list.forEachIndexed { i, m -> MerchantRow(i + 1, m, total, m.amountMinor.toFloat() / max, Modifier.padding(bottom = 7.dp), compared = list.any { it.changePercent != null }) { onOpen(m.name) } }
+        list.forEachIndexed { i, m -> MerchantRow(i + 1, m, total, m.amountMinor.toFloat() / max, Modifier.padding(bottom = 7.dp), compared = list.any { it.changePercent != null }) { onOpen(m) } }
         if (list.any { it.changePercent != null }) Text("Arrows compare with ${period.beforeName().let { if (period.kind == PeriodKind.MONTH) period.previous()?.beforeName() ?: it else it }}.", style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(start = 4.dp, bottom = 2.dp))
     }
 }

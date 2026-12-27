@@ -135,7 +135,7 @@ private fun TypeIt(vm: MainViewModel) {
                 Column(
                     Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(Ink.tone(CategoryStyle.color(u.categoryId)))
                         // Fills the box rather than saving at once: a stray tap must not add a spend.
-                        .clickable(role = Role.Button, onClickLabel = "Fill in") { text = "${u.name} ${Money.fromMinor(u.amountMinor).toPlainString()}" }.padding(horizontal = 6.dp, vertical = 12.dp),
+                        .clickable(role = Role.Button, onClickLabel = "Fill in") { text = u.entryText() }.padding(horizontal = 6.dp, vertical = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Icon(CategoryStyle.icon(u.categoryId), null, Modifier.size(22.dp), tint = Ink.text)
