@@ -45,7 +45,18 @@ start()
 adb("shell", "am", "broadcast", "-n", PKG + "/com.uaefinancial.tracker.debug.DemoSeed", "--es", "theme", "midnight", "--ez", "seed", "true")
 settled(); stop(); start(); time.sleep(20); stop()
 before = pull("before")
-rows = lambda c, t: {r["id" if "id" in r.keys() else r.keys()[0]]: dict(r) for r in c.execute(f"SELECT * FROM {t}")}
+
+def rows(c, t):
+    """Rows by id. Rows read from a message go by that message instead: a re-read (after an update or new rules) rebuilds
+    them with new ids, so the id says nothing and every other column is compared."""
+    out, seen = {}, {}
+    for r in map(dict, c.execute(f"SELECT * FROM {t} ORDER BY 1")):
+        if t in ("transactions", "statements") and r.get("smsId"):
+            r.pop("id"); n = seen[r["smsId"]] = seen.get(r["smsId"], 0) + 1
+            out[f"message {r['smsId']} row {n}"] = r
+        else: out[r.get("id", next(iter(r.values())))] = r
+    return out
+
 tables = ["transactions", "sms", "statements", "cards", "budgets", "savings_goals", "categories", "txn_overrides", "fixed_payments", "card_aliases"]
 was = {t: rows(before, t) for t in tables}
 print("before:", {t: len(v) for t, v in was.items()})
@@ -65,6 +76,7 @@ for t in tables:
     changed = {k: v for k, v in changed.items() if v}
     if lost or added or changed:
         bad.append(f"{t}: {len(lost)} lost, {len(added)} added, {len(changed)} changed, columns {sorted({c for v in changed.values() for c in v})}")
+        for k, cols in list(changed.items())[:3]: print(t, k, {c: (was[t][k][c], now[t][k].get(c)) for c in cols})
 if "FATAL EXCEPTION" in adb("logcat", "-d", "-s", "AndroidRuntime:E"): bad.append("the new version crashed")
 adb("uninstall", PKG)
 for b in bad: print("::error::Update from the public version: " + b)
