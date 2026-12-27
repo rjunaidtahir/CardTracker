@@ -17,7 +17,7 @@ import com.uaefinancial.tracker.parser.SmsParser
 import com.uaefinancial.tracker.sms.ProcessSmsWorker
 
 /**
- * Reads notifications from the bank apps you ticked (More → Settings → Bank app notifications), for banks that
+ * Reads notifications from the bank apps you ticked (More → Messages and alerts → Bank apps), for banks that
  * announce spends only inside their app. Every other app's notification is ignored: only its name is noted, so it
  * can be offered in the list. The text goes through the same reader as an SMS and is never uploaded.
  */
@@ -103,6 +103,9 @@ object NotifApps {
 
     /** A guess at which apps are banks or wallets, only to list them first. */
     fun looksLikeBank(pkg: String, label: String): Boolean = bankish.containsMatchIn(label) || bankish.containsMatchIn(pkg)
+
+    /** The bank an app belongs to, when Fils knows it (from the rules file or the app's name); null = ask. */
+    fun bankFor(pkg: String, label: String): String? = null
 
     fun noteSeen(prefs: Prefs, pkg: String, label: String) {
         val seen = prefs.seenNotifApps

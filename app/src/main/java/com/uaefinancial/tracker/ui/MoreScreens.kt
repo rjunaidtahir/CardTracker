@@ -28,26 +28,14 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.HelpOutline
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.AccountBalance
-import androidx.compose.material.icons.filled.Backup
-import androidx.compose.material.icons.filled.CurrencyExchange
-import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.EventRepeat
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.IosShare
-import androidx.compose.material.icons.filled.PictureAsPdf
-import androidx.compose.material.icons.filled.RateReview
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Badge
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -57,8 +45,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -69,7 +55,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -80,296 +65,6 @@ import com.uaefinancial.tracker.data.SmsEntity
 import com.uaefinancial.tracker.parser.BankRules
 import com.uaefinancial.tracker.parser.CardType
 import com.uaefinancial.tracker.parser.TxnType
-
-// ================================================================== More tab
-
-/** Everything that isn't a daily screen: data tools, settings and help, in plain sections. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun MoreScreen(
-    vm: MainViewModel,
-    reviewCount: Int,
-    liveOn: Boolean,
-    lastSyncAt: Long?,
-    biometricAvailable: Boolean,
-    versionName: String,
-    onOpen: (Route) -> Unit,
-    onLiveToggle: (Boolean) -> Unit,
-    onShowBatteryTip: () -> Unit,
-    onRemindersToggle: (Boolean) -> Unit,
-    onAlertsToggle: (Boolean) -> Unit,
-    onExportBackup: () -> Unit,
-    onExportMasked: () -> Unit,
-    onImportBackup: () -> Unit,
-    onExportReport: () -> Unit,
-) {
-    val themeId by vm.themeId.collectAsStateWithLifecycle()
-    val remindersOn by vm.remindersOn.collectAsStateWithLifecycle()
-    val lockOn by vm.lockEnabled.collectAsStateWithLifecycle()
-    val bioOn by vm.biometricOn.collectAsStateWithLifecycle()
-    val timeout by vm.lockTimeoutMs.collectAsStateWithLifecycle()
-    val name by vm.displayName.collectAsStateWithLifecycle()
-    var settingPin by remember { mutableStateOf(false) }
-    var confirmImport by remember { mutableStateOf(false) }
-    var confirmReparse by remember { mutableStateOf(false) }
-    var pickHome by remember { mutableStateOf(false) }
-
-    if (pickHome) HomeCurrencyDialog(current = Home.code, onPick = { pickHome = false; if (it != Home.code) vm.setHomeCurrency(it) }, onDismiss = { pickHome = false })
-    if (settingPin) SetPinDialog(onSet = { pin -> if (vm.enableLock(pin)) settingPin = false }, onDismiss = { settingPin = false })
-    if (confirmImport) {
-        AlertDialog(
-            onDismissRequest = { confirmImport = false },
-            containerColor = Ink.surface,
-            title = { Text("Restore a backup?") },
-            text = { Text("Messages, typed entries and settings from the backup are added to what's already here (nothing is deleted). Then everything is re-read.") },
-            confirmButton = { TextButton(onClick = { confirmImport = false; onImportBackup() }) { Text("Choose file") } },
-            dismissButton = { TextButton(onClick = { confirmImport = false }) { Text("Cancel") } },
-        )
-    }
-    if (confirmReparse) {
-        AlertDialog(
-            onDismissRequest = { confirmReparse = false },
-            containerColor = Ink.surface,
-            title = { Text("Re-read stored messages?") },
-            text = { Text("Every bank SMS already stored is read again with the current rules. Your categories, fixes and typed entries are kept. Use this after updating the app.") },
-            confirmButton = { TextButton(onClick = { confirmReparse = false; vm.reparseAll() }) { Text("Re-read") } },
-            dismissButton = { TextButton(onClick = { confirmReparse = false }) { Text("Cancel") } },
-        )
-    }
-
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        // ---- data
-        item {
-            MenuGroup("Your data") {
-                MenuRow(Icons.Filled.RateReview, "Needs review", "Bank messages the app couldn't read", badge = reviewCount) { onOpen(Route.Review) }
-                MenuRow(Icons.Filled.AccountBalance, "Bank senders", "Which SMS senders are your banks; add one the app doesn't know") { onOpen(Route.Senders) }
-                MenuRow(Icons.Filled.EventRepeat, "Fixed payments", "Rent, fees, loans without SMS: reminders and totals") { onOpen(Route.FixedPayments) }
-                MenuRow(Icons.Filled.PictureAsPdf, "Check a statement PDF", "Compare a bank statement with what the app recorded") { onOpen(Route.StatementCheck(null)) }
-                MenuRow(Icons.Filled.IosShare, "Export report", "PDF or Excel (CSV) for the selected period", onClick = onExportReport)
-                MenuRow(Icons.Filled.CurrencyExchange, "Exchange rates", "Rates used to show foreign spends in ${Home.code}") { onOpen(Route.Rates) }
-                MenuRow(Icons.Filled.Payments, "Home currency", "${Home.code}: totals, budgets and reports are in it") { pickHome = true }
-            }
-        }
-        // ---- messages
-        item {
-            MenuGroup("Bank messages") {
-                SettingSwitchRow(
-                    "Record new messages automatically",
-                    "Reads each bank SMS as it arrives. When off, nothing runs in the background: tap Sync (↻) to import.",
-                    liveOn, onLiveToggle,
-                )
-                if (liveOn) TextButton(onClick = onShowBatteryTip) { Text("Keep it working: stop the phone putting the app to sleep") }
-                Text(
-                    if (lastSyncAt == null) "Not synced yet. The first Sync imports all bank SMS on the phone."
-                    else "Last sync ${fmtDateTime(lastSyncAt)}. The next Sync reads newer messages.",
-                    style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(top = 4.dp),
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-                    OutlinedButton(onClick = { vm.resetSyncPointer() }) { Text("Re-import whole inbox", maxLines = 1) }
-                    OutlinedButton(onClick = { confirmReparse = true }) { Text("Re-read stored", maxLines = 1) }
-                }
-            }
-        }
-        // ---- notifications
-        item {
-            MenuGroup("Notifications") {
-                SettingSwitchRow(
-                    "Card due-date reminders",
-                    "3 days before, 1 day before and on the due day while the minimum isn't paid.",
-                    remindersOn, onRemindersToggle,
-                )
-                Spacer(Modifier.height(12.dp))
-                AlertsSettings(vm, onAlertsToggle)
-            }
-        }
-        // ---- bank-app notifications
-        item {
-            val ctx = androidx.compose.ui.platform.LocalContext.current
-            val picked by vm.notifApps.collectAsStateWithLifecycle()
-            val seen by vm.seenNotifApps.collectAsStateWithLifecycle()
-            var access by remember { mutableStateOf(com.uaefinancial.tracker.notify.NotifApps.hasAccess(ctx)) }
-            val settingsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-                access = com.uaefinancial.tracker.notify.NotifApps.hasAccess(ctx)
-                vm.refreshNotifApps()
-            }
-            LaunchedEffect(Unit) { vm.refreshNotifApps() }
-            MenuGroup("Bank app notifications") {
-                Text(
-                    "Some banks (mostly neobanks) tell you about a spend only inside their app, not by SMS. " +
-                        "Allow notification access, then tick your bank apps. Only the apps you tick are read; every other notification is ignored. Nothing leaves your phone.",
-                    style = MaterialTheme.typography.bodySmall, color = Ink.muted,
-                )
-                OutlinedButton(
-                    onClick = { settingsLauncher.launch(android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) },
-                    modifier = Modifier.padding(top = 8.dp),
-                ) { Text(if (access) "Notification access: on (change)" else "Turn on notification access") }
-                if (access) {
-                    val installed = remember { com.uaefinancial.tracker.notify.NotifApps.installed(ctx) }
-                    var query by remember { mutableStateOf("") }
-                    var showAll by remember { mutableStateOf(false) }
-                    val pickedPkgs = picked.map { it.substringBefore('\t') }.toSet()
-                    OutlinedTextField(
-                        value = query, onValueChange = { query = it }, singleLine = true,
-                        label = { Text("Search your apps (Mashreq, Samsung Wallet…)") },
-                        modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-                    )
-                    val q = query.trim().lowercase()
-                    // No app looks like a bank: show them all rather than an empty list.
-                    val noLikely = installed.none { (pkg, label) -> pkg in pickedPkgs || com.uaefinancial.tracker.notify.NotifApps.looksLikeBank(pkg, label) }
-                    val everything = showAll || noLikely
-                    val rows = installed.filter { (pkg, label) ->
-                        when {
-                            q.isNotEmpty() -> label.lowercase().contains(q)
-                            everything -> true
-                            else -> pkg in pickedPkgs || com.uaefinancial.tracker.notify.NotifApps.looksLikeBank(pkg, label)
-                        }
-                    }.sortedWith(compareByDescending<Pair<String, String>> { it.first in pickedPkgs }.thenBy { it.second.lowercase() })
-                    Text(
-                        if (q.isNotEmpty()) "Matching apps" else if (everything) "All your apps" else "Likely bank and wallet apps",
-                        style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 10.dp),
-                    )
-                    if (rows.isEmpty()) {
-                        Text("No match. Try another name, or show all apps.", style = MaterialTheme.typography.bodySmall, color = Ink.muted)
-                    }
-                    rows.forEach { (pkg, label) ->
-                        val on = pkg in pickedPkgs
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { vm.setNotifApp("$pkg\t$label", !on) }) {
-                            Checkbox(checked = on, onCheckedChange = { vm.setNotifApp("$pkg\t$label", it) })
-                            AppLogo(pkg)
-                            Spacer(Modifier.width(12.dp))
-                            Text(label, modifier = Modifier.weight(1f))
-                        }
-                    }
-                    if (q.isEmpty() && !noLikely) {
-                        TextButton(onClick = { showAll = !showAll }) { Text(if (showAll) "Show only likely bank apps" else "Show all my apps") }
-                    }
-                }
-            }
-        }
-        // ---- security
-        item {
-            MenuGroup("Security") {
-                SettingSwitchRow("App lock", "A PIN (4–8 digits), with fingerprint or face if your phone has it.", lockOn) { on ->
-                    if (on) settingPin = true else vm.disableLock()
-                }
-                if (lockOn) {
-                    Text("Lock again after", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 10.dp))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(0L to "Immediately", 60_000L to "1 min", 300_000L to "5 min", 900_000L to "15 min").forEach { (ms, label) ->
-                            FilterChip(selected = timeout == ms, onClick = { vm.setLockTimeout(ms) }, label = { Text(label) })
-                        }
-                    }
-                    if (biometricAvailable) SettingSwitchRow("Use fingerprint / face", "The PIN still works as a fallback.", bioOn) { vm.setBiometric(it) }
-                    TextButton(onClick = { settingPin = true }) { Text("Change PIN") }
-                }
-                Text(
-                    "Your messages, amounts and cards stay on this phone. The app never uploads them.",
-                    style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(top = 6.dp),
-                )
-            }
-        }
-        // ---- helping the app learn
-        item {
-            val share by vm.shareConsent.collectAsStateWithLifecycle()
-            MenuGroup("Help Fils learn") {
-                SettingSwitchRow(
-                    "Share message shapes",
-                    "When a bank message can't be read, or you fix one, the app shares only its shape: no amounts, names, numbers or card digits. Never OTPs, never tied to you.",
-                    share == com.uaefinancial.tracker.learn.Learning.ON,
-                ) { vm.setShareConsent(it) }
-                // Test-only tool: debug and beta builds only, never in the Play build (2.8 spec 18.2).
-                if (com.uaefinancial.tracker.BuildConfig.DEBUG) {
-                    Text("Export masked messages for testing", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp))
-                    Text(
-                        "Saves a text file on this phone, only when you tap. Each line is a message shape (no amounts, names, merchants, card digits or dates) next to what the app decided it was. Read it, then share it only if you want to. Nothing is uploaded.",
-                        style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(top = 4.dp),
-                    )
-                    androidx.compose.material3.OutlinedButton(onClick = onExportMasked, modifier = Modifier.padding(top = 6.dp)) { Text("Export masked messages") }
-                }
-                Text(
-                    "The app also downloads a signed list of banks and reading rules (data only) about once a day, so it can read new bank formats without an update.",
-                    style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(top = 8.dp),
-                )
-                val rulesVersion by vm.rulesVersion.collectAsStateWithLifecycle()
-                val rulesChecked by vm.rulesCheckedAt.collectAsStateWithLifecycle()
-                val unread by vm.failedSms.collectAsStateWithLifecycle()
-                val held by vm.heldReadings.collectAsStateWithLifecycle()
-                val checkedText = if (rulesChecked > 0) java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(rulesChecked)) else "not yet"
-                Text(
-                    "Reading rules: version $rulesVersion · last checked $checkedText · Needs review: ${unread.size} not read, ${held.size} on hold",
-                    style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(top = 8.dp),
-                )
-                androidx.compose.material3.OutlinedButton(onClick = { vm.checkRulesNow() }, modifier = Modifier.padding(top = 6.dp)) { Text("Check for new rules now") }
-            }
-        }
-        // ---- backup
-        item {
-            MenuGroup("Backup") {
-                Text(
-                    "A .zip you save where you like (Drive, Files, email). Includes messages, typed entries, cards, categories and settings. all_transactions.csv inside opens in Excel.",
-                    style = MaterialTheme.typography.bodySmall, color = Ink.muted,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-                    Button(onClick = onExportBackup) { Icon(Icons.Filled.Backup, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Back up") }
-                    OutlinedButton(onClick = { confirmImport = true }) { Text("Restore") }
-                }
-            }
-        }
-        // ---- appearance
-        item {
-            MenuGroup("Appearance") {
-                ThemePicker(themeId) { vm.setTheme(it) }
-                var nameText by remember(name) { mutableStateOf(name) }
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 12.dp)) {
-                    OutlinedTextField(nameText, { nameText = it }, label = { Text("Your name on reports (optional)") }, singleLine = true, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { vm.setDisplayName(nameText) }, enabled = nameText.trim() != name) { Text("Save") }
-                }
-            }
-        }
-        // ---- help
-        item {
-            MenuGroup("Help") {
-                MenuRow(Icons.AutoMirrored.Filled.HelpOutline, "Help & questions", "How the app works, and what to do when something looks wrong") { onOpen(Route.Help) }
-                // Hidden whenever the form constants are not real, so a build never shows a dead button.
-                if (com.uaefinancial.tracker.feedback.FeedbackConfig.enabled) {
-                    MenuRow(Icons.Filled.RateReview, androidx.compose.ui.res.stringResource(com.uaefinancial.tracker.R.string.feedback_title), androidx.compose.ui.res.stringResource(com.uaefinancial.tracker.R.string.feedback_row_subtitle)) { onOpen(Route.Feedback) }
-                }
-                MenuRow(Icons.Filled.Search, "Run the setup again", "Permissions, finding your banks, first import") { vm.restartOnboarding() }
-            }
-        }
-        item {
-            Text(
-                "Fils $versionName · works offline · your data stays on this phone",
-                style = MaterialTheme.typography.bodySmall, color = Ink.faint, modifier = Modifier.padding(horizontal = 4.dp),
-            )
-        }
-    }
-}
-
-@Composable
-private fun MenuGroup(title: String, content: @Composable () -> Unit) {
-    Column {
-        Eyebrow(title, Modifier.padding(start = 6.dp, bottom = 6.dp))
-        Panel(Modifier.fillMaxWidth()) { content() }
-    }
-}
-
-@Composable
-private fun MenuRow(icon: ImageVector, title: String, subtitle: String, badge: Int = 0, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconBadge(icon, Ink.violet, 36.dp)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Ink.muted, maxLines = 2)
-        }
-        if (badge > 0) Badge { Text("$badge") }
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Ink.faint)
-    }
-}
 
 @Composable
 fun SettingSwitchRow(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
@@ -386,7 +81,7 @@ fun SettingSwitchRow(title: String, subtitle: String, checked: Boolean, onChange
 // ================================================================ Needs review
 
 @Composable
-fun ReviewScreen(vm: MainViewModel, onShare: () -> Unit) {
+fun ReviewScreen(vm: MainViewModel, onBack: () -> Unit) {
     val failedAll by vm.failedSms.collectAsStateWithLifecycle()
     // 2.9.1: money that names no account or card waits here as "Which account?" (not an unread message).
     val whichItems = remember(failedAll) { failedAll.filter { it.note?.startsWith(com.uaefinancial.tracker.data.Repository.WHICH_PREFIX) == true } }
@@ -406,179 +101,191 @@ fun ReviewScreen(vm: MainViewModel, onShare: () -> Unit) {
     fixing?.let { s -> FixSmsDialog(vm, s, onDismiss = { fixing = null }) }
     notTxn?.let { s -> NotTransactionDialog(vm, s, onDismiss = { notTxn = null }) }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item {
-            Panel(Modifier.fillMaxWidth()) {
-                Text("Messages the app couldn't read", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    "These bank SMS mention an amount, but the app wasn't sure what they mean. For each one: Fix (tell the app what it was; " +
-                        "it can do the same for similar messages), Not a transaction, or Dismiss. App updates read them again automatically.",
-                    style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(top = 4.dp),
-                )
-                Text(
-                    "Stored bank SMS: ${counts.values.sum()} · read as transactions ${counts["TRANSACTION"] ?: 0} · statements ${counts["STATEMENT"] ?: 0} · " +
-                        "not transactions ${counts["IGNORED"] ?: 0}",
-                    style = MaterialTheme.typography.bodySmall, color = Ink.faint, modifier = Modifier.padding(top = 8.dp),
-                )
-            }
-        }
-        if (held.isNotEmpty()) {
-            item {
-                Panel(Modifier.fillMaxWidth()) {
-                    Text("${held.size} message${if (held.size == 1) "" else "s"} would be read differently", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "An update reads these differently from before. Nothing was changed: your current reading is still in use. " +
-                            "Keep yours, or switch to the new reading.",
-                        style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(top = 4.dp),
-                    )
+    val allCards by vm.cards.collectAsStateWithLifecycle()
+    val waiting = failed.filter { it.ruleId == com.uaefinancial.tracker.data.Repository.SI_RULE }
+    val accountsByBank = allCards.filter { it.cardType == com.uaefinancial.tracker.data.CardTypes.ACCOUNT }
+    val counted = listOf(failed.size, held.size, whichItems.size, unknownGroups.size)
+    val open = counted.sum()
+    // Opens on the first page that has something waiting; after that it stays where you put it.
+    var tab by rememberSaveable { mutableStateOf(-1) }
+    val at = if (tab >= 0) tab else counted.indexOfFirst { it > 0 }.coerceAtLeast(0)
+    SubPage("Needs review", if (open == 0) "All clear. Nothing waiting." else "$open quick ${if (open == 1) "check" else "checks"} for you.", onBack) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = Gutter, end = Gutter, top = 12.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item(key = "counts") {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StatTile("Read", "${counts.values.sum()}", "bank SMS", Modifier.weight(1f), Ink.violet)
+                    StatTile("Counted", "${counts["TRANSACTION"] ?: 0}", "transactions", Modifier.weight(1f), Ink.green)
+                    StatTile("Set aside", "${counts["IGNORED"] ?: 0}", "not spends", Modifier.weight(1f), Ink.amber)
                 }
             }
-            items(held.size) { i ->
-                val h = held[i]
-                Panel(Modifier.fillMaxWidth()) {
-                    Text("Now: ${h.keptSummary}", style = MaterialTheme.typography.bodyMedium)
-                    Text("New reading: ${h.newSummary}", style = MaterialTheme.typography.bodyMedium, color = Ink.muted)
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 4.dp)) {
-                        TextButton(onClick = { vm.keepReading(h.smsId) }) { Text("Keep mine") }
-                        TextButton(onClick = { vm.useNewReading(h.smsId) }) { Text("Use new") }
-                    }
-                }
-            }
-        }
-        if (unknown.isNotEmpty()) {
-            item {
-                Panel(Modifier.fillMaxWidth()) {
-                    Text("${unknown.size} message${if (unknown.size == 1) "" else "s"} from senders Fils doesn't know", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "These read like a bank transaction but come from a sender that isn't one of your banks yet. Nothing here is counted. " +
-                            "If a sender is your bank, tap \"These are from my bank\" and Fils will read its messages. They stay here until you decide.",
-                        style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(top = 4.dp),
-                    )
-                }
-            }
-            items(unknownGroups.size) { gi ->
-                val msgs = unknownGroups[gi]
-                val first = msgs.first()
-                Panel(Modifier.fillMaxWidth()) {
-                    Text("${first.sender} · ${msgs.size} message${if (msgs.size == 1) "" else "s"}", style = MaterialTheme.typography.titleSmall)
-                    msgs.take(3).forEach { m ->
+            item(key = "tabs") { Segments(listOf("Fix", "On hold", "Account", "Senders"), at, { tab = it }, badges = counted) }
+            when (at) {
+                0 -> {
+                    if (failed.isEmpty()) item(key = "clear") { EmptyNote("Nothing to fix", "Every bank message was read.") }
+                    else item(key = "how") { Muted("Fils wasn't sure what these mean. Tell it what each one was; it can do the same for similar messages. Updates read them again by themselves.") }
+                items(failed, key = { it.id }) { s ->
+                    Panel(Modifier.fillMaxWidth()) {
+                        Text("${s.bank ?: s.sender} · ${fmtDateTime(s.receivedAt)}", style = MaterialTheme.typography.titleSmall)
+                        if (s.ruleId == com.uaefinancial.tracker.data.Repository.SI_RULE && s.note != null) {
+                            Text("⚠ " + s.note, style = MaterialTheme.typography.bodySmall, color = Ink.amber, modifier = Modifier.padding(top = 4.dp))
+                        }
                         Spacer(Modifier.height(6.dp))
-                        Text(
-                            if (m.kind == "RECOGNISABLE") "Looks like a transaction: ${m.reading ?: "amount found"}" else "Unfamiliar format (has an amount)",
-                            style = MaterialTheme.typography.bodySmall, color = Ink.amber,
-                        )
                         SelectionContainer {
-                            Text(m.body, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, color = Ink.muted)
+                            Text(
+                                s.body, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, color = Ink.muted,
+                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp, 18.dp, 18.dp, 4.dp)).background(Ink.surfaceHigh).padding(14.dp),
+                            )
                         }
-                        TextButton(onClick = { vm.dismissUnknown(m.id) }) { Text("Not financial", color = Ink.muted) }
-                    }
-                    if (msgs.size > 3) Text("+ ${msgs.size - 3} more from this sender", style = MaterialTheme.typography.bodySmall, color = Ink.faint)
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 4.dp)) {
-                        TextButton(onClick = { vm.acceptUnknownSender(first.sender, first.body) }) { Text("These are from my bank") }
-                        TextButton(onClick = { vm.hideUnknownSender(first.sender) }) { Text("Hide this sender", color = Ink.muted) }
-                    }
-                }
-            }
-        }
-        item {
-            Panel(Modifier.fillMaxWidth()) {
-                Text("Is one of your banks missing?", style = MaterialTheme.typography.titleSmall)
-                Text("Choose any sender from your messages and tell Fils it is your bank. Its messages are then read like any other bank.", style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(top = 4.dp))
-                TextButton(onClick = { pickingBank = true }) { Text("Choose a bank from my messages") }
-            }
-        }
-        val waiting = failed.filter { it.ruleId == com.uaefinancial.tracker.data.Repository.SI_RULE }
-        val accountsByBank = vm.cards.value.filter { it.cardType == com.uaefinancial.tracker.data.CardTypes.ACCOUNT }
-        if (waiting.size > 1) {
-            item {
-                Panel(Modifier.fillMaxWidth()) {
-                    Text("${waiting.size} transfers waiting for an account", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "These standing-instruction messages don't say which account the money left, and the balances don't settle it. " +
-                            "If you know it was one account, count them all there in one tap. Each becomes a transfer out (not spending).",
-                        style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(top = 4.dp),
-                    )
-                    val banks = waiting.map { it.bank ?: it.sender }.distinct()
-                    accountsByBank.filter { it.bank in banks }.forEach { c ->
-                        val n = waiting.count { (it.bank ?: it.sender) == c.bank }
-                        TextButton(onClick = { vm.countWaitingStandingOn(c.cardKey) }) {
-                            Text("Count all $n on ${c.nickname?.takeIf { it.isNotBlank() } ?: (c.bank + " ·" + (c.last4 ?: "????"))}")
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 4.dp)) {
+                            TextButton(onClick = { fixing = s }) { Text("Fix") }
+                            TextButton(onClick = { notTxn = s }) { Text("Not a transaction") }
+                            TextButton(onClick = { vm.dismiss(s.id) }) { Text("Dismiss", color = Ink.muted) }
                         }
                     }
                 }
-            }
-        }
-        if (nudge && failed.isNotEmpty()) {
-            item {
-                Panel(Modifier.fillMaxWidth()) {
-                    Text("Help Fils read these next time", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "${failed.size} message${if (failed.size == 1) "" else "s"} here couldn't be read. If you share just their format (no amounts, names, " +
-                            "numbers or card digits, never the message itself), Fils can learn them for you and for everyone with the same bank. " +
-                            "You can turn this off any time in More → Settings → Help Fils learn.",
-                        style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(top = 4.dp),
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 4.dp)) {
-                        TextButton(onClick = { vm.setShareConsent(true); nudge = false }) { Text("Share formats") }
-                        TextButton(onClick = { vm.snoozeShareNudge(); nudge = false }) { Text("Not now", color = Ink.muted) }
-                        TextButton(onClick = { vm.neverShareNudge(); nudge = false }) { Text("Never", color = Ink.muted) }
-                    }
-                }
-            }
-        }
-        if (failed.isEmpty() && held.isEmpty() && unknown.isEmpty() && whichItems.isEmpty()) {
-            item { Muted("Nothing to review. Every bank message was read.", Modifier.padding(8.dp)) }
-        }
-        if (whichItems.isNotEmpty()) {
-            item {
-                Panel(Modifier.fillMaxWidth()) {
-                    Text("${whichItems.size} to place on an account", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "These messages don't say which account or card. They are not counted anywhere until you choose.",
-                        style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(top = 4.dp),
-                    )
-                }
-            }
-            items(whichItems, key = { "which-" + it.id }) { s -> WhichAccountPanel(vm, s, onIgnore = { notTxn = s }) }
-        }
-        if (walletOnly.isNotEmpty()) {
-            item {
-                Panel(Modifier.fillMaxWidth()) {
-                    Text("Wallet only (${walletOnly.size})", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "Wallet messages still waiting for the bank's message. They are not counted. If the bank message comes, they join it by themselves.",
-                        style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(top = 4.dp),
-                    )
-                    walletOnly.forEach { w ->
-                        val line by produceState("", w.id) { value = vm.walletLine(w) ?: "" }
-                        Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Column(Modifier.weight(1f)) {
-                                Text(line.ifEmpty { w.bank ?: w.sender }, style = MaterialTheme.typography.bodyMedium)
-                                Text("${w.bank ?: w.sender} · ${fmtDateTime(w.receivedAt)}", style = MaterialTheme.typography.bodySmall, color = Ink.faint)
+                if (walletOnly.isNotEmpty()) {
+                    item {
+                        Panel(Modifier.fillMaxWidth()) {
+                            Text("Wallet only (${walletOnly.size})", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "Wallet messages still waiting for the bank's message. They are not counted. If the bank message comes, they join it by themselves.",
+                                style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(top = 4.dp),
+                            )
+                            walletOnly.forEach { w ->
+                                val line by produceState("", w.id) { value = vm.walletLine(w) ?: "" }
+                                Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(line.ifEmpty { w.bank ?: w.sender }, style = MaterialTheme.typography.bodyMedium)
+                                        Text("${w.bank ?: w.sender} · ${fmtDateTime(w.receivedAt)}", style = MaterialTheme.typography.bodySmall, color = Ink.faint)
+                                    }
+                                    TextButton(onClick = { vm.dismiss(w.id) }) { Text("Hide", color = Ink.muted) }
+                                }
                             }
-                            TextButton(onClick = { vm.dismiss(w.id) }) { Text("Hide", color = Ink.muted) }
                         }
                     }
                 }
-            }
-        }
-        items(failed, key = { it.id }) { s ->
-            Panel(Modifier.fillMaxWidth()) {
-                Text("${s.bank ?: s.sender} · ${fmtDateTime(s.receivedAt)}", style = MaterialTheme.typography.titleSmall)
-                if (s.ruleId == com.uaefinancial.tracker.data.Repository.SI_RULE && s.note != null) {
-                    Text("⚠ " + s.note, style = MaterialTheme.typography.bodySmall, color = Ink.amber, modifier = Modifier.padding(top = 4.dp))
                 }
-                Spacer(Modifier.height(6.dp))
-                SelectionContainer {
-                    Text(
-                        s.body, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, color = Ink.muted,
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Ink.bg).padding(10.dp),
-                    )
+                1 -> {
+                    if (held.isEmpty()) item(key = "clear") { EmptyNote("Nothing on hold", "When an update would read a message differently, it waits here for you.") }
+                if (held.isNotEmpty()) {
+                    item {
+                        Panel(Modifier.fillMaxWidth()) {
+                            Text("${held.size} message${if (held.size == 1) "" else "s"} would be read differently", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "An update reads these differently from before. Nothing was changed: your current reading is still in use. " +
+                                    "Keep yours, or switch to the new reading.",
+                                style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(top = 4.dp),
+                            )
+                        }
+                    }
+                    items(held.size) { i ->
+                        val h = held[i]
+                        Panel(Modifier.fillMaxWidth()) {
+                            Text("Now: ${h.keptSummary}", style = MaterialTheme.typography.bodyMedium)
+                            Text("New reading: ${h.newSummary}", style = MaterialTheme.typography.bodyMedium, color = Ink.muted)
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 4.dp)) {
+                                TextButton(onClick = { vm.keepReading(h.smsId) }) { Text("Keep mine") }
+                                TextButton(onClick = { vm.useNewReading(h.smsId) }) { Text("Use new") }
+                            }
+                        }
+                    }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 4.dp)) {
-                    TextButton(onClick = { fixing = s }) { Text("Fix") }
-                    TextButton(onClick = { notTxn = s }) { Text("Not a transaction") }
-                    TextButton(onClick = { vm.dismiss(s.id) }) { Text("Dismiss", color = Ink.muted) }
+                }
+                2 -> {
+                    if (whichItems.isEmpty() && waiting.size < 2) item(key = "clear") { EmptyNote("Nothing to place", "Money that names no account or card waits here until you choose.") }
+                if (whichItems.isNotEmpty()) {
+                    item {
+                        Panel(Modifier.fillMaxWidth()) {
+                            Text("${whichItems.size} to place on an account", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "These messages don't say which account or card. They are not counted anywhere until you choose.",
+                                style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(top = 4.dp),
+                            )
+                        }
+                    }
+                    items(whichItems, key = { "which-" + it.id }) { s -> WhichAccountPanel(vm, s, onIgnore = { notTxn = s }) }
+                }
+                if (waiting.size > 1) {
+                    item {
+                        Panel(Modifier.fillMaxWidth()) {
+                            Text("${waiting.size} transfers waiting for an account", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "These standing-instruction messages don't say which account the money left, and the balances don't settle it. " +
+                                    "If you know it was one account, count them all there in one tap. Each becomes a transfer out (not spending).",
+                                style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(top = 4.dp),
+                            )
+                            val banks = waiting.map { it.bank ?: it.sender }.distinct()
+                            accountsByBank.filter { it.bank in banks }.forEach { c ->
+                                val n = waiting.count { (it.bank ?: it.sender) == c.bank }
+                                TextButton(onClick = { vm.countWaitingStandingOn(c.cardKey) }) {
+                                    Text("Count all $n on ${c.nickname?.takeIf { it.isNotBlank() } ?: (c.bank + " ·" + (c.last4 ?: "????"))}")
+                                }
+                            }
+                        }
+                    }
+                }
+                }
+                else -> {
+                if (unknown.isNotEmpty()) {
+                    item {
+                        Panel(Modifier.fillMaxWidth()) {
+                            Text("${unknown.size} message${if (unknown.size == 1) "" else "s"} from senders Fils doesn't know", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "These read like a bank transaction but come from a sender that isn't one of your banks yet. Nothing here is counted. " +
+                                    "If a sender is your bank, tap \"These are from my bank\" and Fils will read its messages. They stay here until you decide.",
+                                style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(top = 4.dp),
+                            )
+                        }
+                    }
+                    items(unknownGroups.size) { gi ->
+                        val msgs = unknownGroups[gi]
+                        val first = msgs.first()
+                        Panel(Modifier.fillMaxWidth()) {
+                            Text("${first.sender} · ${msgs.size} message${if (msgs.size == 1) "" else "s"}", style = MaterialTheme.typography.titleSmall)
+                            msgs.take(3).forEach { m ->
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    if (m.kind == "RECOGNISABLE") "Looks like a transaction: ${m.reading ?: "amount found"}" else "Unfamiliar format (has an amount)",
+                                    style = MaterialTheme.typography.bodySmall, color = Ink.amber,
+                                )
+                                SelectionContainer {
+                                    Text(m.body, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, color = Ink.muted)
+                                }
+                                TextButton(onClick = { vm.dismissUnknown(m.id) }) { Text("Not financial", color = Ink.muted) }
+                            }
+                            if (msgs.size > 3) Text("+ ${msgs.size - 3} more from this sender", style = MaterialTheme.typography.bodySmall, color = Ink.faint)
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 4.dp)) {
+                                TextButton(onClick = { vm.acceptUnknownSender(first.sender, first.body) }) { Text("These are from my bank") }
+                                TextButton(onClick = { vm.hideUnknownSender(first.sender) }) { Text("Hide this sender", color = Ink.muted) }
+                            }
+                        }
+                    }
+                }
+                item {
+                    Panel(Modifier.fillMaxWidth()) {
+                        Text("Is one of your banks missing?", style = MaterialTheme.typography.titleSmall)
+                        Text("Choose any sender from your messages and tell Fils it is your bank. Its messages are then read like any other bank.", style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(top = 4.dp))
+                        TextButton(onClick = { pickingBank = true }) { Text("Choose a bank from my messages") }
+                    }
+                }
+                if (nudge && failed.isNotEmpty()) {
+                    item {
+                        Panel(Modifier.fillMaxWidth()) {
+                            Text("Help Fils read these next time", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "${failed.size} message${if (failed.size == 1) "" else "s"} here couldn't be read. If you share just their format (no amounts, names, " +
+                                    "numbers or card digits, never the message itself), Fils can learn them for you and for everyone with the same bank. " +
+                                    "You can turn this off any time in More → Security and backup → Privacy.",
+                                style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(top = 4.dp),
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 4.dp)) {
+                                TextButton(onClick = { vm.setShareConsent(true); nudge = false }) { Text("Share formats") }
+                                TextButton(onClick = { vm.snoozeShareNudge(); nudge = false }) { Text("Not now", color = Ink.muted) }
+                                TextButton(onClick = { vm.neverShareNudge(); nudge = false }) { Text("Never", color = Ink.muted) }
+                            }
+                        }
+                    }
+                }
                 }
             }
         }
@@ -744,7 +451,7 @@ fun FixSmsDialog(vm: MainViewModel, sms: SmsEntity, onDismiss: () -> Unit) {
                         if (com.uaefinancial.tracker.learn.Learning.publicBankName(sms.sender, sms.bank) == null) com.uaefinancial.tracker.learn.Learning.publicSender(sms.sender) else null
                     }
                     Text(
-                        if (shape != null) "Only this shape" + (senderTag?.let { " and the bank's sender name ($it)" } ?: "") + " is shared (turn off in More → Settings): $shape"
+                        if (shape != null) "Only this shape" + (senderTag?.let { " and the bank's sender name ($it)" } ?: "") + " is shared (turn off in More → Security and backup): $shape"
                         else "Nothing from this message is shared: it has details that can't be hidden.",
                         style = MaterialTheme.typography.bodySmall, color = Ink.faint,
                     )
@@ -813,7 +520,7 @@ fun PickSenderDialog(onPick: (String) -> Unit, onDismiss: () -> Unit) {
     var query by remember { mutableStateOf("") }
     LaunchedEffect(Unit) {
         try { all = withContext(Dispatchers.IO) { com.uaefinancial.tracker.sms.InboxReader.allSenders(ctx) } }
-        catch (e: SecurityException) { error = "Allow SMS access first (More → Settings), then try again." }
+        catch (e: SecurityException) { error = "Allow SMS access first (More → Run the setup again), then try again." }
         catch (e: Exception) { error = "Couldn't read your messages: ${e.message ?: e.javaClass.simpleName}" }
     }
     AlertDialog(
@@ -1066,10 +773,10 @@ fun AddCardDialog(onAdd: (bank: String, last4: String, type: CardType, nickname:
 private val helpItems = listOf(
     "How does the app know what I spend?" to
         "Your bank sends an SMS for every card spend, payment and transfer. The app reads those messages on your phone and turns them into transactions. " +
-        "Tap Sync (↻) to import new ones, or turn on \"Record new messages automatically\" in More.",
+        "Tap Sync (↻) to import new ones, or turn on \"Record new messages automatically\" in More → Messages and alerts.",
     "Is my data safe?" to
         "Yes. Your messages, amounts, merchants and cards stay on your phone. The app only reads SMS from bank senders, and never stores one-time passwords (OTPs). " +
-        "It uses the internet for two things only: downloading a signed list of bank formats, and (unless you switch it off in More → Settings → Help Fils learn) sending the masked shape of a message it could not read, with no amounts, names or numbers. " +
+        "It uses the internet for two things only: downloading a signed list of bank formats, and (unless you switch it off in More → Security and backup → Privacy) sending the masked shape of a message it could not read, with no amounts, names or numbers. " +
         "Backups are files you save yourself.",
     "Android says the SMS permission is restricted" to
         "Android blocks SMS access for apps installed from a file. Open Settings → Apps → Fils → ⋮ (top right) → Allow restricted settings, " +
@@ -1085,14 +792,14 @@ private val helpItems = listOf(
         "Each card has a \"Show & count\" switch: debit cards and bank accounts are off by default, so money isn't counted twice when you pay a card from your account.",
     "Foreign currency" to
         "Spends in other currencies are also shown in your home currency with approximate rates (marked ≈). Set your own rates in " +
-            "More → Exchange rates, and your home currency in More → Home currency.",
+            "More → Currency and export, and your home currency there too.",
     "Card due dates and statements" to
         "When your bank sends a statement SMS, the card shows the amount due and due date, and whether it's paid. You can also check a statement PDF " +
-        "(More → Check a statement PDF) to compare it with what the app recorded and add anything missing.",
+        "(More → Check a statement) to compare it with what the app recorded and add anything missing.",
     "Adding things by hand" to
-        "On Activity, tap + and type it like you'd say it: \"lunch 45\", \"taxi 30 aed\", \"usd 20 netflix #1234\" (#1234 = the card's last 4 digits), \"refund amazon 50\".",
+        "Tap + in the bar below and type it like you'd say it: \"lunch 45\", \"taxi 30 aed\", \"usd 20 netflix #1234\" (#1234 = the card's last 4 digits), \"refund amazon 50\".",
     "New messages are missed when the app is closed" to
-        "Some phones put apps to sleep. In More, tap \"Keep it working\" and set the app's battery use to Unrestricted. A Sync always catches up anyway.",
+        "Some phones put apps to sleep. In More → Messages and alerts, tap \"Stop the phone putting Fils to sleep\" and set the app's battery use to Unrestricted. A Sync always catches up anyway.",
 )
 
 @Composable
@@ -1132,7 +839,7 @@ fun HomeCurrencyDialog(current: String, onPick: (String) -> Unit, onDismiss: () 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     "Totals, budgets, alerts and reports are in this currency; other currencies are converted with the rates in " +
-                        "More → Exchange rates. Changing it reads your messages again (a \"$\" or \"Rs\" then means your currency). " +
+                        "More → Currency and export. Changing it reads your messages again (a \"$\" or \"Rs\" then means your currency). " +
                         "Budgets and alert amounts keep their numbers.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1157,27 +864,25 @@ fun HomeCurrencyDialog(current: String, onPick: (String) -> Unit, onDismiss: () 
 }
 
 
-/** The app's own launcher icon (so a bank app is recognised at a glance); a neutral dot if it can't be loaded. */
+/** The app's own launcher icon (so a bank app is recognised at a glance), loaded in the background; a plain tile until then. */
 @Composable
 fun AppLogo(pkg: String, size: androidx.compose.ui.unit.Dp = 36.dp) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    val bmp = remember(pkg) {
-        runCatching {
-            ctx.packageManager.getApplicationIcon(pkg).let { d ->
-                androidx.core.graphics.drawable.DrawableCompat.wrap(d.mutate()).let { w ->
-                    val px = 96
-                    val b = android.graphics.Bitmap.createBitmap(px, px, android.graphics.Bitmap.Config.ARGB_8888)
-                    val c = android.graphics.Canvas(b)
-                    w.setBounds(0, 0, px, px)
-                    w.draw(c)
-                    b.asImageBitmap()
-                }
-            }
-        }.getOrNull()
+    val bmp by produceState(appLogos.get(pkg), pkg) {
+        if (value == null) value = withContext(Dispatchers.IO) { loadLogo(ctx, pkg) }?.also { appLogos.put(pkg, it) }
     }
-    if (bmp != null) {
-        androidx.compose.foundation.Image(bmp, null, Modifier.size(size).clip(RoundedCornerShape(10.dp)))
-    } else {
-        Box(Modifier.size(size).clip(RoundedCornerShape(10.dp)).background(Ink.surfaceHigh))
-    }
+    val b = bmp
+    if (b != null) androidx.compose.foundation.Image(b, null, Modifier.size(size).clip(RoundedCornerShape(10.dp)))
+    else Box(Modifier.size(size).clip(RoundedCornerShape(10.dp)).background(Ink.surfaceHigh))
 }
+
+private val appLogos = android.util.LruCache<String, androidx.compose.ui.graphics.ImageBitmap>(120)
+
+private fun loadLogo(ctx: android.content.Context, pkg: String): androidx.compose.ui.graphics.ImageBitmap? = runCatching {
+    val icon = ctx.packageManager.getApplicationIcon(pkg).mutate()
+    val px = 96
+    val b = android.graphics.Bitmap.createBitmap(px, px, android.graphics.Bitmap.Config.ARGB_8888)
+    icon.setBounds(0, 0, px, px)
+    icon.draw(android.graphics.Canvas(b))
+    b.asImageBitmap()
+}.getOrNull()

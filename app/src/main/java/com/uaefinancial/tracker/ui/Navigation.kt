@@ -1,29 +1,40 @@
 package com.uaefinancial.tracker.ui
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ReceiptLong
-import androidx.compose.material.icons.filled.CreditCard
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.CreditCard
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.graphics.vector.ImageVector
 
 /** Bottom-bar tabs plus a back stack for detail screens. Add a Route + a branch in AppRoot's `when` for new screens. */
 enum class Tab(val label: String, val icon: ImageVector) {
-    HOME("Home", Icons.Filled.Home),
-    ACTIVITY("Activity", Icons.AutoMirrored.Filled.ReceiptLong),
-    CARDS("Cards", Icons.Filled.CreditCard),
-    MORE("More", Icons.Filled.Menu),
+    HOME("Home", Icons.Outlined.Home),
+    ACTIVITY("Activity", Icons.AutoMirrored.Outlined.ReceiptLong),
+    ADD("Add", Icons.Rounded.Add),
+    CARDS("Cards", Icons.Outlined.CreditCard),
+    MORE("More", Icons.Outlined.GridView),
 }
 
 sealed interface Route {
     data class Home(val tab: Tab) : Route
     /** Card profile: limit, statement/due day, reminders, utilisation, statement status, payments. */
-    data class CardDetail(val cardKey: String) : Route
-    /** Editable exchange rates (in your home currency). */
-    data object Rates : Route
-    /** Fixed monthly payments you add by hand. */
-    data object FixedPayments : Route
+    data class CardDetail(val cardKey: String, val tab: Int = 0) : Route
+    /** One period seen seven ways (see InsightsScreen for the tabs). */
+    data class Insights(val tab: Int) : Route
+    /** Coming up, budgets, fixed payments, recurring, goals. */
+    data class Plan(val tab: Int) : Route
+    data class MessagesAlerts(val tab: Int) : Route
+    data class SecurityBackup(val tab: Int) : Route
+    data object Appearance : Route
+    /** Home currency, exchange rates, reports. */
+    data class CurrencyExport(val tab: Int) : Route
+    data object LockWidget : Route
+    data object Practise : Route
+    /** The five cards after the first setup. */
+    data object Stories : Route
     /** Compare a card's statement PDF with the app. */
     data class StatementCheck(val cardKey: String?) : Route
     /** Bank messages the app couldn't read: fix, ignore or dismiss them. */

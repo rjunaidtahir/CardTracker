@@ -8,6 +8,17 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.uaefinancial.tracker.TrackerApp
+import com.uaefinancial.tracker.core.CardFilter
+import com.uaefinancial.tracker.core.DueState
+import com.uaefinancial.tracker.core.FixedSchedule
+import com.uaefinancial.tracker.core.HomeLayout
+import com.uaefinancial.tracker.core.HomeSection
+import com.uaefinancial.tracker.core.MerchantTotal
+import com.uaefinancial.tracker.core.Merchants
+import com.uaefinancial.tracker.core.PaidMarks
+import com.uaefinancial.tracker.core.ToPay
+import com.uaefinancial.tracker.core.Usual
+import com.uaefinancial.tracker.core.Usuals
 import com.uaefinancial.tracker.core.CurrencyTotal
 import com.uaefinancial.tracker.core.IngestOutcome
 import com.uaefinancial.tracker.core.InsightTxn
@@ -42,6 +53,7 @@ import com.uaefinancial.tracker.data.StatementEntity
 import com.uaefinancial.tracker.data.TransactionEntity
 import com.uaefinancial.tracker.notify.DueReminders
 import com.uaefinancial.tracker.parser.CardType
+import com.uaefinancial.tracker.parser.ManualEntry
 import com.uaefinancial.tracker.parser.ManualEntryParser
 import com.uaefinancial.tracker.parser.TxnType
 import com.uaefinancial.tracker.parser.SmsParser
@@ -115,6 +127,11 @@ data class OverviewState(
     val txnCount: Int = 0,
     val avgPerDayMinor: Long = 0,
     val topMerchants: List<Pair<String, Long>> = emptyList(),
+    /** Every shop of the period, largest first. */
+    val merchants: List<MerchantTotal> = emptyList(),
+    /** Newest purchases and refunds of the period. */
+    val latest: List<InsightTxn> = emptyList(),
+    val biggest: InsightTxn? = null,
     /** Money that came into your bank accounts (salary, transfers in) in the period. */
     val moneyInMinor: Long = 0,
 )
@@ -139,8 +156,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val period = MutableStateFlow(Period.of(PeriodKind.MONTH, LocalDate.now(zone)))
     /** Transactions search text (merchant, category, card, amount). */
     val search = MutableStateFlow("")
-    /** null = all cards */
-    val cardFilter = MutableStateFlow<String?>(null)
+    /** Cards ticked in "Which cards?" (core.CardFilter); empty = all the cards you count. */
+    val cardFilter = MutableStateFlow<Set<String>>(emptySet())
     /** null = all categories */
     val categoryFilter = MutableStateFlow<Long?>(null)
     val message = MutableStateFlow<String?>(null)
@@ -168,6 +185,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun onForeground() {
         // 2.9.1: look for new rules when the app comes to the front (at most every 15 minutes; never blocks).
         runCatching { com.uaefinancial.tracker.learn.RulesUpdater.checkSoon(ctApp, com.uaefinancial.tracker.core.RulesFetch.Trigger.APP_OPEN) }
+        duplicateNotice.value = prefs.duplicateNotice
         if (LockPolicy.shouldLock(prefs.lockEnabled, backgroundedAt, System.currentTimeMillis(), prefs.lockTimeoutMs) && backgroundedAt != null) {
             locked.value = true
         }
@@ -219,31 +237,40 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * (Card detail → Show transactions) still shows its transactions.
      */
     val transactions: StateFlow<List<TransactionEntity>> =
-        combine(period, cardFilter, categoryFilter) { p, c, cat -> Triple(p, c, cat) }
-            .flatMapLatest { (p, c, cat) ->
-                val (from, to) = range(p)
-                combine(dao.txns(from, to, c), dao.cards(), dao.categories(), search) { list, cards, cats, q ->
-                    val visible = if (c != null) list else {
-                        val hidden = cards.filterNot { it.countInSpending }.map { it.cardKey }.toSet()
-                        list.filter { it.cardKey == null || it.cardKey !in hidden }
-                    }
-                    val byCat = if (cat == null) visible else visible.filter { it.categoryId == cat }
-                    val query = q.trim()
-                    if (query.isEmpty()) byCat else {
-                        val names = cats.associate { it.id to it.name }
-                        val nick = cards.associate { it.cardKey to (it.nickname ?: "") }
-                        val terms = query.split(Regex("[,\\s]+")).filter { it.isNotBlank() }
-                        byCat.filter { t ->
-                            val hay = listOf(
-                                t.merchant, t.bank, t.cardKey ?: "", t.categoryId?.let { names[it] } ?: "",
-                                nick[t.cardKey] ?: "", com.uaefinancial.tracker.parser.Money.fromMinor(t.amountMinor).toPlainString(),
-                            ).joinToString(" ")
-                            terms.any { hay.contains(it, ignoreCase = true) }
-                        }
+        period.flatMapLatest { p -> range(p).let { (from, to) -> filtered(from, to) } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    /** One calendar month with the same card, category and search filters (the Calendar tab). */
+    fun monthTransactions(m: YearMonth): kotlinx.coroutines.flow.Flow<List<TransactionEntity>> =
+        filtered(m.atDay(1).startMs(), m.plusMonths(1).atDay(1).startMs())
+
+    private fun filtered(from: Long, to: Long): kotlinx.coroutines.flow.Flow<List<TransactionEntity>> =
+        combine(cardFilter, categoryFilter) { c, cat -> c to cat }.flatMapLatest { (picked, cat) ->
+            combine(dao.txns(from, to, null), dao.cards(), dao.categories(), search) { list, cards, cats, q ->
+                val hidden = cards.filterNot { it.countInSpending }.map { it.cardKey }.toSet()
+                val visible = list.filter { CardFilter.shows(it.cardKey, picked, hidden) }
+                val byCat = if (cat == null) visible else visible.filter { it.categoryId == cat }
+                val query = q.trim()
+                if (query.isEmpty()) byCat else {
+                    val names = cats.associate { it.id to it.name }
+                    val nick = cards.associate { it.cardKey to (it.nickname ?: "") }
+                    val terms = query.split(Regex("[,\\s]+")).filter { it.isNotBlank() }
+                    byCat.filter { t ->
+                        val hay = listOf(
+                            t.merchant, t.bank, t.cardKey ?: "", t.categoryId?.let { names[it] } ?: "",
+                            nick[t.cardKey] ?: "", com.uaefinancial.tracker.parser.Money.fromMinor(t.amountMinor).toPlainString(),
+                        ).joinToString(" ")
+                        terms.any { hay.contains(it, ignoreCase = true) }
                     }
                 }
             }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+        }
+
+    /** Spending of the selected period per card key ([CardFilter.TYPED] = typed entries), for "Which cards?". */
+    val cardAmounts: StateFlow<Map<String, Long>> =
+        period.flatMapLatest { p -> range(p).let { (from, to) -> dao.txns(from, to, null) } }
+            .map { l -> l.groupBy { it.cardKey ?: CardFilter.TYPED }.mapValues { (_, t) -> spendingTotal(t, emptySet()) } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     val cards: StateFlow<List<CardEntity>> =
         dao.cards().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -351,6 +378,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         amountMinor = amountMinor,
     )
 
+    /** The figures of [txns] as the screens' calculations take them. */
+    fun insights(txns: List<TransactionEntity>): List<InsightTxn> = txns.map { it.toInsight() }
+
     /** Transactions for the selected period plus the one before it (for the comparison). */
     private val periodAndPreviousTxns =
         period.flatMapLatest { p ->
@@ -358,48 +388,126 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             dao.txnsBetween(from?.startMs() ?: 0L, p.end?.plusDays(1)?.startMs() ?: Long.MAX_VALUE)
         }
 
+    /** Every figure of one period. [picked] = the cards ticked in the card filter (empty = all counted cards). */
+    private fun overviewOf(
+        p: Period, windowTxns: List<TransactionEntity>, recent: List<TransactionEntity>, hidden: Set<String>, cardList: List<CardEntity>, picked: Set<String>,
+    ): OverviewState {
+        // EMIs and other fixed payments usually leave a bank account, which is often switched off: still look there for recurring.
+        val accountKeys = cardList.filter { it.cardType == CardTypes.ACCOUNT }.map { it.cardKey }.toSet()
+        // A card you pick shows its own figures even when it is switched off in totals.
+        val excluded = if (picked.isEmpty()) hidden else emptySet()
+        fun mine(l: List<TransactionEntity>) = if (picked.isEmpty()) l else l.filter { CardFilter.shows(it.cardKey, picked, hidden) }
+        val today = LocalDate.now(zone)
+        val window = mine(windowTxns).map { it.toInsight() }
+        val inPeriod = window.filter { p.contains(it.date) }
+        val prev = p.previous()
+        val inPrev = if (prev == null) emptyList() else window.filter { prev.contains(it.date) }
+        fun total(l: List<InsightTxn>) = Spending.totalAedMinor(l.map { Spending.Item(it.type, it.amountAedMinor, it.cardKey) }, excluded)
+        val spent = total(inPeriod)
+        // Timeline: from the period start (or the first transaction for All) to its end, capped at today.
+        val tlStart = p.start ?: inPeriod.minOfOrNull { it.date } ?: today
+        val tlEnd = listOfNotNull(p.end, today).min().let { if (it.isBefore(tlStart)) tlStart else it }
+        val bucket = Timeline.bucketFor(tlStart, tlEnd)
+        val days = java.time.temporal.ChronoUnit.DAYS.between(tlStart, tlEnd) + 1
+        val recentAll = mine(recent).map { it.toInsight() }
+        val counted = inPeriod.filter { it.cardKey == null || it.cardKey !in excluded }
+        val merchants = Merchants.of(inPeriod, inPrev, excluded)
+        return OverviewState(
+            period = p,
+            spentMinor = spent,
+            previous = prev,
+            previousMinor = total(inPrev),
+            byCategory = Insights.byCategory(inPeriod, excluded),
+            byCard = Insights.byCard(inPeriod, excluded),
+            timeline = Timeline.of(inPeriod, excluded, tlStart, tlEnd, bucket),
+            bucket = bucket,
+            history = Insights.byMonth(recentAll, excluded, YearMonth.now(zone), 12),
+            byCurrency = Insights.byCurrency(inPeriod, excluded),
+            recurring = Insights.recurring(recentAll.filter { it.cardKey == null || it.cardKey !in excluded || it.cardKey in accountKeys }, today),
+            txnCount = counted.count { it.type == TxnType.PURCHASE || it.type == TxnType.REFUND },
+            avgPerDayMinor = if (days > 0) spent / days else 0L,
+            topMerchants = merchants.take(5).map { it.name to it.amountMinor },
+            merchants = merchants,
+            latest = counted.filter { it.type == TxnType.PURCHASE || it.type == TxnType.REFUND }.sortedByDescending { it.date }.take(12),
+            biggest = counted.filter { it.type == TxnType.PURCHASE }.maxByOrNull { it.amountAedMinor ?: 0L },
+            // Money in is shown for every account, counted or not: salary etc. is not spending.
+            moneyInMinor = inPeriod.filter { it.type == TxnType.TRANSFER_IN }.sumOf { it.amountAedMinor ?: 0L },
+        )
+    }
+
+    private data class Window(val period: Period, val txns: List<TransactionEntity>)
+
+    private val overviewInputs = combine(period, periodAndPreviousTxns) { p, t -> Window(p, t) }
+
     val overview: StateFlow<OverviewState> =
-        combine(period, periodAndPreviousTxns, recentTxns, excludedCards, dao.cards()) { p, windowTxns, recent, excluded, cardList ->
-            // EMIs and other fixed payments usually leave a bank account, which is often switched off: still look there for recurring.
-            val accountKeys = cardList.filter { it.cardType == CardTypes.ACCOUNT }.map { it.cardKey }.toSet()
+        combine(overviewInputs, recentTxns, excludedCards, dao.cards(), cardFilter) { w, recent, hidden, cardList, picked ->
+            overviewOf(w.period, w.txns, recent, hidden, cardList, picked)
+        }.flowOn(Dispatchers.Default)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), OverviewState(Period.of(PeriodKind.MONTH, LocalDate.now(zone))))
+
+    // ------------------------------------------------------------ usuals, days
+    /** Places you go to often (last ~13 months), for one-tap adding. */
+    val usuals: StateFlow<List<Usual>> =
+        combine(recentTxns, excludedCards) { recent, hidden ->
+            val since = LocalDate.now(zone).minusDays(90)
+            Usuals.of(recent.map { it.toInsight() }.filter { !it.date.isBefore(since) }, hidden)
+        }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    /** Last six months of spending on one card, and the shops it goes to in the selected period. */
+    data class CardStory(val months: List<MonthTotal> = emptyList(), val shops: List<MerchantTotal> = emptyList())
+
+    fun cardStory(cardKey: String): kotlinx.coroutines.flow.Flow<CardStory> =
+        combine(recentTxns, period) { recent, p ->
+            val mine = recent.filter { it.cardKey == cardKey }.map { it.toInsight() }
+            CardStory(Insights.byMonth(mine, emptySet(), YearMonth.now(zone), 6), Merchants.of(mine.filter { p.contains(it.date) }, emptyList(), emptySet()).take(3))
+        }.flowOn(Dispatchers.Default)
+
+    // ------------------------------------------------------------ to pay
+    val paidMarks = MutableStateFlow(prefs.paidMarks)
+
+    /** "Mark paid" for a card's latest statement (kept on this phone; the next statement is open again). Adds no transaction. */
+    fun markCardPaid(d: CardDue, paid: Boolean) {
+        prefs.paidMarks = PaidMarks.set(paidMarks.value, d.card.cardKey, d.statement.dueDateEpochDay, paid)
+        paidMarks.value = prefs.paidMarks
+        message.value = if (paid) "${CardArts.displayName(d.card)} marked paid" else "Marked as not paid"
+    }
+
+    fun isMarkedPaid(marks: Set<String>, d: CardDue): Boolean = PaidMarks.has(marks, d.card.cardKey, d.statement.dueDateEpochDay)
+
+    /** Card statements and fixed payments still to pay, soonest first. */
+    val toPay: StateFlow<List<ToPay.Item>> by lazy {
+        combine(dues, fixedPayments, fixedAutoPaid, paidMarks) { dueList, fixed, auto, marks ->
             val today = LocalDate.now(zone)
-            val window = windowTxns.map { it.toInsight() }
-            val inPeriod = window.filter { p.contains(it.date) }
-            val prev = p.previous()
-            val inPrev = if (prev == null) emptyList() else window.filter { prev.contains(it.date) }
-            fun total(l: List<InsightTxn>) = Spending.totalAedMinor(l.map { Spending.Item(it.type, it.amountAedMinor, it.cardKey) }, excluded)
-            val spent = total(inPeriod)
-            // Timeline: from the period start (or the first transaction for All) to its end, capped at today.
-            val tlStart = p.start ?: inPeriod.minOfOrNull { it.date } ?: today
-            val tlEnd = listOfNotNull(p.end, today).min().let { if (it.isBefore(tlStart)) tlStart else it }
-            val bucket = Timeline.bucketFor(tlStart, tlEnd)
-            val days = java.time.temporal.ChronoUnit.DAYS.between(tlStart, tlEnd) + 1
-            val recentAll = recent.map { it.toInsight() }
-            val counted = inPeriod.filter { it.cardKey == null || it.cardKey !in excluded }
-            OverviewState(
-                period = p,
-                spentMinor = spent,
-                previous = prev,
-                previousMinor = total(inPrev),
-                byCategory = Insights.byCategory(inPeriod, excluded),
-                byCard = Insights.byCard(inPeriod, excluded),
-                timeline = Timeline.of(inPeriod, excluded, tlStart, tlEnd, bucket),
-                bucket = bucket,
-                history = Insights.byMonth(recentAll, excluded, YearMonth.now(zone), 12),
-                byCurrency = Insights.byCurrency(inPeriod, excluded),
-                recurring = Insights.recurring(recentAll.filter { it.cardKey == null || it.cardKey !in excluded || it.cardKey in accountKeys }, today),
-                txnCount = counted.count { it.type == TxnType.PURCHASE || it.type == TxnType.REFUND },
-                avgPerDayMinor = if (days > 0) spent / days else 0L,
-                topMerchants = counted
-                    .groupBy { it.merchantKey.ifBlank { it.merchant } }
-                    .map { (_, l) -> l.last().merchant to l.sumOf { Spending.contributionAedMinor(it.type, it.amountAedMinor, true) } }
-                    .filter { it.second > 0 }
-                    .sortedByDescending { it.second }
-                    .take(5),
-                // Money in is shown for every account, counted or not: salary etc. is not spending.
-                moneyInMinor = inPeriod.filter { it.type == TxnType.TRANSFER_IN }.sumOf { it.amountAedMinor ?: 0L },
-            )
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), OverviewState(Period.of(PeriodKind.MONTH, LocalDate.now(zone))))
+            val cardsDue = dueList.filter {
+                it.card.countInSpending && !it.status.isStale && it.status.state in setOf(DueState.UNPAID, DueState.OVERDUE, DueState.MIN_PAID)
+            }.map {
+                val cur = it.statement.currency
+                ToPay.Item(
+                    "card:" + it.card.cardKey, CardArts.displayName(it.card), LocalDate.ofEpochDay(it.statement.dueDateEpochDay),
+                    // Another currency counts at your rate; with no rate it is shown in its own currency and left out of the total.
+                    inHomeMinor(it.status.remainingMinor, cur) ?: 0L,
+                    it.statement.minimumDueMinor?.takeIf { _ -> it.status.state != DueState.MIN_PAID && cur == Home.code }, isMarkedPaid(marks, it),
+                    original = if (cur == Home.code) null else fmtMoney(it.status.remainingMinor, cur),
+                )
+            }
+            val fixedDue = fixed.filter { it.active }.map {
+                val paid = it.id in auto || FixedSchedule.paidThisMonth(it.lastPaidYm.toYm(), today)
+                ToPay.Item("fixed:" + it.id, it.name, FixedSchedule.nextDue(it.dayOfMonth, today, if (paid) YearMonth.from(today) else it.lastPaidYm.toYm()), it.amountMinor, null, paid)
+            }
+            ToPay.open(cardsDue + fixedDue)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    }
+
+    private fun inHomeMinor(minor: Long, currency: String): Long? =
+        if (currency == Home.code) minor
+        else repo.rateInHome(currency)?.let { java.math.BigDecimal(minor).multiply(java.math.BigDecimal(it.toPlainString())).setScale(0, java.math.RoundingMode.HALF_UP).toLong() }
+
+    fun setCardReminder(c: CardEntity, on: Boolean) = viewModelScope.launch {
+        repo.updateCardProfile(c.cardKey, c.nickname, c.creditLimitMinor, c.statementDay, c.dueDay, on)
+        message.value = if (!on) "No reminders for ${CardArts.displayName(c)}"
+        else if (remindersOn.value) "You'll be reminded before ${CardArts.displayName(c)} is due"
+        else "On for this card. Also switch on due-date reminders in More, Messages and alerts."
+    }
 
     // ------------------------------------------------------------ budgets
     val budgetLimits: StateFlow<Map<Long, Long>> =
@@ -650,7 +758,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Transactions tab: this card, from the day after its last statement until today. */
     fun showSinceStatement(cardKey: String, start: LocalDate) {
-        cardFilter.value = cardKey
+        cardFilter.value = setOf(cardKey)
         categoryFilter.value = null
         period.value = Period.custom(start, LocalDate.now(zone))
     }
@@ -664,6 +772,35 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         themeId.value = id
         AppThemes.current = AppThemes.byId(id)
     }
+    // ------------------------------------------------------------ Home layout, hidden amounts, welcome cards
+    val homeLayoutId = MutableStateFlow(prefs.homeLayout)
+    val homeSections = MutableStateFlow(HomeLayout.sections(prefs.homeLayout, prefs.homeSections))
+    fun setHomeLayout(id: String) {
+        prefs.homeLayout = id
+        homeLayoutId.value = id
+        homeSections.value = HomeLayout.sections(id, prefs.homeSections)
+    }
+    /** Your own choice and order: switches to "My Home". */
+    fun setHomeSections(sections: List<HomeSection>) {
+        prefs.homeSections = HomeLayout.encode(sections)
+        setHomeLayout("my")
+    }
+    fun setAmountsHidden(on: Boolean) { prefs.hideAmounts = on; Home.hidden = on }
+
+    val storiesSeen = MutableStateFlow(prefs.storiesSeen)
+    fun setStoriesSeen(seen: Boolean) { prefs.storiesSeen = seen; storiesSeen.value = seen }
+
+    // ------------------------------------------------------------ duplicates joined after the update
+    /** Purchases that were saved twice and are now joined; 0 = nothing to tell. */
+    val duplicateNotice = MutableStateFlow(prefs.duplicateNotice)
+    fun dismissDuplicateNotice() { prefs.duplicateNotice = 0; duplicateNotice.value = 0 }
+    fun undoDuplicates() = viewModelScope.launch {
+        withContext(Dispatchers.IO) { repo.undoDuplicateMerges() }
+        dismissDuplicateNotice()
+        message.value = "Put back as they were"
+        refreshWidget()
+    }
+
     fun setCardOrder(keys: List<String>) = viewModelScope.launch { repo.setCardOrder(keys) }
     fun setCardTheme(key: String, theme: String?) = viewModelScope.launch {
         // Picking a drawn look (or Automatic) removes your own picture file.
@@ -709,8 +846,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val cardList = dao.allCards()
             val hidden = cardList.filterNot { it.countInSpending }.map { it.cardKey }.toSet()
             val visible = all.filter { it.cardKey == null || it.cardKey !in hidden }
-            // Overview/budgets are only collected while Overview is showing: wait for figures of this period.
-            val ov = overview.first { it.period == p }
+            // Always every counted card, whatever is ticked in the card filter (the list of transactions is too).
+            val winFrom = p.previous()?.start ?: p.start
+            val ov = overviewOf(
+                p, dao.txnsListBetween(winFrom?.startMs() ?: 0L, to), recentTxns.first(), hidden, cardList, picked = emptySet(),
+            )
             val bs = budgetStatus.first()
             val data = ReportBuilder.build(
                 overview = ov,
@@ -825,7 +965,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setCustomPeriod(from: LocalDate, to: LocalDate) { period.value = Period.custom(from, to) }
     fun selectMonth(m: YearMonth) { period.value = Period.month(m) }
     fun setSearch(q: String) { search.value = q }
-    fun selectCard(key: String?) { cardFilter.value = key }
+    fun selectCard(key: String?) { cardFilter.value = setOfNotNull(key) }
+    fun toggleCard(key: String) { cardFilter.value = CardFilter.toggle(cardFilter.value, key) }
+    fun clearFilters() { cardFilter.value = emptySet(); categoryFilter.value = null; search.value = "" }
     fun selectCategory(id: Long?) { categoryFilter.value = id }
 
     // ------------------------------------------------------------------- sync
@@ -905,7 +1047,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Shows the Activity list for one card over a statement's period. */
     fun showStatementPeriod(cardKey: String, start: LocalDate, end: LocalDate) {
-        cardFilter.value = cardKey
+        cardFilter.value = setOf(cardKey)
         categoryFilter.value = null
         period.value = Period.custom(start, end)
     }
@@ -941,17 +1083,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Tick or untick one bank app ("package<TAB>name"). A ticked app's name becomes a bank sender if it isn't one already. */
-    fun setNotifApp(entry: String, on: Boolean) {
+    /** [bank]: the bank you chose for an app Fils doesn't know; null = the one it knows, or the app's own name. */
+    fun setNotifApp(entry: String, on: Boolean, bank: String? = null) {
         val pkg = entry.substringBefore('\t')
         val label = entry.substringAfter('\t', pkg)
         prefs.notifApps = prefs.notifApps.filterNot { it.substringBefore('\t') == pkg }.toSet() + (if (on) setOf(entry) else emptySet())
         notifApps.value = prefs.notifApps
         if (on) viewModelScope.launch(Dispatchers.IO) {
-            runCatching {
-                val bankName = com.uaefinancial.tracker.parser.SmsParser.anyBankFor(label)?.name ?: label
-                repo.addSender(label, bankName)
-            }
+            runCatching { repo.addSender(label, bank ?: com.uaefinancial.tracker.notify.NotifApps.bankFor(pkg, label) ?: label) }
         }
+    }
+
+    /** Every app with an icon (package, name); null until it has been read once. Asking the phone for them is slow, so never on the main thread. */
+    val installedApps = MutableStateFlow<List<Pair<String, String>>?>(null)
+    fun loadInstalledApps() {
+        viewModelScope.launch { installedApps.value = withContext(Dispatchers.IO) { com.uaefinancial.tracker.notify.NotifApps.installed(getApplication()) } }
     }
 
     fun shouldShowBatteryTip(): Boolean = !prefs.batteryTipShown
@@ -1010,7 +1156,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun rateInHome(currency: String): String? = repo.rateInHome(currency)?.toPlainString()
 
-    /** Changes your home currency (More → Home currency): messages are read again and every amount recalculated. */
+    /** Changes your home currency (More → Currency and export): messages are read again and every amount recalculated. */
     fun setHomeCurrency(code: String) = viewModelScope.launch {
         message.value = "Changing the home currency to $code…"
         try {
@@ -1086,6 +1232,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return true
     }
 
+    /** What the text would be saved as, for the preview while you type; null = no amount yet. */
+    fun previewManual(text: String): ManualEntry? = if (text.isBlank()) null else ManualEntryParser.parse(text)
+    suspend fun previewCategory(e: ManualEntry): Long? = repo.categoryFor(e)
+
+    /** The full form. [cardKey] null = cash or another card. */
+    fun addForm(entry: ManualEntry, cardKey: String?, categoryId: Long?, day: LocalDate) = viewModelScope.launch {
+        val now = java.time.ZonedDateTime.now(zone)
+        val at = if (day == now.toLocalDate()) now else day.atTime(12, 0).atZone(zone)
+        repo.addManual(entry, at.toInstant().toEpochMilli(), cardKey, categoryId)
+        message.value = "Added ${entry.description}: ${entry.currency} ${entry.amount.toPlainString()}"
+        refreshWidget()
+    }
+
     fun deleteTransaction(t: TransactionEntity) = viewModelScope.launch { repo.deleteTransaction(t); refreshWidget() }
 
     suspend fun rawSms(smsId: Long): String? = dao.smsBody(smsId)
@@ -1128,7 +1287,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ------------------------------------------------------------ first-run setup
     val onboarded = MutableStateFlow(prefs.onboarded)
-    fun finishOnboarding() { prefs.onboarded = true; onboarded.value = true }
+    fun finishOnboarding() {
+        prefs.onboarded = true; onboarded.value = true
+        // The look around is shown once, right after the first setup.
+        nav.selectTab(Tab.HOME)
+        if (!prefs.storiesSeen) nav.push(Route.Stories)
+    }
     fun restartOnboarding() { prefs.onboarded = false; onboarded.value = false }
 
     val displayName = MutableStateFlow(prefs.displayName)

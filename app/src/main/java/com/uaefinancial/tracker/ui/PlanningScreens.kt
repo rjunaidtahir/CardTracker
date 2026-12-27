@@ -1,8 +1,5 @@
 package com.uaefinancial.tracker.ui
 
-import com.uaefinancial.tracker.core.toDecimalOrNull
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,14 +11,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -48,7 +43,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -97,8 +91,8 @@ fun BudgetsPanel(status: List<BudgetStatus>, names: Map<Long, String>, onEdit: (
                     }
                     ShareBar(b.percent / 100f, color)
                     Text(
-                        "${fmtMoney(b.spentMinor)} of ${fmtMoney(b.limitMinor)} · " +
-                            if (b.remainingMinor >= 0) "${fmtMoney(b.remainingMinor)} left" else "${fmtMoney(-b.remainingMinor)} over",
+                        "${shown(b.spentMinor)} of ${shown(b.limitMinor)} · " +
+                            if (b.remainingMinor >= 0) "${shown(b.remainingMinor)} left" else "${shown(-b.remainingMinor)} over",
                         style = MaterialTheme.typography.bodySmall, color = Ink.muted,
                     )
                 }
@@ -142,29 +136,6 @@ fun BudgetDialog(categories: List<CategoryEntity>, limits: Map<Long, Long>, onSa
 
 // ================================================================ fixed payments
 
-/** Overview panel: fixed payments this month (unpaid first). */
-@Composable
-fun FixedPaymentsPanel(items: List<FixedPaymentEntity>, autoPaid: Set<Long>, onManage: () -> Unit, onPaid: (FixedPaymentEntity) -> Unit, modifier: Modifier = Modifier) {
-    val today = LocalDate.now()
-    val active = items.filter { it.active }
-    Panel(modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Fixed payments", style = MaterialTheme.typography.titleMedium)
-                val unpaid = active.filterNot { FixedSchedule.paidThisMonth(it.lastPaidYm.toYm(), today) || it.id in autoPaid }
-                Text(
-                    if (active.isEmpty()) "Rent, school fees, loans without SMS"
-                    else "${fmtMoney(unpaid.sumOf { it.amountMinor })} still to pay this month",
-                    style = MaterialTheme.typography.bodySmall, color = Ink.muted,
-                )
-            }
-            TextButton(onClick = onManage) { Text(if (active.isEmpty()) "Add" else "Manage") }
-        }
-        active.sortedWith(compareBy({ FixedSchedule.paidThisMonth(it.lastPaidYm.toYm(), today) || it.id in autoPaid }, { FixedSchedule.nextDue(it.dayOfMonth, today, it.lastPaidYm.toYm()) }))
-            .take(6).forEach { f -> FixedRow(f, today, bySms = f.id in autoPaid, onPaid = { onPaid(f) }) }
-    }
-}
-
 fun String?.toYm(): YearMonth? = this?.let { runCatching { YearMonth.parse(it) }.getOrNull() }
 
 @Composable
@@ -191,7 +162,7 @@ fun FixedRow(f: FixedPaymentEntity, today: LocalDate, bySms: Boolean = false, on
             Text(status, style = MaterialTheme.typography.bodySmall, color = color)
         }
         Column(horizontalAlignment = Alignment.End) {
-            Text(fmtMoney(f.amountMinor), fontWeight = FontWeight.SemiBold)
+            Text(shown(f.amountMinor), fontWeight = FontWeight.SemiBold)
             if (!paid && onPaid != null) {
                 Text(
                     "Mark paid", color = Ink.green, style = MaterialTheme.typography.labelLarge,
@@ -223,7 +194,7 @@ fun FixedPaymentsScreen(vm: MainViewModel) {
         item {
             Text(
                 "Monthly payments with a due date: rent, school fees, a car EMI. You get reminders 3 days before, the day before and on the day " +
-                    "(with Due-date reminders on in Settings). If a bank SMS this month shows the same amount (within 5%) from the chosen card or account, " +
+                    "(with due-date reminders on in More → Messages and alerts). If a bank SMS this month shows the same amount (within 5%) from the chosen card or account, " +
                     "it is marked paid automatically. For payments without an SMS, \"Mark paid\" adds it to your transactions so it counts in spending and budgets.",
                 style = MaterialTheme.typography.bodySmall, color = Ink.muted,
             )
@@ -238,7 +209,7 @@ fun FixedPaymentsScreen(vm: MainViewModel) {
                 Panel(Modifier.fillMaxWidth()) {
                     Row {
                         Eyebrow("Monthly total", Modifier.weight(1f))
-                        Text(fmtMoney(items.filter { it.active }.sumOf { it.amountMinor }), fontWeight = FontWeight.SemiBold, color = Ink.green)
+                        Text(shown(items.filter { it.active }.sumOf { it.amountMinor }), fontWeight = FontWeight.SemiBold, color = Ink.green)
                     }
                     items.forEach { f ->
                         Box(Modifier.fillMaxWidth()) {
@@ -346,45 +317,6 @@ private fun FixedPaymentDialog(
 }
 
 // ================================================================ settings pieces
-
-/** Theme choice: a preview tile per theme. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun ThemePicker(selected: String, onPick: (String) -> Unit) {
-    Column {
-        Text("Theme", style = MaterialTheme.typography.titleMedium)
-        Text("Colours for the whole app. Card tiles keep their own looks.", style = MaterialTheme.typography.bodySmall, color = Ink.muted)
-        Spacer(Modifier.height(10.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            AppThemes.all.forEach { p ->
-                val on = p.id == selected
-                Column(
-                    Modifier.width(100.dp).clip(RoundedCornerShape(16.dp))
-                        .border(if (on) 2.5.dp else 1.dp, if (on) Ink.green else Ink.border, RoundedCornerShape(16.dp))
-                        .clickable { onPick(p.id) },
-                ) {
-                    Box(Modifier.fillMaxWidth().height(64.dp).background(Brush.verticalGradient(listOf(p.bgTop, p.bg))).padding(8.dp)) {
-                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(p.surface).padding(6.dp)) {
-                            Box(Modifier.width(34.dp).height(6.dp).clip(RoundedCornerShape(3.dp)).background(p.muted))
-                            Spacer(Modifier.height(4.dp))
-                            Box(Modifier.width(50.dp).height(9.dp).clip(RoundedCornerShape(3.dp)).background(p.accent))
-                            Spacer(Modifier.height(4.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Box(Modifier.size(8.dp).clip(CircleShape).background(p.accent2))
-                                Box(Modifier.size(8.dp).clip(CircleShape).background(p.amber))
-                                Box(Modifier.size(8.dp).clip(CircleShape).background(p.red))
-                            }
-                        }
-                    }
-                    Text(
-                        p.name, style = MaterialTheme.typography.labelMedium, color = Ink.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.fillMaxWidth().background(Ink.surfaceHigh).padding(horizontal = 8.dp, vertical = 6.dp),
-                    )
-                }
-            }
-        }
-    }
-}
 
 @Composable
 fun AlertsSettings(vm: MainViewModel, onToggle: (Boolean) -> Unit) {

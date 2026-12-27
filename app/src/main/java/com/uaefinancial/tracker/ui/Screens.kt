@@ -20,11 +20,8 @@ import androidx.compose.foundation.border
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.NorthEast
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SouthWest
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SwitchDefaults
 import com.uaefinancial.tracker.core.Period
 import com.uaefinancial.tracker.core.PeriodKind
@@ -52,22 +49,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -79,15 +67,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.uaefinancial.tracker.data.CardEntity
@@ -95,7 +80,6 @@ import com.uaefinancial.tracker.data.InstalmentPlanEntity
 import com.uaefinancial.tracker.data.StatementEntity
 import com.uaefinancial.tracker.data.CategoryEntity
 import com.uaefinancial.tracker.data.CardTypes
-import com.uaefinancial.tracker.data.SmsEntity
 import com.uaefinancial.tracker.data.TransactionEntity
 import com.uaefinancial.tracker.parser.CardType
 import com.uaefinancial.tracker.parser.Money
@@ -117,11 +101,25 @@ private val wholeFmt = ThreadLocal.withInitial { DecimalFormat("#,##0", DecimalF
 
 /**
  * Your home currency, as the screens see it: every amount is totalled and shown in it. Reading it in a screen redraws
- * the screen when you change it (More → Home currency).
+ * the screen when you change it (More → Currency and export).
  */
 object Home {
     var code: String by androidx.compose.runtime.mutableStateOf(com.uaefinancial.tracker.parser.SmsParser.homeCurrency)
+
+    /** The eye on Home. Only what the screens draw is hidden ([shown]); notifications, reports and the widget are not. */
+    var hidden: Boolean by androidx.compose.runtime.mutableStateOf(false)
 }
+
+private const val DOTS = "••••"
+
+/** "AED 1,234.56" on a screen, or dots while amounts are hidden. */
+fun shown(minor: Long, currency: String = Home.code): String = if (Home.hidden) "$currency $DOTS" else fmtMoney(minor, currency)
+
+/** "1,234.56" on a screen, or dots while amounts are hidden. */
+fun shownAmount(minor: Long, currency: String = Home.code): String = if (Home.hidden) DOTS else fmtAmount(minor, currency)
+
+/** "1,235": the big figures and tiles, rounded to whole units. */
+fun shownWhole(minor: Long): String = if (Home.hidden) DOTS else wholeFmt.get()!!.format(Money.fromMinor(minor).toJava())
 
 fun fmtMoney(minor: Long, currency: String = Home.code) = "$currency ${fmtAmount(minor, currency)}"
 
@@ -143,151 +141,14 @@ private fun typeLabel(t: String) = when (t) {
     else -> "Credit card"
 }
 
-// ---------------------------------------------------------- transactions tab
+// ---------------------------------------------------------- transactions
 
 private val dayHeaderFmt = DateTimeFormatter.ofPattern("EEE, d MMM yyyy", Locale.ENGLISH)
 private val timeFmt = DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH)
 
-@Composable
-fun TransactionsScreen(
-    vm: MainViewModel,
-    period: Period,
-    cardFilter: String?,
-    cards: List<CardEntity>,
-    excluded: Set<String>,
-    txns: List<TransactionEntity>,
-    syncing: Boolean,
-    syncProgress: Pair<Int, Int>? = null,
-    lastSyncAt: Long?,
-    liveOn: Boolean,
-    onSync: () -> Unit,
-    categories: List<CategoryEntity> = emptyList(),
-    categoryFilter: Long? = null,
-) {
-    val query by vm.search.collectAsStateWithLifecycle()
-    val checks by vm.checkFlags.collectAsStateWithLifecycle()
-    var adding by remember { mutableStateOf(false) }
-    val catNames = categories.associate { it.id to it.name }
-    val cardNames = cards.associate { it.cardKey to CardArts.displayName(it) }
-    val zone = ZoneId.systemDefault()
-    val today = LocalDate.now(zone)
-    if (adding) QuickAddDialog(onAdd = { text -> vm.addManual(text) }, onDismiss = { adding = false })
-
-    LazyColumn(contentPadding = PaddingValues(bottom = 28.dp), modifier = Modifier.fillMaxSize()) {
-        // ---- add + sync status
-        item {
-            Row(
-                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Button(onClick = { adding = true }, shape = RoundedCornerShape(50)) {
-                    Icon(Icons.Filled.Add, contentDescription = null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Add", maxLines = 1, softWrap = false)
-                }
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        when {
-                            syncing -> syncProgress?.takeIf { it.second > 0 }?.let { "Importing: ${it.first} of ${it.second} messages…" } ?: "Importing bank messages…"
-                            lastSyncAt == null -> "Not synced yet: tap ↻ to import"
-                            else -> "Synced ${fmtDateTime(lastSyncAt)}"
-                        },
-                        style = MaterialTheme.typography.bodySmall, color = Ink.muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        if (liveOn) "New messages are recorded automatically" else "Automatic recording off",
-                        style = MaterialTheme.typography.bodySmall, color = Ink.faint, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                if (lastSyncAt == null && !syncing) OutlinedButton(onClick = onSync, shape = RoundedCornerShape(50)) { Text("Sync") }
-            }
-        }
-        // ---- search
-        item {
-            OutlinedTextField(
-                value = query,
-                onValueChange = vm::setSearch,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                singleLine = true,
-                shape = RoundedCornerShape(50),
-                placeholder = { Text("Search merchant, category, card, amount", color = Ink.faint) },
-                leadingIcon = { Icon(Icons.Filled.Search, null, tint = Ink.muted) },
-                trailingIcon = {
-                    if (query.isNotEmpty()) IconButton(onClick = { vm.setSearch("") }) { Icon(Icons.Filled.Close, "Clear search", tint = Ink.muted) }
-                },
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                colors = OutlinedTextFieldDefaults.colors(
-                    unfocusedContainerColor = Ink.surface, focusedContainerColor = Ink.surface,
-                    unfocusedBorderColor = Ink.border, focusedBorderColor = Ink.green,
-                ),
-            )
-        }
-        // ---- period
-        item { PeriodSelector(period, vm::selectPeriodKind, vm::shiftPeriod, vm::setCustomPeriod) }
-        // ---- card filter
-        item {
-            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                item { Pill("All cards", cardFilter == null, onClick = { vm.selectCard(null) }, tint = Ink.violet) }
-                items(cards.filter { it.countInSpending || it.cardKey == cardFilter }, key = { it.cardKey }) { c ->
-                    Pill(CardArts.displayName(c), cardFilter == c.cardKey, onClick = { vm.selectCard(c.cardKey) }, tint = Ink.violet)
-                }
-            }
-        }
-        if (categoryFilter != null) {
-            item {
-                Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    Pill(
-                        "${catNames[categoryFilter] ?: "Category"}  ✕", true, onClick = { vm.selectCategory(null) },
-                        icon = CategoryStyle.icon(categoryFilter), tint = CategoryStyle.color(categoryFilter),
-                    )
-                }
-            }
-        }
-        // ---- summary
-        item {
-            val selected = cards.firstOrNull { it.cardKey == cardFilter }
-            Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                if (selected != null && selected.cardType == CardTypes.ACCOUNT) AccountSummary(selected, txns)
-                else SpendSummary(txns, excluded)
-            }
-        }
-        if (txns.isEmpty()) {
-            item {
-                Text(
-                    when {
-                        lastSyncAt == null -> "Tap ↻ at the top to import your bank messages, or Add to type one."
-                        query.isNotBlank() -> "Nothing matches \"$query\" in this period."
-                        else -> "No transactions for this filter."
-                    },
-                    Modifier.padding(24.dp),
-                    color = Ink.muted,
-                )
-            }
-        }
-        // ---- list, grouped by day (newest first)
-        val byDay = txns.groupBy { Instant.ofEpochMilli(it.timestamp).atZone(zone).toLocalDate() }
-        byDay.forEach { (day, list) ->
-            item(key = "day-$day") {
-                val daySpend = spendingTotal(list, excluded)
-                Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        when (day) { today -> "Today"; today.minusDays(1) -> "Yesterday"; else -> day.format(dayHeaderFmt) },
-                        style = MaterialTheme.typography.labelLarge, color = Ink.muted, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
-                    if (daySpend != 0L) Text(fmtMoney(daySpend), style = MaterialTheme.typography.labelLarge, color = Ink.faint, maxLines = 1, softWrap = false)
-                }
-            }
-            items(list, key = { it.id }) { t ->
-                TransactionRow(vm, t, counted = t.cardKey == null || t.cardKey !in excluded, categories = categories, catNames = catNames, cardNames = cardNames, flags = checks[t.id].orEmpty())
-            }
-        }
-    }
-}
-
 /** Bank account view: Net on top, then Money in / Money out as two equal tiles (readable on any width). */
 @Composable
-private fun AccountSummary(account: CardEntity, txns: List<TransactionEntity>) {
+internal fun AccountSummary(account: CardEntity, txns: List<TransactionEntity>) {
     val moneyIn = txns.filter { it.type == TxnType.TRANSFER_IN.name || it.type == TxnType.REFUND.name }.sumOf { it.amountAedMinor ?: 0L }
     val moneyOut = txns.filter { it.type == TxnType.TRANSFER_OUT.name || it.type == TxnType.PURCHASE.name }.sumOf { it.amountAedMinor ?: 0L }
     val net = moneyIn - moneyOut
@@ -295,7 +156,7 @@ private fun AccountSummary(account: CardEntity, txns: List<TransactionEntity>) {
     Panel(Modifier.fillMaxWidth()) {
         Eyebrow("Net · ${CardArts.displayName(account)}")
         Text(
-            (if (net >= 0) "+" else "−") + fmtMoney(kotlin.math.abs(net)),
+            (if (net >= 0) "+" else "−") + shown(kotlin.math.abs(net)),
             style = MaterialTheme.typography.headlineMedium,
             color = if (net >= 0) Ink.green else Ink.red,
             maxLines = 1,
@@ -307,7 +168,7 @@ private fun AccountSummary(account: CardEntity, txns: List<TransactionEntity>) {
         }
         Spacer(Modifier.height(10.dp))
         Text(
-            "${txns.size} transactions · " + if (account.countInSpending) "counted as spending: ${fmtMoney(spend)}"
+            "${txns.size} transactions · " + if (account.countInSpending) "counted as spending: ${shown(spend)}"
             else "not counted in spending",
             style = MaterialTheme.typography.bodySmall,
             color = Ink.muted,
@@ -326,74 +187,12 @@ private fun FlowTile(label: String, minor: Long, icon: androidx.compose.ui.graph
             Eyebrow(label, color = color)
         }
         Spacer(Modifier.height(4.dp))
-        val text = fmtMoney(minor)
+        val text = shown(minor)
         Text(
             text, style = if (text.length <= 13) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
             color = Ink.text, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
         )
     }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun SpendSummary(txns: List<TransactionEntity>, excluded: Set<String>) {
-    val spend = spendingTotal(txns, excluded)
-    // Card payments: PAYMENT SMS from the card's bank, plus transfers from your account to your own cards.
-    val payments = txns.filter { it.type == TxnType.PAYMENT.name || it.counterpartyKey != null }.sumOf { it.amountAedMinor ?: 0L }
-    val notCounted = txns.count { it.cardKey != null && it.cardKey in excluded }
-    val moneyIn = txns.filter { it.type == TxnType.TRANSFER_IN.name }.sumOf { it.amountAedMinor ?: 0L }
-    val moneyOut = txns.filter { it.type == TxnType.TRANSFER_OUT.name }.sumOf { it.amountAedMinor ?: 0L }
-    Panel(Modifier.fillMaxWidth()) {
-        Eyebrow("Spent")
-        Text(fmtMoney(spend), style = MaterialTheme.typography.headlineMedium, color = Ink.green, maxLines = 1)
-        Spacer(Modifier.height(8.dp))
-        // Small stat chips instead of one long sentence, so nothing is squeezed onto a half-empty second line.
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            StatChip("Transactions", txns.size.toString())
-            if (payments > 0) StatChip("Card payments", fmtMoney(payments))
-            if (moneyIn > 0) StatChip("Account in", fmtMoney(moneyIn))
-            if (moneyOut > 0) StatChip("Account out", fmtMoney(moneyOut))
-            if (notCounted > 0) StatChip("Not in total", "$notCounted txns")
-        }
-    }
-}
-
-@Composable
-private fun StatChip(label: String, value: String) {
-    Row(
-        Modifier.clip(RoundedCornerShape(10.dp)).background(Ink.surfaceHigh).padding(horizontal = 10.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = Ink.muted, maxLines = 1, softWrap = false)
-        Spacer(Modifier.width(6.dp))
-        Text(value, style = MaterialTheme.typography.labelLarge, color = Ink.text, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
-    }
-}
-
-@Composable
-private fun QuickAddDialog(onAdd: (String) -> Boolean, onDismiss: () -> Unit) {
-    var text by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = Ink.surface,
-        title = { Text("Add a transaction") },
-        text = {
-            Column {
-                Text(
-                    "Type it like you'd say it: \"lunch 45\", \"taxi 30 aed\", \"usd 20 netflix #1234\" (#1234 = card's last 4 digits), \"refund amazon 50\".",
-                    style = MaterialTheme.typography.bodySmall, color = Ink.muted,
-                )
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    text, { text = it }, singleLine = true, placeholder = { Text("lunch 45 aed") },
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { if (text.isNotBlank() && onAdd(text)) onDismiss() }),
-                )
-            }
-        },
-        confirmButton = { TextButton(onClick = { if (text.isNotBlank() && onAdd(text)) onDismiss() }) { Text("Add") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
 }
 
 @Composable
@@ -405,6 +204,9 @@ internal fun TransactionRow(
     catNames: Map<Long, String>,
     cardNames: Map<String, String>,
     flags: List<com.uaefinancial.tracker.core.Checks.Flag> = emptyList(),
+    showIcon: Boolean = true,
+    /** 0..1: how much of the row the category colour fills (its size against the biggest spend shown). */
+    fill: Float = 0f,
 ) {
     var expanded by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf(false) }
@@ -412,7 +214,7 @@ internal fun TransactionRow(
         CategoryPickerDialog(
             merchant = t.merchant,
             applyLabel = if (com.uaefinancial.tracker.parser.CategoryRules.isAmountSpecific(t.merchant, t.txnType()))
-                "Apply to every \"${t.merchant.take(24)}\" of ${fmtMoney(t.amountMinor, t.currency)} (past and future)" else null,
+                "Apply to every \"${t.merchant.take(24)}\" of ${shown(t.amountMinor, t.currency)} (past and future)" else null,
             current = t.categoryId,
             categories = categories,
             onPick = { id, all -> vm.setCategory(t, id, all); picking = false },
@@ -427,20 +229,34 @@ internal fun TransactionRow(
     LaunchedEffect(expanded) { if (expanded && raw == null && t.smsId != null) raw = vm.rawSms(t.smsId) }
     val (icon, color) = t.visual()
 
+    // Refunds and money that only moves are drawn as an outline: they are not spending.
+    val quiet = t.type != TxnType.PURCHASE.name
+    val shape = RoundedCornerShape(20.dp)
+    val dash = Ink.faint
+    val tone = Ink.tone(color)
+    val look = when {
+        expanded -> Modifier.raised(shape, 6.dp).clip(shape).background(Ink.surface).outlined(shape)
+        quiet -> Modifier.clip(shape).drawBehind {
+            drawRoundRect(
+                dash.copy(alpha = 0.6f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(20.dp.toPx()),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))),
+            )
+        }
+        else -> Modifier.raised(shape, 6.dp).clip(shape).background(Ink.surface).outlined(shape).drawBehind {
+            if (fill > 0f) drawRoundRect(tone, size = androidx.compose.ui.geometry.Size(size.width * fill.coerceIn(0.06f, 1f), size.height), cornerRadius = androidx.compose.ui.geometry.CornerRadius(20.dp.toPx()))
+        }
+    }
     Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 3.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .background(if (expanded) Ink.surfaceHigh else Ink.surface)
-            .clickable { expanded = !expanded }
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().padding(start = if (showIcon) 0.dp else 8.dp, end = if (showIcon) 0.dp else 12.dp, top = 4.dp, bottom = 4.dp)
+            .then(look).clickable { expanded = !expanded }.padding(horizontal = 14.dp, vertical = 11.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconBadge(icon, if (counted) color else Ink.faint, 34.dp)
-            Spacer(Modifier.width(10.dp))
+            if (showIcon) {
+                IconBadge(icon, if (counted) color else Ink.faint, 36.dp)
+                Spacer(Modifier.width(10.dp))
+            }
             Column(Modifier.weight(1f)) {
-                Text(t.merchant, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(t.merchant, style = MaterialTheme.typography.titleSmall, color = if (quiet) Ink.muted else Ink.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val card = t.cardKey?.let { cardNames[it] ?: it } ?: if (t.cardLast4 != null) "${t.bank} ·${t.cardLast4}" else t.bank
                 val kind = when (t.type) {
                     TxnType.REFUND.name -> "Refund"
@@ -455,7 +271,7 @@ internal fun TransactionRow(
                     else -> kind ?: ""
                 }
                 val tags = listOfNotNull(first.ifBlank { null }, card, if (t.source == "MANUAL") "typed" else null, if (t.inferred) "from standing instruction" else null, if (!counted) "not counted" else null)
-                Text(tags.joinToString(" • "), style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp), color = Ink.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(tags.joinToString(", "), style = MaterialTheme.typography.bodySmall, color = Ink.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (flags.isNotEmpty()) {
                     Text(
                         "⚠ Check this: " + when (flags.first().kind) {
@@ -478,10 +294,10 @@ internal fun TransactionRow(
                     else -> Ink.green
                 }
                 // Home-currency amounts without the currency (everything is in it unless shown), so the row stays on one line.
-                val amountText = if (t.currency == Home.code) fmtAmount(t.amountMinor) else fmtMoney(t.amountMinor, t.currency)
-                Text((if (out) "−" else "+") + amountText, color = amtColor, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                val amountText = if (t.currency == Home.code) shownAmount(t.amountMinor) else shown(t.amountMinor, t.currency)
+                Text((if (out) "−" else "+") + amountText, color = amtColor, style = MaterialTheme.typography.titleMedium, maxLines = 1, softWrap = false)
                 Text(
-                    if (t.currency != Home.code) (t.amountAedMinor?.let { "≈ " + fmtMoney(it) } ?: "no rate")
+                    if (t.currency != Home.code) (t.amountAedMinor?.let { "≈ " + shown(it) } ?: "no rate")
                     else Instant.ofEpochMilli(t.timestamp).atZone(ZoneId.systemDefault()).format(timeFmt),
                     style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp),
                     color = Ink.faint,
@@ -495,7 +311,7 @@ internal fun TransactionRow(
             HorizontalDivider(color = Ink.border)
             Spacer(Modifier.height(6.dp))
             Text(fmtDateTime(t.timestamp) + " · " + t.bank, style = MaterialTheme.typography.bodySmall, color = Ink.muted)
-            t.availableLimitMinor?.let { Text("Available limit/balance after: ${fmtMoney(it)}", style = MaterialTheme.typography.bodySmall, color = Ink.muted) }
+            t.availableLimitMinor?.let { Text("Available limit/balance after: ${shown(it)}", style = MaterialTheme.typography.bodySmall, color = Ink.muted) }
             if (flags.isNotEmpty()) {
                 Column(
                     Modifier.fillMaxWidth().padding(vertical = 6.dp).clip(RoundedCornerShape(12.dp)).background(Ink.bg).padding(10.dp),
@@ -537,100 +353,12 @@ internal fun TransactionRow(
 
 // ----------------------------------------------------------------- cards tab
 
-@Composable
-fun CardsScreen(
-    summaries: List<CardSummary>,
-    period: Period,
-    onOpenCard: (String) -> Unit,
-    onToggleCounted: (String, Boolean) -> Unit,
-    onReorder: (List<String>) -> Unit,
-    onImportStatement: () -> Unit = {},
-    onAddCard: () -> Unit = {},
-    /** Home's total and spend count for the same period, so this tab can show the very same figure. */
-    homeTotalMinor: Long? = null,
-    homeSpendCount: Int? = null,
-) {
-    val periodLabel = period.label()
-    var arranging by rememberSaveable { mutableStateOf(false) }
-    val withLimit = summaries.filter { it.card.cardType == CardTypes.CREDIT && it.card.creditLimitMinor != null && it.latestBalanceMinor != null }
-    LazyColumn(
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        if (summaries.isEmpty()) {
-            item {
-                Panel(Modifier.fillMaxWidth()) {
-                    Text("No cards yet", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "Your cards and bank accounts appear here after their first bank SMS is imported. You can also add one yourself.",
-                        style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(top = 4.dp),
-                    )
-                    Button(onClick = onAddCard, shape = RoundedCornerShape(50), modifier = Modifier.padding(top = 10.dp)) {
-                        Icon(Icons.Filled.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Add a card or account")
-                    }
-                }
-            }
-        }
-        if (!arranging) {
-            val counted = summaries.filter { it.card.countInSpending && it.monthSpendAedMinor != 0L }
-            if (counted.isNotEmpty()) item { ThisPeriodPanel(counted, period, homeTotalMinor, homeSpendCount, onOpenCard) }
-            val unbilled = summaries.filter { it.sinceStatementStart != null && it.card.countInSpending }
-            if (unbilled.isNotEmpty()) item { SinceStatementPanel(unbilled, onOpenCard) }
-            if (withLimit.isNotEmpty()) {
-                item { BalancesPanel(withLimit) }
-            } else if (summaries.any { it.card.cardType == CardTypes.CREDIT }) {
-                item {
-                    Text(
-                        "Tip: open a credit card and enter its limit to see balances side by side with utilisation.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Ink.muted,
-                    )
-                }
-            }
-        }
-        if (summaries.isNotEmpty()) {
-            item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Eyebrow(if (arranging) "Drag the handles to reorder" else "Figures for $periodLabel", Modifier.weight(1f))
-                    if (arranging) {
-                        Button(onClick = { arranging = false }, shape = RoundedCornerShape(50)) { Text("Done") }
-                    } else {
-                        IconButton(onClick = onImportStatement) { Icon(Icons.Filled.PictureAsPdf, "Check a statement PDF from any bank", tint = Ink.text) }
-                        OutlinedButton(onClick = { arranging = true }, shape = RoundedCornerShape(50)) {
-                            Icon(Icons.Filled.DragHandle, null, Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Arrange")
-                        }
-                    }
-                }
-            }
-        }
-        if (arranging) {
-            item { ArrangeCards(summaries.map { it.card }, onReorder) }
-        } else {
-            // Cards that count in spending come first; each group keeps the order you arranged (the sort is stable).
-            // Cards first, then bank accounts, each under its own heading (only when you have both).
-            val (accounts, plainCards) = summaries.partition { it.card.cardType == com.uaefinancial.tracker.data.CardTypes.ACCOUNT }
-            val showHeadings = accounts.isNotEmpty() && plainCards.isNotEmpty()
-            if (showHeadings) item(key = "heading-cards") { Text("Cards", style = MaterialTheme.typography.titleSmall, color = Ink.muted, modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)) }
-            items(plainCards.sortedByDescending { it.card.countInSpending }, key = { it.card.cardKey }) { s ->
-                CardTile(s, periodLabel, onClick = { onOpenCard(s.card.cardKey) }, onToggle = { onToggleCounted(s.card.cardKey, it) })
-            }
-            if (showHeadings) item(key = "heading-accounts") { Text("Accounts", style = MaterialTheme.typography.titleSmall, color = Ink.muted, modifier = Modifier.padding(top = 12.dp, bottom = 2.dp)) }
-            items(accounts.sortedByDescending { it.card.countInSpending }, key = { it.card.cardKey }) { s ->
-                CardTile(s, periodLabel, onClick = { onOpenCard(s.card.cardKey) }, onToggle = { onToggleCounted(s.card.cardKey, it) })
-            }
-        }
-    }
-}
-
 /**
  * Drag-to-reorder list. Rows have a fixed height, so a row swaps with its neighbour once it has been
  * dragged more than half a row. The new order is saved when you let go.
  */
 @Composable
-private fun ArrangeCards(cards: List<CardEntity>, onReorder: (List<String>) -> Unit) {
+internal fun ArrangeCards(cards: List<CardEntity>, onReorder: (List<String>) -> Unit, onToggle: (String, Boolean) -> Unit) {
     val byKey = cards.associateBy { it.cardKey }
     val order = remember(cards.map { it.cardKey }) { mutableStateListOf<String>().apply { addAll(cards.map { it.cardKey }) } }
     var dragging by remember { mutableStateOf<String?>(null) }
@@ -666,6 +394,7 @@ private fun ArrangeCards(cards: List<CardEntity>, onReorder: (List<String>) -> U
                         Text(CardArts.displayName(c), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text("${c.bank} · •••• ${c.last4 ?: "----"}", style = MaterialTheme.typography.bodySmall, color = Ink.muted)
                     }
+                    Switch(checked = c.countInSpending, onCheckedChange = { onToggle(k, it) })
                     Icon(
                         Icons.Filled.DragHandle, "Drag to move",
                         tint = if (isDragged) Ink.green else Ink.muted,
@@ -736,13 +465,13 @@ fun CardTile(s: CardSummary, periodLabel: String, onClick: (() -> Unit)?, onTogg
                 if (c.cardType == CardTypes.ACCOUNT) {
                     val net = s.monthInMinor - s.monthOutMinor
                     Eyebrow("Net · $periodLabel", color = fgMuted)
-                    Text((if (net >= 0) "+" else "−") + fmtMoney(kotlin.math.abs(net)), style = MaterialTheme.typography.titleLarge, color = fg, maxLines = 1)
-                    Text("in ${fmtMoney(s.monthInMinor)} · out ${fmtMoney(s.monthOutMinor)}", style = MaterialTheme.typography.bodySmall, color = fgMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text((if (net >= 0) "+" else "−") + shown(kotlin.math.abs(net)), style = MaterialTheme.typography.titleLarge, color = fg, maxLines = 1)
+                    Text("in ${shown(s.monthInMinor)} · out ${shown(s.monthOutMinor)}", style = MaterialTheme.typography.bodySmall, color = fgMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 } else {
                     Eyebrow("Spent · $periodLabel", color = fgMuted)
-                    Text(fmtMoney(s.monthSpendAedMinor), style = MaterialTheme.typography.titleLarge, color = fg, maxLines = 1)
+                    Text(shown(s.monthSpendAedMinor), style = MaterialTheme.typography.titleLarge, color = fg, maxLines = 1)
                     Text(
-                        "${s.monthTxnCount} txns" + (if (s.monthPaidInMinor > 0) " · paid in ${fmtMoney(s.monthPaidInMinor)}" else "") + if (c.countInSpending) "" else " · not in totals",
+                        "${s.monthTxnCount} txns" + (if (s.monthPaidInMinor > 0) " · paid in ${shown(s.monthPaidInMinor)}" else "") + if (c.countInSpending) "" else " · not in totals",
                         style = MaterialTheme.typography.bodySmall, color = fgMuted, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -750,7 +479,7 @@ fun CardTile(s: CardSummary, periodLabel: String, onClick: (() -> Unit)?, onTogg
             Column(horizontalAlignment = Alignment.End) {
                 s.latestBalanceMinor?.let {
                     Eyebrow(if (c.cardType == CardTypes.ACCOUNT) "Balance" else "Available", color = fgMuted)
-                    Text(fmtMoney(it), style = MaterialTheme.typography.titleSmall, color = fg, maxLines = 1)
+                    Text(shown(it), style = MaterialTheme.typography.titleSmall, color = fg, maxLines = 1)
                     Spacer(Modifier.height(4.dp))
                 }
                 NetworkMark(art.network, fg)
@@ -762,7 +491,7 @@ fun CardTile(s: CardSummary, periodLabel: String, onClick: (() -> Unit)?, onTogg
                 Text("Since statement · ${d.format(dateFmt)}", style = MaterialTheme.typography.bodySmall, color = fgMuted,
                     modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.width(8.dp))
-                Text(fmtMoney(s.sinceStatementMinor), style = MaterialTheme.typography.titleSmall, color = fg, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                Text(shown(s.sinceStatementMinor), style = MaterialTheme.typography.titleSmall, color = fg, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
             }
         }
         s.due?.let { d ->
@@ -773,7 +502,7 @@ fun CardTile(s: CardSummary, periodLabel: String, onClick: (() -> Unit)?, onTogg
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text("Statement ${fmtMoney(d.statement.balanceMinor, d.statement.currency)} · due ${fmtEpochDay(d.statement.dueDateEpochDay)}", style = MaterialTheme.typography.bodySmall, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("Statement ${shown(d.statement.balanceMinor, d.statement.currency)} · due ${fmtEpochDay(d.statement.dueDateEpochDay)}", style = MaterialTheme.typography.bodySmall, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(dueStateText(d), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = if (attention) Color(0xFFFFB4B4) else Color(0xFFB9F6CA))
                 }
             }
@@ -784,7 +513,7 @@ fun CardTile(s: CardSummary, periodLabel: String, onClick: (() -> Unit)?, onTogg
 
 /** "<period> on your cards": each card's net spend for the period picked on Home, adding up to Home's total. */
 @Composable
-private fun ThisPeriodPanel(
+internal fun ThisPeriodPanel(
     cards: List<CardSummary>,
     period: Period,
     homeTotalMinor: Long?,
@@ -810,7 +539,7 @@ private fun ThisPeriodPanel(
     val noCard = if (homeTotalMinor != null) homeTotalMinor - cardsSum else 0L
     Panel(Modifier.fillMaxWidth()) {
         Eyebrow("$title on your cards")
-        Text(fmtMoney(total), style = MaterialTheme.typography.headlineMedium, color = Ink.green, maxLines = 1)
+        Text(shown(total), style = MaterialTheme.typography.headlineMedium, color = Ink.green, maxLines = 1)
         Text(
             "Same as Home: ${period.label()}" + (homeSpendCount?.let { ", $it spends" } ?: ""),
             style = MaterialTheme.typography.bodySmall, color = Ink.muted,
@@ -823,19 +552,19 @@ private fun ThisPeriodPanel(
                     Text(CardArts.displayName(s.card), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(typeLabel(s.card.cardType).lowercase() + " · ${s.monthTxnCount} txns", style = MaterialTheme.typography.bodySmall, color = Ink.muted, maxLines = 1)
                 }
-                Text(fmtAmount(s.monthSpendAedMinor), fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                Text(shownAmount(s.monthSpendAedMinor), fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
             }
         }
         if (rest.isNotEmpty()) {
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Others (${rest.size} cards)", style = MaterialTheme.typography.bodyMedium, color = Ink.muted, modifier = Modifier.weight(1f))
-                Text(fmtAmount(rest.sumOf { it.monthSpendAedMinor }), fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                Text(shownAmount(rest.sumOf { it.monthSpendAedMinor }), fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
             }
         }
         if (noCard != 0L) {
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Typed entries (no card)", style = MaterialTheme.typography.bodyMedium, color = Ink.muted, modifier = Modifier.weight(1f))
-                Text(fmtAmount(noCard), fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                Text(shownAmount(noCard), fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
             }
         }
         Text("Cards switched off in totals are left out, like on Home.", style = MaterialTheme.typography.bodySmall, color = Ink.faint, modifier = Modifier.padding(top = 8.dp))
@@ -844,10 +573,10 @@ private fun ThisPeriodPanel(
 
 /** Spend on each credit card since its last statement: what goes on the next one. */
 @Composable
-private fun SinceStatementPanel(cards: List<CardSummary>, onOpenCard: (String) -> Unit) {
+internal fun SinceStatementPanel(cards: List<CardSummary>, onOpenCard: (String) -> Unit) {
     Panel(Modifier.fillMaxWidth()) {
         Eyebrow("Since last statement")
-        Text(fmtMoney(cards.sumOf { it.sinceStatementMinor }), style = MaterialTheme.typography.headlineMedium, color = Ink.green, maxLines = 1)
+        Text(shown(cards.sumOf { it.sinceStatementMinor }), style = MaterialTheme.typography.headlineMedium, color = Ink.green, maxLines = 1)
         Text("Credit cards only. Spent since each card's own statement date; this is what goes on the next statement. Not the same as the period total above.", style = MaterialTheme.typography.bodySmall, color = Ink.muted)
         cards.sortedByDescending { it.sinceStatementMinor }.forEach { s ->
             Row(Modifier.fillMaxWidth().clickable { onOpenCard(s.card.cardKey) }.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -857,7 +586,7 @@ private fun SinceStatementPanel(cards: List<CardSummary>, onOpenCard: (String) -
                     Text(CardArts.displayName(s.card), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text("since ${s.sinceStatementStart?.format(dateFmt)} · ${s.sinceStatementCount} spends", style = MaterialTheme.typography.bodySmall, color = Ink.muted, maxLines = 1)
                 }
-                Text(fmtAmount(s.sinceStatementMinor), fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                Text(shownAmount(s.sinceStatementMinor), fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
             }
         }
     }
@@ -865,14 +594,14 @@ private fun SinceStatementPanel(cards: List<CardSummary>, onOpenCard: (String) -
 
 /** Credit cards side by side: available, limit and utilisation. */
 @Composable
-private fun BalancesPanel(cards: List<CardSummary>) {
+internal fun BalancesPanel(cards: List<CardSummary>) {
     val totalLimit = cards.sumOf { it.card.creditLimitMinor ?: 0L }
     val totalAvail = cards.sumOf { it.latestBalanceMinor ?: 0L }
     val overall = Utilisation(totalLimit, totalAvail)
     Panel(Modifier.fillMaxWidth()) {
         Eyebrow("Available credit")
-        Text(fmtMoney(totalAvail), style = MaterialTheme.typography.headlineMedium, color = Ink.green)
-        Text("of ${fmtMoney(totalLimit)} · ${overall.percent}% used", style = MaterialTheme.typography.bodySmall, color = Ink.muted)
+        Text(shown(totalAvail), style = MaterialTheme.typography.headlineMedium, color = Ink.green)
+        Text("of ${shown(totalLimit)} · ${overall.percent}% used", style = MaterialTheme.typography.bodySmall, color = Ink.muted)
         Spacer(Modifier.height(10.dp))
         cards.forEach { s ->
             val u = Utilisation(s.card.creditLimitMinor ?: 0L, s.latestBalanceMinor ?: 0L)
@@ -883,7 +612,7 @@ private fun BalancesPanel(cards: List<CardSummary>) {
                 }
                 ShareBar(u.percent / 100f, utilColor(u.percent))
                 Text(
-                    "Available ${fmtMoney(u.availableMinor)} · used ${fmtMoney(u.usedMinor)} of ${fmtMoney(u.limitMinor)}",
+                    "Available ${shown(u.availableMinor)} · used ${shown(u.usedMinor)} of ${shown(u.limitMinor)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = Ink.muted,
                 )
@@ -892,7 +621,7 @@ private fun BalancesPanel(cards: List<CardSummary>) {
     }
 }
 
-private fun utilColor(pct: Int) = when {
+internal fun utilColor(pct: Int) = when {
     pct < 30 -> Ink.green
     pct < 70 -> Ink.amber
     else -> Ink.red
@@ -901,23 +630,23 @@ private fun utilColor(pct: Int) = when {
 @Composable
 private fun CardFigures(s: CardSummary, periodLabel: String) {
     if (s.card.cardType == CardTypes.ACCOUNT) {
-        Text("$periodLabel: in ${fmtMoney(s.monthInMinor)} · out ${fmtMoney(s.monthOutMinor)} · ${s.monthTxnCount} txns")
+        Text("$periodLabel: in ${shown(s.monthInMinor)} · out ${shown(s.monthOutMinor)} · ${s.monthTxnCount} txns")
     } else {
         val suffix = if (s.card.countInSpending) "" else " (not in totals)"
-        Text("$periodLabel: ${fmtMoney(s.monthSpendAedMinor)} · ${s.monthTxnCount} txns$suffix")
+        Text("$periodLabel: ${shown(s.monthSpendAedMinor)} · ${s.monthTxnCount} txns$suffix")
     }
     if (s.monthPaidInMinor > 0) {
-        Text("Payments received: ${fmtMoney(s.monthPaidInMinor)}", style = MaterialTheme.typography.bodyMedium, color = Ink.green)
+        Text("Payments received: ${shown(s.monthPaidInMinor)}", style = MaterialTheme.typography.bodyMedium, color = Ink.green)
     }
     s.latestBalanceMinor?.let {
         val label = if (s.card.cardType == CardTypes.ACCOUNT) "Balance" else "Available"
-        Text("$label (${s.balanceBasis ?: "latest SMS"}): ${fmtMoney(it)}", style = MaterialTheme.typography.bodySmall, color = Ink.muted)
+        Text("$label (${s.balanceBasis ?: "latest SMS"}): ${shown(it)}", style = MaterialTheme.typography.bodySmall, color = Ink.muted)
     }
 }
 
 fun dueStateText(d: CardDue): String = when (d.status.state) {
     DueState.PAID -> "Paid in full"
-    DueState.MIN_PAID -> "Minimum paid · ${fmtMoney(d.status.remainingMinor, d.statement.currency)} still to pay"
+    DueState.MIN_PAID -> "Minimum paid · ${shown(d.status.remainingMinor, d.statement.currency)} still to pay"
     DueState.OVERDUE -> "Overdue by ${-d.status.daysLeft} days"
     DueState.NOTHING_DUE -> "Nothing due"
     DueState.UNPAID -> when {
@@ -932,11 +661,11 @@ private fun DueLines(d: CardDue?) {
     d ?: return
     val st = d.statement
     Spacer(Modifier.height(8.dp))
-    Text("Statement balance ${fmtMoney(st.balanceMinor, st.currency)}", style = MaterialTheme.typography.bodyMedium)
-    st.minimumDueMinor?.let { Text("Minimum due ${fmtMoney(it, st.currency)}", style = MaterialTheme.typography.bodyMedium) }
+    Text("Statement balance ${shown(st.balanceMinor, st.currency)}", style = MaterialTheme.typography.bodyMedium)
+    st.minimumDueMinor?.let { Text("Minimum due ${shown(it, st.currency)}", style = MaterialTheme.typography.bodyMedium) }
     Text("Due ${fmtEpochDay(st.dueDateEpochDay)}", style = MaterialTheme.typography.bodyMedium)
     if (d.status.paidMinor > 0) {
-        Text("Paid so far ${fmtMoney(d.status.paidMinor, st.currency)}", style = MaterialTheme.typography.bodyMedium)
+        Text("Paid so far ${shown(d.status.paidMinor, st.currency)}", style = MaterialTheme.typography.bodyMedium)
     }
     val attention = d.status.state == DueState.UNPAID || d.status.state == DueState.OVERDUE
     Text(
@@ -954,6 +683,7 @@ fun MeterBar(fraction: Float, modifier: Modifier = Modifier) = ShareBar(fraction
 private val shortDate = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
 
 /** Card profile: tile, balance history, statement status, payments, then settings. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CardDetailScreen(
     summary: CardSummary?,
@@ -977,6 +707,10 @@ fun CardDetailScreen(
     homePeriod: Period? = null,
     statements: List<StatementEntity> = emptyList(),
     onShowStatementPeriod: (LocalDate, LocalDate) -> Unit = { _, _ -> },
+    markedPaid: Boolean = false,
+    onMarkPaid: (Boolean) -> Unit = {},
+    /** 0 Now, 1 Statements, 2 Profile, 3 Look, 4 Manage. */
+    startTab: Int = 0,
 ) {
     if (summary == null) {
         Text("Card not found.", Modifier.padding(24.dp))
@@ -999,19 +733,24 @@ fun CardDetailScreen(
     var dueDay by rememberSaveable(c.cardKey, c.dueDay) { mutableStateOf((c.dueDay ?: fromSms?.dueDay)?.toString() ?: "") }
     var reminders by rememberSaveable(c.cardKey) { mutableStateOf(c.remindersEnabled) }
 
+    var tab by rememberSaveable(c.cardKey, startTab) { mutableStateOf(startTab) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        // ---- the card, then its five pages
+        item(key = "tile") { CardTile(summary, periodLabel, onClick = null, onToggle = null) }
+        item(key = "tabs") { Segments(listOf("Now", "Statements", "Profile", "Look", "Manage"), tab, { tab = it }) }
+        if (tab == 0) {
         // The card's own period: Home's period by default, or any of these (and, for credit cards, since the last statement).
-        item {
+        item(key = "now-figures") {
             val today = remember { LocalDate.now() }
             val options = remember(c.cardKey, summary.sinceStatementStart, homePeriod) {
                 buildList {
-                    if (homePeriod != null) add("Home period" to homePeriod)
+                    if (homePeriod != null) add(homePeriod.pillName().let { if (it == "This month") "Same as Home" else it } to homePeriod)
                     add("This month" to Period.month(YearMonth.from(today)))
                     add("Last month" to Period.month(YearMonth.from(today).minusMonths(1)))
-                    add("3M" to Period.of(PeriodKind.M3, today))
-                    add("6M" to Period.of(PeriodKind.M6, today))
-                    add("12M" to Period.of(PeriodKind.M12, today))
-                    add("All" to Period.all())
+                    add("3 months" to Period.of(PeriodKind.M3, today))
+                    add("6 months" to Period.of(PeriodKind.M6, today))
+                    add("12 months" to Period.of(PeriodKind.M12, today))
+                    add("All time" to Period.all())
                     summary.sinceStatementStart?.let { add("Since statement" to Period.custom(it, today)) }
                 }
             }
@@ -1022,29 +761,35 @@ fun CardDetailScreen(
             val figures by remember(c.cardKey, sel, options.size) {
                 if (figuresFor != null && !useHome) figuresFor(chosen) else kotlinx.coroutines.flow.flowOf<CardFigures?>(null)
             }.collectAsStateWithLifecycle(initialValue = null)
-            val shown = figures?.let {
+            val fig = figures?.let {
                 summary.copy(
                     monthSpendAedMinor = it.spendMinor, monthTxnCount = it.txnCount, monthPaidInMinor = it.paidInMinor,
                     monthInMinor = it.inMinor, monthOutMinor = it.outMinor,
                 )
             } ?: summary
-            val label = if (shown === summary) periodLabel else if (options[sel].first == "Since statement") "since ${chosen.start?.format(dateFmt)}" else chosen.label()
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                CardTile(shown, label, onClick = null, onToggle = null)
+            val label = if (fig === summary) periodLabel else if (options[sel].first == "Since statement") "since ${chosen.start?.format(dateFmt)}" else chosen.label()
+            Panel(Modifier.fillMaxWidth()) {
                 if (figuresFor != null) {
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        options.forEachIndexed { i, (name, _) ->
-                            FilterChip(selected = i == sel, onClick = { picked = i }, label = { Text(name, maxLines = 1) })
-                        }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        options.forEachIndexed { i, (name, _) -> Pill(name, i == sel, onClick = { picked = i }) }
                     }
+                    Spacer(Modifier.height(14.dp))
                 }
-            }
-        }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onShowTransactions, shape = RoundedCornerShape(50)) { Text("Transactions", maxLines = 1) }
-                OutlinedButton(onClick = onCheckStatement, shape = RoundedCornerShape(50)) {
-                    Icon(Icons.Filled.PictureAsPdf, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Check statement", maxLines = 1)
+                val account = c.cardType == CardTypes.ACCOUNT
+                val net = fig.monthInMinor - fig.monthOutMinor
+                Text("${if (account) "Net" else "Spent"}, $label", style = MaterialTheme.typography.bodyMedium, color = Ink.muted)
+                Text(
+                    if (account) (if (net >= 0) "+" else "−") + shown(kotlin.math.abs(net)) else shown(fig.monthSpendAedMinor),
+                    style = MaterialTheme.typography.headlineMedium, maxLines = 1,
+                )
+                Text(
+                    "${fig.monthTxnCount} transactions" + (if (account) ", in ${shown(fig.monthInMinor)}, out ${shown(fig.monthOutMinor)}" else if (fig.monthPaidInMinor > 0) ", paid in ${shown(fig.monthPaidInMinor)}" else "") +
+                        if (c.countInSpending) "" else ", not in totals",
+                    style = MaterialTheme.typography.bodySmall, color = Ink.muted,
+                )
+                Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SoftButton("Transactions", onShowTransactions, Modifier.weight(1f))
+                    SoftButton("Check statement", onCheckStatement, Modifier.weight(1f))
                 }
             }
         }
@@ -1053,51 +798,53 @@ fun CardDetailScreen(
             Panel(Modifier.fillMaxWidth()) {
                 Eyebrow("No credit limit yet")
                 Text(
-                    "Without it the app can't show how much of your limit is used. Enter it under Profile below, or read it from a statement.",
+                    "Without it the app can't show how much of your limit is used. Enter it under Profile, or read it from a statement.",
                     style = MaterialTheme.typography.bodySmall, color = Ink.muted,
                 )
                 TextButton(onClick = onCheckStatement) { Text("Read it from a statement") }
             }
         }
-        // --- instalment plans (from the statement; not counted as spending)
-        if (plans.isNotEmpty()) item {
-            Panel(Modifier.fillMaxWidth()) {
-                Eyebrow("Instalment plans")
-                plans.forEach { p ->
-                    val head = buildString {
-                        append(p.kind)
-                        p.monthlyMinor?.let { append(": ${fmtMoney(it)} / month") }
-                        p.instalmentsLeft?.let { append(", $it left") }
-                    }
-                    Text(head, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 6.dp))
-                    val detail = listOfNotNull(
-                        p.outstandingMinor?.let { "outstanding ${fmtMoney(it)}" },
-                        p.endEpochDay?.let { "ends ${LocalDate.ofEpochDay(it).format(java.time.format.DateTimeFormatter.ofPattern("MMM yyyy"))}" },
-                    ).joinToString(" · ")
-                    if (detail.isNotEmpty()) Text(detail, style = MaterialTheme.typography.bodySmall, color = Ink.muted)
-                }
-                Text(
-                    "Read from your statement of ${LocalDate.ofEpochDay(plans.maxOf { it.readEpochDay }).format(dateFmt)}. Not counted as spending: the purchase was already counted.",
-                    style = MaterialTheme.typography.bodySmall, color = Ink.faint, modifier = Modifier.padding(top = 6.dp),
-                )
-            }
-        }
-        // --- recent transactions
-        if (recent.isNotEmpty()) {
+        // --- latest statement: days left, amount, minimum
+        summary.due?.let { d ->
             item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Eyebrow("Recent transactions", modifier = Modifier.weight(1f))
-                    TextButton(onClick = onShowTransactions) { Text("See all") }
+                Panel(Modifier.fillMaxWidth()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        val late = d.status.daysLeft < 0
+                        val done = d.status.state == DueState.PAID || d.status.state == DueState.NOTHING_DUE || markedPaid
+                        val col = if (done) Ink.green else if (late) Ink.red else Ink.amber
+                        Box(Modifier.size(84.dp), contentAlignment = Alignment.Center) {
+                            Ring(if (done) 1f else (30 - d.status.daysLeft).coerceIn(1, 30) / 30f, col, Modifier.fillMaxSize())
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(if (done) "✓" else "${kotlin.math.abs(d.status.daysLeft)}", style = MaterialTheme.typography.titleLarge)
+                                Text(if (done) "paid" else if (late) "days late" else "days", style = MaterialTheme.typography.labelSmall, color = Ink.muted)
+                            }
+                        }
+                        Spacer(Modifier.width(16.dp))
+                        Column {
+                            Text("Latest statement", style = MaterialTheme.typography.bodySmall, color = Ink.muted)
+                            Text(shown(d.statement.balanceMinor, d.statement.currency), style = MaterialTheme.typography.titleLarge)
+                            Text(
+                                "Due ${LocalDate.ofEpochDay(d.statement.dueDateEpochDay).format(shortDate)}" + (d.statement.minimumDueMinor?.let { ", minimum ${shownAmount(it, d.statement.currency)}" } ?: ""),
+                                style = MaterialTheme.typography.bodySmall, color = Ink.muted,
+                            )
+                        }
+                    }
+                    Text(
+                        (if (markedPaid) "Marked paid by you. " else dueStateText(d) + ". ") + "Paid so far ${shown(d.status.paidMinor, d.statement.currency)}, from your bank messages.",
+                        style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(top = 10.dp),
+                    )
+                    if (d.status.state != DueState.PAID && d.status.state != DueState.NOTHING_DUE) {
+                        SoftButton(if (markedPaid) "Undo paid" else "Mark paid", { onMarkPaid(!markedPaid) }, Modifier.padding(top = 10.dp))
+                    }
                 }
             }
-            items(recent, key = { "recent-" + it.id }) { t -> recentRow(t) }
         }
         // --- usage since the last statement
         summary.sinceStatementStart?.let { start ->
             item {
                 Panel(Modifier.fillMaxWidth()) {
                     Eyebrow("Since last statement · ${start.format(dateFmt)} to today")
-                    Text(fmtMoney(summary.sinceStatementMinor), style = MaterialTheme.typography.headlineSmall, color = Ink.green, maxLines = 1)
+                    Text(shown(summary.sinceStatementMinor), style = MaterialTheme.typography.headlineSmall, color = Ink.green, maxLines = 1)
                     Text(
                         "${summary.sinceStatementCount} spends, will appear on the next statement" +
                             (c.creditLimitMinor?.let { l -> " · ${if (l > 0) summary.sinceStatementMinor * 100 / l else 0}% of your limit" } ?: ""),
@@ -1107,59 +854,27 @@ fun CardDetailScreen(
                 }
             }
         }
-        // --- the statements read so far, each with the period it covers
-        if (statements.isNotEmpty()) item {
+        // --- instalment plans (from the statement; not counted as spending)
+        if (plans.isNotEmpty()) item {
             Panel(Modifier.fillMaxWidth()) {
-                Text("Statements", style = MaterialTheme.typography.titleMedium)
-                Text("Each statement and the period it covers. Tap Show to see that period's transactions.", style = MaterialTheme.typography.bodySmall, color = Ink.muted)
-                val dated = statements.map { st ->
-                    st to (st.statementDateEpochDay?.let { LocalDate.ofEpochDay(it) }
-                        ?: Instant.ofEpochMilli(st.receivedAt).atZone(ZoneId.systemDefault()).toLocalDate())
-                }
-                dated.forEachIndexed { i, (st, end) ->
-                    // From the day after the previous statement (or about a month before this one when it's the oldest read).
-                    val start = dated.getOrNull(i + 1)?.second?.plusDays(1) ?: end.minusMonths(1).plusDays(1)
-                    Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("${start.format(shortDate)} – ${end.format(dateFmt)}", style = MaterialTheme.typography.bodyMedium, maxLines = 1)
-                            Text(
-                                "Total ${fmtMoney(st.balanceMinor)}" + (st.minimumDueMinor?.let { " · min ${fmtMoney(it)}" } ?: "") +
-                                    " · due ${LocalDate.ofEpochDay(st.dueDateEpochDay).format(shortDate)}",
-                                style = MaterialTheme.typography.bodySmall, color = Ink.muted, maxLines = 2,
-                            )
-                        }
-                        TextButton(onClick = { onShowStatementPeriod(start, end) }) { Text("Show") }
+                Eyebrow("Instalment plans")
+                plans.forEach { p ->
+                    val head = buildString {
+                        append(p.kind)
+                        p.monthlyMinor?.let { append(": ${shown(it)} / month") }
+                        p.instalmentsLeft?.let { append(", $it left") }
                     }
+                    Text(head, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 6.dp))
+                    val detail = listOfNotNull(
+                        p.outstandingMinor?.let { "outstanding ${shown(it)}" },
+                        p.endEpochDay?.let { "ends ${LocalDate.ofEpochDay(it).format(java.time.format.DateTimeFormatter.ofPattern("MMM yyyy"))}" },
+                    ).joinToString(" · ")
+                    if (detail.isNotEmpty()) Text(detail, style = MaterialTheme.typography.bodySmall, color = Ink.muted)
                 }
-            }
-        }
-        // --- balance history
-        if (summary.balanceHistory.size >= 2) {
-            item {
-                Panel(Modifier.fillMaxWidth()) {
-                    val isAccount = c.cardType == CardTypes.ACCOUNT
-                    Text(if (isAccount) "Balance history" else "Available limit history", style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(8.dp))
-                    AreaChart(
-                        points = summary.balanceHistory.map { (d, v) -> ChartPoint(d.format(shortDate), d.format(dateFmt), v) },
-                        idleTitle = "Latest",
-                        idleValue = fmtMoney(summary.balanceHistory.last().second),
-                        color = if (isAccount) Ink.green else Ink.violet,
-                    )
-                }
-            }
-        }
-        // --- status
-        item {
-            Panel(Modifier.fillMaxWidth()) {
-                CardFigures(summary, periodLabel)
-                if (c.cardType == CardTypes.CREDIT && c.creditLimitMinor != null && summary.latestBalanceMinor != null) {
-                    val u = Utilisation(c.creditLimitMinor, summary.latestBalanceMinor)
-                    Spacer(Modifier.height(8.dp))
-                    Text("Utilisation ${u.percent}% · outstanding ${fmtMoney(u.usedMinor)}", style = MaterialTheme.typography.bodyMedium)
-                    ShareBar(u.percent / 100f, utilColor(u.percent))
-                }
-                DueLines(summary.due)
+                Text(
+                    "Read from your statement of ${LocalDate.ofEpochDay(plans.maxOf { it.readEpochDay }).format(dateFmt)}. Not counted as spending: the purchase was already counted.",
+                    style = MaterialTheme.typography.bodySmall, color = Ink.faint, modifier = Modifier.padding(top = 6.dp),
+                )
             }
         }
         summary.due?.let { d ->
@@ -1177,13 +892,122 @@ fun CardDetailScreen(
                                         color = Ink.muted,
                                     )
                                 }
-                                Text(fmtMoney(p.amountMinor, d.statement.currency), fontWeight = FontWeight.SemiBold, color = Ink.green)
+                                Text(shown(p.amountMinor, d.statement.currency), fontWeight = FontWeight.SemiBold, color = Ink.green)
                             }
                         }
                     }
                 }
             }
         }
+        // --- status
+        item {
+            Panel(Modifier.fillMaxWidth()) {
+                CardFigures(summary, periodLabel)
+                if (c.cardType == CardTypes.CREDIT && c.creditLimitMinor != null && summary.latestBalanceMinor != null) {
+                    val u = Utilisation(c.creditLimitMinor, summary.latestBalanceMinor)
+                    Spacer(Modifier.height(8.dp))
+                    Text("Utilisation ${u.percent}% · outstanding ${shown(u.usedMinor)}", style = MaterialTheme.typography.bodyMedium)
+                    ShareBar(u.percent / 100f, utilColor(u.percent))
+                }
+                DueLines(summary.due)
+            }
+        }
+        // --- balance history
+        if (summary.balanceHistory.size >= 2) {
+            item {
+                Panel(Modifier.fillMaxWidth()) {
+                    val isAccount = c.cardType == CardTypes.ACCOUNT
+                    Text(if (isAccount) "Balance history" else "Available limit history", style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(8.dp))
+                    AreaChart(
+                        points = summary.balanceHistory.map { (d, v) -> ChartPoint(d.format(shortDate), d.format(dateFmt), v) },
+                        idleTitle = "Latest",
+                        idleValue = shown(summary.balanceHistory.last().second),
+                        color = if (isAccount) Ink.green else Ink.violet,
+                    )
+                }
+            }
+        }
+        // --- recent transactions
+        if (recent.isNotEmpty()) {
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Eyebrow("Recent transactions", modifier = Modifier.weight(1f))
+                    TextButton(onClick = onShowTransactions) { Text("See all") }
+                }
+            }
+            items(recent, key = { "recent-" + it.id }) { t -> recentRow(t) }
+        }
+        }
+        if (tab == 1) {
+            item(key = "read-pdf") { HeroButton("Check a statement PDF", onCheckStatement, Modifier.fillMaxWidth(), icon = Icons.Filled.PictureAsPdf) }
+            if (statements.isEmpty()) item(key = "no-statements") { EmptyNote("No statements yet", "They appear here when your bank sends a statement SMS, or when you check a PDF.") }
+        // --- the statements read so far, each with the period it covers
+        if (statements.isNotEmpty()) item {
+            Panel(Modifier.fillMaxWidth()) {
+                Text("Statements", style = MaterialTheme.typography.titleMedium)
+                Text("Each statement and the period it covers. Tap Show to see that period's transactions.", style = MaterialTheme.typography.bodySmall, color = Ink.muted)
+                val dated = statements.map { st ->
+                    st to (st.statementDateEpochDay?.let { LocalDate.ofEpochDay(it) }
+                        ?: Instant.ofEpochMilli(st.receivedAt).atZone(ZoneId.systemDefault()).toLocalDate())
+                }
+                dated.forEachIndexed { i, (st, end) ->
+                    // From the day after the previous statement (or about a month before this one when it's the oldest read).
+                    val start = dated.getOrNull(i + 1)?.second?.plusDays(1) ?: end.minusMonths(1).plusDays(1)
+                    Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("${start.format(shortDate)} – ${end.format(dateFmt)}", style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                            Text(
+                                "Total ${shown(st.balanceMinor)}" + (st.minimumDueMinor?.let { " · min ${shown(it)}" } ?: "") +
+                                    " · due ${LocalDate.ofEpochDay(st.dueDateEpochDay).format(shortDate)}",
+                                style = MaterialTheme.typography.bodySmall, color = Ink.muted, maxLines = 2,
+                            )
+                        }
+                        TextButton(onClick = { onShowStatementPeriod(start, end) }) { Text("Show") }
+                    }
+                }
+            }
+        }
+        }
+        if (tab == 2) {
+        item {
+            Panel(Modifier.fillMaxWidth()) {
+                Text("Profile", style = MaterialTheme.typography.titleSmall)
+                OutlinedTextField(nickname, { nickname = it }, label = { Text("Nickname (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                if (c.cardType == CardTypes.CREDIT) {
+                    OutlinedTextField(
+                        limit, { limit = it }, label = { Text("Credit limit (${Home.code})") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            statementDay, { statementDay = it }, label = { Text("Statement day") }, singleLine = true, modifier = Modifier.weight(1f),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        )
+                        OutlinedTextField(
+                            dueDay, { dueDay = it }, label = { Text("Due day") }, singleLine = true, modifier = Modifier.weight(1f),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        )
+                    }
+                    fromSms?.let { d ->
+                        val same = statementDay == d.statementDay?.toString() && dueDay == d.dueDay.toString()
+                        Text(
+                            if (same) "Filled from the statement SMS of ${d.fromDate.format(dateFmt)}. Change them if needed."
+                            else "Statement SMS of ${d.fromDate.format(dateFmt)} says: statement day ${d.statementDay ?: "?"}, due day ${d.dueDay}.",
+                            style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+                        Text("Due-date reminders for this card", modifier = Modifier.weight(1f))
+                        Switch(checked = reminders, onCheckedChange = { reminders = it })
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                HeroButton("Save", { onSaveProfile(nickname, limit, statementDay, dueDay, reminders) }, Modifier.fillMaxWidth())
+            }
+        }
+        }
+        if (tab == 3) {
         // --- look
         item {
             Panel(Modifier.fillMaxWidth()) {
@@ -1212,18 +1036,20 @@ fun CardDetailScreen(
                                     .border(if (c.themeKey == null) 2.5.dp else 1.dp, if (c.themeKey == null) Ink.green else Ink.border, RoundedCornerShape(8.dp)),
                                 contentAlignment = Alignment.Center,
                             ) { Text("Auto", style = MaterialTheme.typography.labelMedium) }
-                            Text("Automatic", style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp), color = Ink.muted, maxLines = 1)
+                            Text("Automatic", style = MaterialTheme.typography.bodySmall, color = Ink.muted, maxLines = 1)
                         }
                     }
                     items(CardArts.presets, key = { it.key }) { a ->
                         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(72.dp).clickable { onSetTheme(a.key) }) {
                             CardSwatch(a, selected = c.themeKey == a.key)
-                            Text(a.name, style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp), color = Ink.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(a.name, style = MaterialTheme.typography.bodySmall, color = Ink.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
             }
         }
+        }
+        if (tab == 4) {
         // --- settings
         item {
             Panel(Modifier.fillMaxWidth()) {
@@ -1262,42 +1088,6 @@ fun CardDetailScreen(
                 }
             }
         }
-        item {
-            Panel(Modifier.fillMaxWidth()) {
-                Text("Profile", style = MaterialTheme.typography.titleSmall)
-                OutlinedTextField(nickname, { nickname = it }, label = { Text("Nickname (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                if (c.cardType == CardTypes.CREDIT) {
-                    OutlinedTextField(
-                        limit, { limit = it }, label = { Text("Credit limit (${Home.code})") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            statementDay, { statementDay = it }, label = { Text("Statement day") }, singleLine = true, modifier = Modifier.weight(1f),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        )
-                        OutlinedTextField(
-                            dueDay, { dueDay = it }, label = { Text("Due day") }, singleLine = true, modifier = Modifier.weight(1f),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        )
-                    }
-                    fromSms?.let { d ->
-                        val same = statementDay == d.statementDay?.toString() && dueDay == d.dueDay.toString()
-                        Text(
-                            if (same) "Filled from the statement SMS of ${d.fromDate.format(dateFmt)}. Change them if needed."
-                            else "Statement SMS of ${d.fromDate.format(dateFmt)} says: statement day ${d.statementDay ?: "?"}, due day ${d.dueDay}.",
-                            style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(top = 4.dp),
-                        )
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
-                        Text("Due-date reminders for this card", modifier = Modifier.weight(1f))
-                        Switch(checked = reminders, onCheckedChange = { reminders = it })
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                Button(onClick = { onSaveProfile(nickname, limit, statementDay, dueDay, reminders) }, shape = RoundedCornerShape(50)) { Text("Save") }
-            }
-        }
         if (mergeTargets.isNotEmpty()) {
             item {
                 var pick by remember { mutableStateOf(false) }
@@ -1334,6 +1124,7 @@ fun CardDetailScreen(
             item {
                 TextButton(onClick = onDelete) { Text("Remove this card", color = Ink.red) }
             }
+        }
         }
     }
 }

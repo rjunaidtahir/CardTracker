@@ -1552,7 +1552,7 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
         if (t.type == TxnType.TRANSFER_OUT && leverOn(com.uaefinancial.tracker.parser.RulesPack.Lever.NEEDS_TWIN)) bindWaitingTwin(newId, t.bank, amountMinor, t.currency, t.timestamp)
         if (entity.categoryId == CategoryRules.OTHER && !entity.categoryUserSet && !reparsing) onOtherMerchant?.invoke(entity.merchant, t.type)
         if (!reparsing && (placement == null || placement.notify)) synchronized(fresh) { fresh += entity }
-        val note = if (aed == null) "No exchange rate for ${t.currency}: add one in More → Exchange rates" else null
+        val note = if (aed == null) "No exchange rate for ${t.currency}: add one in More → Currency and export" else null
         dao.setSmsResult(smsId, SmsStatus.TRANSACTION, t.bank, r.ruleId, note ?: if (placement != null) SI_PLACED_NOTE else null)
         return IngestOutcome.TRANSACTION
     }
@@ -2096,11 +2096,17 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
         const val SI_PLACED_NOTE = "Placed from the standing-instruction message: no debit message arrived. Account and time come from your balances."
     }
 
-    suspend fun addManual(entry: ManualEntry, timestamp: Long = System.currentTimeMillis()) {
+    /** The category a typed entry would get. */
+    suspend fun categoryFor(e: ManualEntry): Long? =
+        resolveCategory(null, CategoryRules.merchantKey(e.description), e.description, e.type, Money.toMinor(e.amount))
+
+    /** [cardKey] and [categoryId]: chosen in the full form; otherwise worked out from the entry. */
+    suspend fun addManual(entry: ManualEntry, timestamp: Long = System.currentTimeMillis(), cardKey: String? = null, categoryId: Long? = null) {
         // Attach to a known card if the last 4 digits match exactly one card.
-        val card = entry.cardLast4?.let { dao.cardsByLast4(it).singleOrNull() }
+        val card = cardKey?.let { k -> dao.allCards().firstOrNull { it.cardKey == k } } ?: entry.cardLast4?.let { dao.cardsByLast4(it).singleOrNull() }
         val aed = Money.toAedMinor(entry.amount, entry.currency, rates)
         val merchantKey = CategoryRules.merchantKey(entry.description)
+        val chosen = categoryId?.takeIf { CategoryRules.canHaveCategory(entry.type) }
         dao.insertTxn(
             TransactionEntity(
                 smsId = null, source = "MANUAL", timestamp = timestamp,
@@ -2109,7 +2115,8 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
                 amountMinor = Money.toMinor(entry.amount), currency = entry.currency,
                 amountAedMinor = aed?.first, fxEstimated = aed?.second ?: false, type = entry.type.name,
                 merchantKey = merchantKey,
-                categoryId = resolveCategory(null, merchantKey, entry.description, entry.type, Money.toMinor(entry.amount)),
+                categoryId = chosen ?: resolveCategory(null, merchantKey, entry.description, entry.type, Money.toMinor(entry.amount)),
+                categoryUserSet = chosen != null,
             ),
         )
     }

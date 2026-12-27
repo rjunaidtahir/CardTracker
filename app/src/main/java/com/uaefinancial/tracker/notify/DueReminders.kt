@@ -69,6 +69,8 @@ class DueReminderWorker(ctx: Context, params: WorkerParameters) : CoroutineWorke
         )
         for (d in dues) {
             if (!d.card.remindersEnabled || !d.card.countInSpending) continue
+            // You marked this statement paid on the Cards screen.
+            if (com.uaefinancial.tracker.core.PaidMarks.has(app.prefs.paidMarks, d.card.cardKey, d.statement.dueDateEpochDay)) continue
             val offset = Reminders.offsetToday(d.status) ?: continue
             // Card + due date (not the statement's row id, which changes when stored messages are re-read).
             val tag = "st:${d.card.cardKey}:${d.statement.dueDateEpochDay}:$offset"

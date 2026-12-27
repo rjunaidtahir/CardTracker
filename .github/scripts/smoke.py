@@ -109,11 +109,11 @@ for _ in range(24):
 check(bool(find("Cards", exact=True)), "reached the main screen after first run")
 
 # ---- every tab opens
-for tab in ["Activity", "Cards", "More", "Home"]:
+for tab in ["Activity", "Add a spend", "Cards", "More", "Home"]:
     ok = tap(tab, exact=True)
     check(ok, f"tab {tab} opens")
     time.sleep(1.5)
-    shot("tab-" + tab.lower())
+    shot("tab-" + tab.lower().replace(" ", "-"))
 
 # ---- bank app notifications: grant access like a user would, then look at the list
 adb("shell", "cmd", "notification", "allow_listener", LISTENER)
@@ -121,21 +121,33 @@ adb("shell", "am", "force-stop", PKG)
 adb("shell", "am", "start", "-n", ACT)
 time.sleep(4)
 tap("More", exact=True)
+scroll_to("Messages and alerts")
+tap("Messages and alerts", exact=True)
+tap("Bank apps", exact=True)
 found = scroll_to("Bank app notifications")
-check(found, "More shows the Bank app notifications section")
+check(found, "Messages and alerts shows the Bank apps page")
 if found:
     scroll_to("Search your apps")
+    for _ in range(15):
+        if not find("Loading apps"): break
+        time.sleep(1)
     shot("notif-section")
     ns = nodes()
     check(any("search your apps" in t.lower() for t, *_ in ns), "the notification list has a search box")
     check(not any("no match" in t.lower() for t, *_ in ns), "the default list is not empty")
-    scroll_to("Security")
-    ns2 = nodes()
-    names = [t for t, x, y, c, ck in ns2 if t and t not in ("Security",)]
+    names = []
+    for _ in range(4):
+        names += [t for t, *_ in nodes() if t]
+        adb("shell", "input", "swipe", "540", "1700", "540", "700", "300")
+        time.sleep(0.8)
     check(any(t in ("Settings", "Chrome", "Phone", "Messages", "Camera", "Clock", "Contacts", "Files") for t in names),
           "the list shows installed apps")
     check(not any(t.startswith("com.") for t, *_ in ns), "no raw package names are shown")
     # search works
+    for _ in range(6):
+        if find("Search your apps"): break
+        adb("shell", "input", "swipe", "540", "700", "540", "1700", "300")
+        time.sleep(0.8)
     p = find("Search your apps")
     if p:
         adb("shell", "input", "tap", str(p[0]), str(p[1]))
@@ -149,7 +161,10 @@ adb("shell", "am", "force-stop", PKG)
 adb("shell", "am", "start", "-n", ACT)
 time.sleep(4)
 tap("More", exact=True)
-check(not scroll_to("Last shared", tries=10), "the Last shared block is gone")
+scroll_to("Security and backup")
+tap("Security and backup", exact=True)
+check(tap("Privacy", exact=True), "Security and backup has a Privacy page")
+check(not scroll_to("Last shared", tries=3), "the Last shared block is gone")
 adb("shell", "am", "force-stop", PKG)
 adb("shell", "am", "start", "-n", ACT)
 time.sleep(4)
@@ -164,6 +179,56 @@ if scroll_to("Share feedback", tries=14):
     time.sleep(1)
 else:
     check(False, "More -> Help shows Share feedback")
+
+# ---- 3.0: every redesigned screen with made-up data (debug build only), in a light and a dark theme
+def demo(theme, seed):
+    adb("shell", "am", "broadcast", "-n", PKG + "/com.uaefinancial.tracker.debug.DemoSeed", "--es", "theme", theme, "--ez", "seed", seed)
+def restart():
+    adb("shell", "am", "force-stop", PKG)
+    adb("shell", "am", "start", "-n", ACT)
+    time.sleep(4)
+def down(times=1):
+    for _ in range(times):
+        adb("shell", "input", "swipe", "540", "1700", "540", "600", "300")
+        time.sleep(0.7)
+def back():
+    adb("shell", "input", "keyevent", "4")
+    time.sleep(1)
+
+demo("lavender", "true")
+time.sleep(60)
+restart()
+check(bool(find("Spent", exact=False)), "Home shows what was spent")
+shot("demo-home")
+for i in range(1, 6):
+    down(); shot(f"demo-home-{i}")
+tap("Activity", exact=True); time.sleep(1.5); shot("demo-activity")
+for t in ["Calendar", "Places"]:
+    check(tap(t, exact=True), f"Activity has {t}"); time.sleep(1); shot("demo-activity-" + t.lower())
+tap("Add a spend", exact=True); time.sleep(1); shot("demo-add")
+check(tap("Full form", exact=True), "Add has the full form"); shot("demo-add-form")
+tap("Cards", exact=True); time.sleep(1.5); shot("demo-cards"); down(); shot("demo-cards-2")
+restart(); tap("Cards", exact=True)
+for t in ["Due dates", "Compare"]:
+    check(tap(t, exact=True), f"Cards has {t}"); time.sleep(1); shot("demo-cards-" + t.lower().replace(" ", "-"))
+tap("Wallet", exact=True); scroll_to("Details")
+if tap("Details", exact=True):
+    shot("demo-card")
+    for t in ["Statements", "Profile", "Look", "Manage"]:
+        scroll_to(t, tries=1); tap(t, exact=True, wait=3); time.sleep(0.8); shot("demo-card-" + t.lower())
+else:
+    check(False, "a card's details open")
+for page, tabs in [("Insights", ["Days", "Months", "Merchants"]), ("Plan", ["Budgets", "Fixed", "Recurring"]), ("Appearance", []), ("Currency and export", ["Rates", "Export"]),
+                   ("Practise Fils", []), ("Needs review", ["Senders"]), ("Lock and widget", []), ("Help and questions", [])]:
+    restart(); tap("More", exact=True); scroll_to(page)
+    check(tap(page, exact=True), f"More opens {page}")
+    time.sleep(1.2); shot("demo-" + page.lower().replace(" ", "-"))
+    for t in tabs:
+        check(tap(t, exact=True, wait=4), f"{page} has {t}"); time.sleep(1); shot("demo-" + page.split()[0].lower() + "-" + t.lower())
+demo("midnight", "false")
+time.sleep(2); restart(); shot("dark-home"); down(2); shot("dark-home-2")
+tap("Cards", exact=True); time.sleep(1.5); shot("dark-cards")
+tap("Activity", exact=True); time.sleep(1.5); shot("dark-activity")
 
 # ---- no crash anywhere
 log = adb("logcat", "-d", "-b", "crash")

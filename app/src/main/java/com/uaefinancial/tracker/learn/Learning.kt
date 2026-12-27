@@ -22,7 +22,7 @@ import java.security.MessageDigest
 
 /**
  * Helping the app learn new bank formats. With your permission (asked once, at first run; on by default after that,
- * and a switch in More → Settings) the app can send the SHAPE of a message it could not read, or that you fixed:
+ * and a switch in More → Security and backup) the app can send the SHAPE of a message it could not read, or that you fixed:
  *
  *   "Your {TEXT} card ending {CARD} was used for {CUR} {AMOUNT} at {TEXT} on {DATE}"
  *

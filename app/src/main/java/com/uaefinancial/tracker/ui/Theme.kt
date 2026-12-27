@@ -1,6 +1,18 @@
 package com.uaefinancial.tracker.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
+import com.uaefinancial.tracker.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,7 +25,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
@@ -86,6 +97,19 @@ data class Palette(
     val accent2: Color,
     val red: Color,
     val amber: Color,
+    /** The header wash, left to right. */
+    val wash: List<Color> = listOf(bgTop, bgTop),
+    /** Main buttons, meters and the big total cards: a gradient of the two accents. Text on it is [onAccent]. */
+    val hero: List<Color> = listOf(accent, accent2),
+    /** Selected chips and tabs. */
+    val ink: Color = text,
+    val onInk: Color = bg,
+    /** Shadow colour of the raised cards (light themes); dark themes use the hairline [border] instead. */
+    val shadow: Color = Color(0xFF000000),
+    /** Shadows instead of outlines: the 3.0 looks. */
+    val raised: Boolean = false,
+    /** Category colours of this theme; any category not listed keeps its fixed colour. */
+    val categories: Map<Long, Color> = emptyMap(),
 )
 
 /**
@@ -94,6 +118,34 @@ data class Palette(
  */
 object AppThemes {
     val all: List<Palette> = listOf(
+        Palette(
+            "lavender", "Lavender", true,
+            bg = Color(0xFFF4F5FF), bgTop = Color(0xFFE6E0FF), bgBottom = Color(0xFFF4F5FF),
+            surface = Color(0xFFFFFFFF), surfaceHigh = Color(0xFFF1F1FD), surfaceHighest = Color(0xFFE6E7F8), border = Color(0xFFE0E3F8),
+            text = Color(0xFF141844), muted = Color(0xFF565D8C), faint = Color(0xFF6B719C),
+            accent = Color(0xFF6D35D6), accentDim = Color(0xFFEDE8FF), onAccent = Color(0xFFFFFFFF),
+            accent2 = Color(0xFF08708F), red = Color(0xFFB3264A), amber = Color(0xFF8A5200),
+            wash = listOf(Color(0xFFD9CFFF), Color(0xFFDCEBFF), Color(0xFFD2F0F9)), hero = listOf(Color(0xFF08708F), Color(0xFF6D35D6)),
+            ink = Color(0xFF141844), onInk = Color(0xFFFFFFFF), shadow = Color(0xFF6B5FC0), raised = true,
+            categories = mapOf(
+                CategoryRules.EDUCATION to Color(0xFF8B6CFF), CategoryRules.GROCERIES to Color(0xFF12998F), CategoryRules.DINING to Color(0xFFD9861F),
+                CategoryRules.SHOPPING to Color(0xFFD05489), CategoryRules.TRANSPORT to Color(0xFF2A8FCB), CategoryRules.OTHER to Color(0xFF7A80A8),
+            ),
+        ),
+        Palette(
+            "monthsun", "Month Sun", true,
+            bg = Color(0xFFFFFBF5), bgTop = Color(0xFFFFE9BC), bgBottom = Color(0xFFFFFBF5),
+            surface = Color(0xFFFFFFFF), surfaceHigh = Color(0xFFF8F2F6), surfaceHighest = Color(0xFFF0E7EE), border = Color(0xFFEFE6F0),
+            text = Color(0xFF2B2140), muted = Color(0xFF6E6480), faint = Color(0xFF7C728D),
+            accent = Color(0xFF6444A4), accentDim = Color(0xFFF1EAFB), onAccent = Color(0xFFFFFFFF),
+            accent2 = Color(0xFF4E3489), red = Color(0xFFB3264A), amber = Color(0xFF8A5200),
+            wash = listOf(Color(0xFFFFD470), Color(0xFFFFE3A8), Color(0xFFFFC9BF)), hero = listOf(Color(0xFF4E3489), Color(0xFF6444A4)),
+            ink = Color(0xFF2B2140), onInk = Color(0xFFFFFFFF), shadow = Color(0xFF8A6A3A), raised = true,
+            categories = mapOf(
+                CategoryRules.EDUCATION to Color(0xFF7A80E0), CategoryRules.GROCERIES to Color(0xFF3F9A63), CategoryRules.DINING to Color(0xFFE07C45),
+                CategoryRules.SHOPPING to Color(0xFFD05489), CategoryRules.TRANSPORT to Color(0xFF2E9AA0), CategoryRules.OTHER to Color(0xFFA08766),
+            ),
+        ),
         Palette(
             "neon", "Midnight Neon", false,
             bg = Color(0xFF07090C), bgTop = Color(0xFF0E1A14), bgBottom = Color(0xFF120D1F),
@@ -146,10 +198,11 @@ object AppThemes {
 
     fun byId(id: String?): Palette = all.firstOrNull { it.id == id } ?: default
 
-    /** The live theme; changing it recomposes the whole app. */
-    /** The default look: light, warm paper. */
-    val default: Palette get() = all.first { it.id == "sand" }
+    /** The default look since 3.0. A theme you picked before stays yours. */
+    val default: Palette get() = all.first { it.id == DEFAULT_ID }
+    const val DEFAULT_ID = com.uaefinancial.tracker.data.Prefs.DEFAULT_THEME
 
+    /** The live theme; changing it recomposes the whole app. */
     var current by mutableStateOf(default)
 }
 
@@ -173,6 +226,16 @@ object Ink {
     val red get() = p.red
     val amber get() = p.amber
     val isLight get() = p.isLight
+    val wash get() = p.wash
+    val ink get() = p.ink
+    val onInk get() = p.onInk
+    val raised get() = p.raised
+    val shadow get() = p.shadow
+    val hero: Brush get() = Brush.linearGradient(p.hero)
+    val heroEnds get() = p.hero
+
+    /** A pale tile in [color], for icons and category tiles. */
+    fun tone(color: Color, strength: Float = if (p.isLight) 0.18f else 0.24f): Color = color.copy(alpha = strength).compositeOver(p.surface)
 }
 
 private fun schemeFor(p: Palette) = if (p.isLight) {
@@ -197,14 +260,31 @@ private fun schemeFor(p: Palette) = if (p.isLight) {
     )
 }
 
+private val weights = listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold)
+
+@OptIn(ExperimentalTextApi::class)
+private fun variable(res: Int) = FontFamily(
+    weights.map { w -> Font(res, weight = w, variationSettings = FontVariation.Settings(FontVariation.weight(w.weight))) },
+)
+
+/** Headings and money figures. */
+val Rubik: FontFamily = variable(R.font.rubik)
+/** Everything you read. */
+val NunitoSans: FontFamily = variable(R.font.nunito_sans)
+
 private val typography = Typography().let { t ->
+    fun TextStyle.head(w: FontWeight) = copy(fontFamily = Rubik, fontWeight = w, letterSpacing = 0.sp)
+    fun TextStyle.read(w: FontWeight = FontWeight.Normal) = copy(fontFamily = NunitoSans, fontWeight = w, letterSpacing = 0.sp)
     t.copy(
-        displaySmall = t.displaySmall.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp),
-        headlineMedium = t.headlineMedium.copy(fontWeight = FontWeight.Bold),
-        headlineSmall = t.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
-        titleLarge = t.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-        titleMedium = t.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-        labelSmall = t.labelSmall.copy(letterSpacing = 1.2.sp),
+        displayLarge = t.displayLarge.head(FontWeight.Bold), displayMedium = t.displayMedium.head(FontWeight.Bold),
+        displaySmall = t.displaySmall.head(FontWeight.Bold).copy(letterSpacing = (-0.5).sp),
+        headlineLarge = t.headlineLarge.head(FontWeight.Bold), headlineMedium = t.headlineMedium.head(FontWeight.Bold),
+        headlineSmall = t.headlineSmall.head(FontWeight.SemiBold),
+        titleLarge = t.titleLarge.head(FontWeight.SemiBold), titleMedium = t.titleMedium.head(FontWeight.SemiBold).copy(fontSize = 17.sp),
+        titleSmall = t.titleSmall.head(FontWeight.Medium).copy(fontSize = 15.sp),
+        bodyLarge = t.bodyLarge.read(), bodyMedium = t.bodyMedium.read(), bodySmall = t.bodySmall.read(FontWeight.Medium),
+        labelLarge = t.labelLarge.read(FontWeight.SemiBold), labelMedium = t.labelMedium.read(FontWeight.SemiBold),
+        labelSmall = t.labelSmall.read(FontWeight.SemiBold).copy(letterSpacing = 0.4.sp),
     )
 }
 
@@ -229,7 +309,13 @@ fun Eyebrow(text: String, modifier: Modifier = Modifier, color: Color = Ink.mute
     Text(text.uppercase(), modifier = modifier, style = MaterialTheme.typography.labelSmall, color = color, fontWeight = FontWeight.Medium)
 }
 
-/** Rounded dark panel with a hairline border, used for every section. */
+/** The raised look of the 3.0 themes: a soft coloured shadow; the older themes keep their hairline border. */
+fun Modifier.raised(shape: Shape, elevation: Dp = 10.dp): Modifier =
+    if (Ink.raised) shadow(elevation, shape, clip = false, ambientColor = Ink.shadow.copy(alpha = 0.35f), spotColor = Ink.shadow.copy(alpha = 0.35f)) else this
+
+fun Modifier.outlined(shape: Shape): Modifier = if (Ink.raised) this else border(BorderStroke(1.dp, Ink.border), shape)
+
+/** Rounded card used for every section. */
 @Composable
 fun Panel(
     modifier: Modifier = Modifier,
@@ -238,10 +324,10 @@ fun Panel(
     brush: Brush? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(22.dp)
-    var m = modifier.clip(shape)
+    val shape = RoundedCornerShape(24.dp)
+    var m = modifier.raised(shape).clip(shape)
     m = if (brush != null) m.background(brush) else m.background(Ink.surface)
-    m = m.border(BorderStroke(1.dp, Ink.border), shape)
+    m = m.outlined(shape)
     if (onClick != null) m = m.clickable(onClick = onClick)
     CompositionLocalProvider(LocalContentColor provides Ink.text) {
         Column(m.padding(padding), content = content)
@@ -257,7 +343,7 @@ fun SectionHeader(title: String, modifier: Modifier = Modifier, trailing: @Compo
     }
 }
 
-/** Capsule chip: filled when selected. */
+/** Capsule chip: dark when selected. */
 @Composable
 fun Pill(
     text: String,
@@ -270,20 +356,20 @@ fun Pill(
     val shape = RoundedCornerShape(50)
     Row(
         modifier
+            .heightIn(min = 40.dp)
             .clip(shape)
-            .background(if (selected) tint.copy(alpha = 0.18f) else Ink.surfaceHigh)
-            .border(1.dp, if (selected) tint.copy(alpha = 0.7f) else Ink.border, shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
+            .background(if (selected) Ink.ink else Ink.surface)
+            .border(1.dp, if (selected) Ink.ink else Ink.border, shape)
+            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        if (icon != null) Icon(icon, null, Modifier.size(15.dp), tint = if (selected) tint else Ink.muted)
+        if (icon != null) Icon(icon, null, Modifier.size(16.dp), tint = if (selected) Ink.onInk else tint)
         Text(
             text,
             style = MaterialTheme.typography.labelLarge,
-            color = if (selected) Ink.text else Ink.muted,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            color = if (selected) Ink.onInk else Ink.text,
             maxLines = 1,
         )
     }
@@ -293,10 +379,10 @@ fun Pill(
 @Composable
 fun IconBadge(icon: ImageVector, color: Color, size: Dp = 40.dp) {
     Box(
-        Modifier.size(size).clip(CircleShape).background(color.copy(alpha = 0.16f)).border(1.dp, color.copy(alpha = 0.35f), CircleShape),
+        Modifier.size(size).clip(RoundedCornerShape(size * 0.34f)).background(Ink.tone(color)),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, null, Modifier.size(size * 0.5f), tint = color)
+        Icon(icon, null, Modifier.size(size * 0.52f), tint = if (Ink.isLight) lerp(color, Ink.text, 0.35f) else color)
     }
 }
 
@@ -338,7 +424,7 @@ object CategoryStyle {
 
     fun color(id: Long?): Color = when (id) {
         null -> Color(0xFF6B7280)
-        else -> fixed[id] ?: extra[Math.floorMod(id, extra.size.toLong()).toInt()]
+        else -> AppThemes.current.categories[id] ?: fixed[id] ?: extra[Math.floorMod(id, extra.size.toLong()).toInt()]
     }
 
     fun icon(id: Long?): ImageVector = when (id) {

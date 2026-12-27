@@ -1,15 +1,9 @@
 package com.uaefinancial.tracker.ui
 
-import com.uaefinancial.tracker.core.toDecimalOrNull
 import com.uaefinancial.tracker.parser.SmsParser
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,21 +11,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DonutLarge
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Repeat
-import androidx.compose.material.icons.automirrored.filled.ShowChart
-import androidx.compose.material.icons.automirrored.filled.TrendingDown
-import androidx.compose.material.icons.automirrored.filled.TrendingUp
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -47,26 +33,19 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.uaefinancial.tracker.core.Bucket
-import com.uaefinancial.tracker.core.DueState
 import com.uaefinancial.tracker.core.TimePoint
-import com.uaefinancial.tracker.data.CardDue
 import com.uaefinancial.tracker.data.CategoryEntity
 import com.uaefinancial.tracker.data.FxRateEntity
 import com.uaefinancial.tracker.data.GoalEntity
@@ -88,378 +67,19 @@ fun TimePoint.toChartPoint(bucket: Bucket): ChartPoint = when (bucket) {
     Bucket.MONTH -> ChartPoint(start.format(monthYearShort), start.format(monthFmt), amountMinor)
 }
 
-// ================================================================ Overview (dashboard)
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun OverviewScreen(
-    vm: MainViewModel,
-    onOpenCategory: (Long?) -> Unit,
-    onOpenCard: (String) -> Unit,
-    onOpenFixed: () -> Unit = {},
-    reviewCount: Int = 0,
-    onOpenReview: () -> Unit = {},
-    onSync: () -> Unit = {},
-    onAddManual: () -> Unit = {},
-) {
-    val lastSync by vm.lastSyncAt.collectAsStateWithLifecycle()
-    val budgetStatus by vm.budgetStatus.collectAsStateWithLifecycle()
-    val budgetLimits by vm.budgetLimits.collectAsStateWithLifecycle()
-    val fixed by vm.fixedPayments.collectAsStateWithLifecycle()
-    val autoPaid by vm.fixedAutoPaid.collectAsStateWithLifecycle()
-    var editingBudgets by remember { mutableStateOf(false) }
-    val o by vm.overview.collectAsStateWithLifecycle()
-    val dues by vm.dues.collectAsStateWithLifecycle()
-    val categories by vm.categories.collectAsStateWithLifecycle()
-    val goals by vm.goals.collectAsStateWithLifecycle()
-    val cards by vm.cards.collectAsStateWithLifecycle()
-    val names = categories.associate { it.id to it.name }
-    if (editingBudgets) {
-        BudgetDialog(categories, budgetLimits, onSave = { vm.saveBudgets(it) }, onDismiss = { editingBudgets = false })
-    }
-    val cardNames = cards.associate { it.cardKey to CardArts.displayName(it) }
-    var chartMode by rememberSaveable { mutableIntStateOf(0) } // 0 = arc, 1 = trend
-    var selectedCat by remember(o.period) { mutableStateOf<Long?>(null) }
-    var hasSel by remember(o.period) { mutableStateOf(false) }
-
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        // ---- getting started (nothing imported yet)
-        if (lastSync == null && cards.isEmpty()) {
-            item {
-                Panel(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
-                    Text("Welcome", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "Import your bank SMS to see your spending here, or add a transaction by hand.",
-                        style = MaterialTheme.typography.bodyMedium, color = Ink.muted, modifier = Modifier.padding(top = 4.dp),
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 10.dp)) {
-                        androidx.compose.material3.Button(onClick = onSync) { Text("Import bank messages") }
-                        androidx.compose.material3.OutlinedButton(onClick = onAddManual) { Text("Add by hand") }
-                    }
-                }
-            }
-        }
-        // ---- messages the app couldn't read
-        if (reviewCount > 0) {
-            item {
-                Panel(Modifier.padding(horizontal = 16.dp).fillMaxWidth(), onClick = onOpenReview) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconBadge(Icons.Filled.Info, Ink.amber, 34.dp)
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                if (reviewCount == 1) "1 bank message needs a look" else "$reviewCount bank messages need a look",
-                                style = MaterialTheme.typography.titleSmall,
-                            )
-                            Text("The app couldn't read them. Tap to fix or dismiss.", style = MaterialTheme.typography.bodySmall, color = Ink.muted)
-                        }
-                    }
-                }
-            }
-        }
-        // ---- hero
-        item { HomeHero(o, names, Modifier.padding(horizontal = 16.dp).padding(top = 6.dp)) }
-
-        // ---- period chips
-        item {
-            PeriodSelector(
-                period = o.period,
-                onKind = vm::selectPeriodKind,
-                onShift = vm::shiftPeriod,
-                onCustom = vm::setCustomPeriod,
-            )
-        }
-
-        // ---- chart card: arc (categories) or trend (over time)
-        item {
-            Panel(Modifier.padding(horizontal = 16.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (chartMode == 0) "By category" else "Over time", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                    ModeToggle(chartMode) { chartMode = it }
-                }
-                Spacer(Modifier.height(8.dp))
-                if (chartMode == 0) {
-                    val slices = o.byCategory.map { (id, v) ->
-                        DonutSlice(id, v, CategoryStyle.color(id), id?.let { names[it] } ?: "Uncategorised")
-                    }
-                    val sel = slices.firstOrNull { hasSel && it.key == selectedCat }
-                    DonutChart(
-                        slices = slices,
-                        selectedKey = selectedCat,
-                        hasSelection = hasSel,
-                        onSelect = { s -> if (s == null) { hasSel = false } else { selectedCat = s.key; hasSel = true } },
-                        centerTitle = sel?.label ?: "Total",
-                        centerValue = fmtCompactMoney(sel?.value ?: o.spentMinor),
-                        centerSubtitle = sel?.let { s -> if (o.spentMinor > 0) "${s.value * 100 / o.spentMinor}% of spend" else null }
-                            ?: if (slices.isEmpty()) "No spending" else "${slices.size} categories",
-                    )
-                    if (sel != null) {
-                        TextButton(onClick = { onOpenCategory(sel.key) }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                            Text("See ${sel.label} transactions")
-                        }
-                    }
-                    if (slices.isNotEmpty()) {
-                        Spacer(Modifier.height(6.dp))
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            slices.forEach { s ->
-                                Pill(
-                                    text = s.label,
-                                    selected = hasSel && selectedCat == s.key,
-                                    onClick = { if (hasSel && selectedCat == s.key) hasSel = false else { selectedCat = s.key; hasSel = true } },
-                                    icon = CategoryStyle.icon(s.key),
-                                    tint = s.color,
-                                )
-                            }
-                        }
-                    }
-                } else {
-                    AreaChart(
-                        points = o.timeline.map { it.toChartPoint(o.bucket) },
-                        idleTitle = when (o.bucket) { Bucket.DAY -> "Daily spend"; Bucket.WEEK -> "Weekly spend"; Bucket.MONTH -> "Monthly spend" },
-                        idleValue = "avg " + fmtMoney(if (o.timeline.isNotEmpty()) o.spentMinor / o.timeline.size else 0L),
-                    )
-                    Text("Touch or drag across the chart to read a value", style = MaterialTheme.typography.bodySmall, color = Ink.faint, modifier = Modifier.padding(top = 6.dp))
-                }
-            }
-        }
-
-        // ---- category list with amounts and shares
-        if (o.byCategory.isNotEmpty()) {
-            item {
-                Panel(Modifier.padding(horizontal = 16.dp), padding = PaddingValues(vertical = 8.dp)) {
-                    val max = o.byCategory.maxOf { it.second }.coerceAtLeast(1)
-                    o.byCategory.forEach { (id, amount) ->
-                        val color = CategoryStyle.color(id)
-                        Row(
-                            Modifier.fillMaxWidth().clickable { onOpenCategory(id) }.padding(horizontal = 16.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            IconBadge(CategoryStyle.icon(id), color, 36.dp)
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(id?.let { names[it] } ?: "Uncategorised", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(fmtMoney(amount), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                                }
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    ShareBar(amount.toFloat() / max, color, Modifier.weight(1f))
-                                    Spacer(Modifier.width(10.dp))
-                                    Text(if (o.spentMinor > 0) "${amount * 100 / o.spentMinor}%" else "", style = MaterialTheme.typography.labelMedium, color = Ink.muted)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // ---- budgets and fixed payments
-        item { BudgetsPanel(budgetStatus, names, onEdit = { editingBudgets = true }, modifier = Modifier.padding(horizontal = 16.dp)) }
-        item { FixedPaymentsPanel(fixed, autoPaid, onManage = onOpenFixed, onPaid = { vm.markFixedPaid(it) }, modifier = Modifier.padding(horizontal = 16.dp)) }
-
-        // ---- upcoming dues
-        val open = dues.filter { it.card.countInSpending && !it.status.isStale }.filter { it.status.state == DueState.UNPAID || it.status.state == DueState.OVERDUE || it.status.state == DueState.MIN_PAID }
-        item { SectionHeader("Payments due", Modifier.padding(horizontal = 20.dp)) }
-        // Fixed payments (e.g. car EMI) not yet paid and due within 10 days.
-        val today = LocalDate.now()
-        val soonFixed = fixed.filter { f ->
-            f.active && f.id !in autoPaid && !com.uaefinancial.tracker.core.FixedSchedule.paidThisMonth(f.lastPaidYm.toYm(), today) &&
-                com.uaefinancial.tracker.core.FixedSchedule.daysLeft(com.uaefinancial.tracker.core.FixedSchedule.nextDue(f.dayOfMonth, today, f.lastPaidYm.toYm()), today) <= 10
-        }
-        if (soonFixed.isNotEmpty()) {
-            item {
-                Panel(Modifier.padding(horizontal = 16.dp).fillMaxWidth(), padding = PaddingValues(start = 14.dp, end = 14.dp, bottom = 14.dp)) {
-                    soonFixed.forEach { f -> FixedRow(f, today, onPaid = { vm.markFixedPaid(f) }, onClick = onOpenFixed) }
-                }
-            }
-        }
-        if (open.isEmpty() && soonFixed.isEmpty()) {
-            item {
-                Muted(
-                    if (dues.none { it.card.countInSpending }) "Nothing due. Card statements show here when your bank sends a statement SMS." else "All card statements are paid.",
-                    Modifier.padding(horizontal = 20.dp),
-                )
-            }
-        }
-        items(open, key = { "due-" + it.card.cardKey }) { d -> DueRow(d, Modifier.padding(horizontal = 16.dp)) { onOpenCard(d.card.cardKey) } }
-
-        // ---- 12-month history
-        item {
-            Panel(Modifier.padding(horizontal = 16.dp)) {
-                Text("Last 12 months", style = MaterialTheme.typography.titleMedium)
-                val selIdx = o.history.indexOfFirst { o.period.kind == com.uaefinancial.tracker.core.PeriodKind.MONTH && o.period.start?.let(YearMonth::from) == it.month }
-                val sel = o.history.getOrNull(selIdx)
-                Spacer(Modifier.height(6.dp))
-                BarChart(
-                    data = o.history.map { it.month.format(shortMonth).take(3) to it.amountMinor },
-                    selectedIndex = selIdx.takeIf { it >= 0 },
-                    onSelect = { i -> vm.selectMonth(o.history[i].month) },
-                    headline = sel?.let { "${it.month.format(monthFmt)}: ${fmtMoney(it.amountMinor)}" } ?: "Tap a month to open it",
-                )
-            }
-        }
-
-        // ---- top merchants
-        if (o.topMerchants.isNotEmpty()) {
-            item {
-                Panel(Modifier.padding(horizontal = 16.dp)) {
-                    Text("Top merchants", style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(6.dp))
-                    val max = o.topMerchants.maxOf { it.second }.coerceAtLeast(1)
-                    o.topMerchants.forEachIndexed { i, (m, v) ->
-                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("${i + 1}", style = MaterialTheme.typography.labelLarge, color = Ink.faint, modifier = Modifier.width(22.dp))
-                            Column(Modifier.weight(1f)) {
-                                Row {
-                                    Text(m, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(fmtMoney(v), fontWeight = FontWeight.SemiBold)
-                                }
-                                ShareBar(v.toFloat() / max, Ink.green)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // ---- by card
-        if (o.byCard.isNotEmpty()) {
-            item {
-                Panel(Modifier.padding(horizontal = 16.dp)) {
-                    Text("By card", style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(6.dp))
-                    val cardMax = o.byCard.maxOf { it.amountMinor }.coerceAtLeast(1)
-                    o.byCard.forEach { s ->
-                        Column(Modifier.fillMaxWidth().clickable(enabled = s.key != "Typed entries") { onOpenCard(s.key) }.padding(vertical = 4.dp)) {
-                            Row {
-                                Text(cardNames[s.key] ?: s.key, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(fmtMoney(s.amountMinor), fontWeight = FontWeight.SemiBold)
-                            }
-                            ShareBar(s.amountMinor.toFloat() / cardMax, Ink.violet)
-                        }
-                    }
-                }
-            }
-        }
-
-        // ---- recurring
-        item {
-            Panel(Modifier.padding(horizontal = 16.dp)) {
-                Text("Recurring payments", style = MaterialTheme.typography.titleMedium)
-                if (o.recurring.isEmpty()) Muted("None detected yet (needs 3+ roughly monthly charges).", Modifier.padding(top = 6.dp))
-                o.recurring.forEach { r ->
-                    val catName = r.categoryId?.let { names[it] }
-                    val tracked = fixed.any { it.cardKey == r.cardKey && kotlin.math.abs(it.amountMinor - r.averageMinor) * 20 <= r.averageMinor }
-                    Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (r.categoryId != null) IconBadge(CategoryStyle.icon(r.categoryId), CategoryStyle.color(r.categoryId), 34.dp)
-                        else IconBadge(Icons.Filled.Repeat, Ink.violet, 34.dp)
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            // Generic texts ("Account debit", "Transfer to ·2001") read better with the category you gave them.
-                            val generic = r.merchantKey.startsWith("ACCOUNT DEBIT") || r.merchantKey.startsWith("TRANSFER") || r.merchantKey.startsWith("PAYMENT TO")
-                            Text(if (generic && catName != null) catName else r.merchant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(
-                                (if (generic && catName != null) r.merchant + " · " else "") +
-                                    "${r.occurrences}× · next about ${r.nextExpected.format(dateFmt)}" + (r.cardKey?.let { " · " + (cardNames[it] ?: it) } ?: ""),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Ink.muted,
-                                maxLines = 2,
-                            )
-                            if (!tracked) {
-                                Text(
-                                    "+ Track as fixed payment", color = Ink.green, style = MaterialTheme.typography.labelLarge,
-                                    modifier = Modifier.padding(top = 2.dp).clip(RoundedCornerShape(50)).clickable { vm.trackRecurring(r) }.padding(vertical = 4.dp),
-                                )
-                            } else {
-                                Text("In fixed payments: due reminders on", style = MaterialTheme.typography.labelMedium, color = Ink.faint, modifier = Modifier.padding(top = 2.dp))
-                            }
-                        }
-                        Text(fmtMoney(r.averageMinor), fontWeight = FontWeight.SemiBold)
-                    }
-                }
-                if (o.recurring.isNotEmpty()) {
-                    Text(
-                        "Tip: give a bank-account debit a category (Activity → tap it → Change, e.g. \"Car loan\") and it is recognised here by its amount.",
-                        style = MaterialTheme.typography.bodySmall, color = Ink.faint, modifier = Modifier.padding(top = 10.dp),
-                    )
-                }
-            }
-        }
-
-        // ---- currencies
-        if (o.byCurrency.isNotEmpty()) {
-            item {
-                Panel(Modifier.padding(horizontal = 16.dp)) {
-                    Text("Foreign currency (in ${Home.code})", style = MaterialTheme.typography.titleMedium)
-                    o.byCurrency.forEach { c ->
-                        Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                            Text("${fmtMoney(c.originalMinor, c.currency)} · ${c.count} txns", modifier = Modifier.weight(1f), color = Ink.muted)
-                            Text("≈ " + fmtMoney(c.aedMinor), fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                }
-            }
-        }
-
-        // ---- goals
-        item { Box(Modifier.padding(horizontal = 16.dp)) { GoalsSection(goals, onSave = { vm.saveGoal(it) }, onDelete = { vm.deleteGoal(it) }) } }
-    }
-}
-
 /** AED 12.3K style for tight spaces (full amounts elsewhere). */
 fun fmtCompactMoney(minor: Long): String =
     if (kotlin.math.abs(minor) < 100_000_00) fmtMoney(minor).substringBeforeLast('.') else Home.code + " " + fmtCompact(minor)
-
-/** Two round icon buttons: arc chart / trend chart. */
-@Composable
-private fun ModeToggle(mode: Int, onChange: (Int) -> Unit) {
-    Row(
-        Modifier.clip(RoundedCornerShape(50)).background(Ink.surfaceHigh).border(1.dp, Ink.border, RoundedCornerShape(50)).padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        listOf(Icons.Filled.DonutLarge to "Categories", Icons.AutoMirrored.Filled.ShowChart to "Trend").forEachIndexed { i, (icon, desc) ->
-            val on = mode == i
-            Box(
-                Modifier.size(34.dp).clip(CircleShape).background(if (on) Ink.green.copy(alpha = 0.2f) else Color.Transparent).clickable { onChange(i) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(icon, desc, Modifier.size(18.dp), tint = if (on) Ink.green else Ink.muted)
-            }
-        }
-    }
-}
 
 @Composable
 fun Muted(text: String, modifier: Modifier = Modifier) {
     Text(text, modifier = modifier, style = MaterialTheme.typography.bodyMedium, color = Ink.muted)
 }
 
-@Composable
-private fun DueRow(d: CardDue, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val attention = d.status.state == DueState.UNPAID || d.status.state == DueState.OVERDUE
-    val accent = if (attention) Ink.red else Ink.amber
-    Panel(modifier.fillMaxWidth(), onClick = onClick, padding = PaddingValues(14.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(width = 4.dp, height = 44.dp).clip(RoundedCornerShape(2.dp)).background(accent))
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(d.label, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    "Due ${fmtEpochDay(d.statement.dueDateEpochDay)}" + (d.statement.minimumDueMinor?.let { " · min ${fmtMoney(it, d.statement.currency)}" } ?: ""),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Ink.muted,
-                )
-                Text(dueStateText(d), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = accent)
-            }
-            Text(fmtMoney(d.status.remainingMinor, d.statement.currency), style = MaterialTheme.typography.titleMedium, color = Ink.text)
-        }
-    }
-}
-
 // ================================================================ savings goals (Phase 4)
 
 @Composable
-private fun GoalsSection(goals: List<GoalEntity>, onSave: (GoalEntity) -> Unit, onDelete: (Long) -> Unit) {
+internal fun GoalsSection(goals: List<GoalEntity>, onSave: (GoalEntity) -> Unit, onDelete: (Long) -> Unit) {
     var editing by remember { mutableStateOf<GoalEntity?>(null) }
     var adding by remember { mutableStateOf(false) }
     var contributing by remember { mutableStateOf<GoalEntity?>(null) }

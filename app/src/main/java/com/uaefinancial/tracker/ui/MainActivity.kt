@@ -21,49 +21,47 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.IosShare
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.launch
 
 /** FragmentActivity (a ComponentActivity) because BiometricPrompt needs one. */
 class MainActivity : FragmentActivity() {
@@ -151,34 +149,25 @@ private fun granted(ctx: Context, permission: String) =
 private const val RESTRICTED_HINT =
     "If Android says it's restricted: Settings → Apps → Fils → ⋮ → Allow restricted settings, then try again."
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppRoot(vm: MainViewModel, biometricAvailable: Boolean) {
     val ctx = LocalContext.current
     val nav = vm.nav
     val snackbar = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
     var showBatteryTip by remember { mutableStateOf(false) }
     var addingCard by remember { mutableStateOf(false) }
 
     val onboarded by vm.onboarded.collectAsStateWithLifecycle()
     val period by vm.period.collectAsStateWithLifecycle()
-    val cardFilter by vm.cardFilter.collectAsStateWithLifecycle()
     val cards by vm.cards.collectAsStateWithLifecycle()
     val excluded by vm.excludedCards.collectAsStateWithLifecycle()
-    val txns by vm.transactions.collectAsStateWithLifecycle()
     val summaries by vm.cardSummaries.collectAsStateWithLifecycle()
     val failed by vm.failedSms.collectAsStateWithLifecycle()
     val unknownOpen by vm.unknownMessages.collectAsStateWithLifecycle()
     val reviewTotal = failed.size + unknownOpen.size
     val message by vm.message.collectAsStateWithLifecycle()
-    val syncing by vm.syncing.collectAsStateWithLifecycle()
-    val syncProgress by vm.syncProgress.collectAsStateWithLifecycle()
-    val lastSyncAt by vm.lastSyncAt.collectAsStateWithLifecycle()
     val liveOn by vm.liveListening.collectAsStateWithLifecycle()
     val categories by vm.categories.collectAsStateWithLifecycle()
-    val categoryFilter by vm.categoryFilter.collectAsStateWithLifecycle()
-    val rates by vm.rates.collectAsStateWithLifecycle()
 
     // Notifications (Android 13+) are asked for only when you switch reminders or alerts on.
     val notifyLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
@@ -310,7 +299,7 @@ fun AppRoot(vm: MainViewModel, biometricAvailable: Boolean) {
                         "with the same bank. Only the format is sent, with amounts, names, numbers and card digits removed: for example, \"Your Visa card ending 1234 was used for AED 45.50 at NOON\" " +
                         "is sent as \"Your Visa card ending {CARD} was used for {CUR} {AMOUNT} at {TEXT}\". This includes any messages already waiting in Needs review. " +
                         "Never the message itself, never OTPs, and nothing is tied to you.\n\n" +
-                        "You can turn this off now, or any time in More → Settings → Help Fils learn.",
+                        "You can turn this off now, or any time in More → Security and backup → Privacy.",
                 )
             },
             confirmButton = { androidx.compose.material3.Button(onClick = { vm.setShareConsent(true) }) { Text("Continue") } },
@@ -325,116 +314,36 @@ fun AppRoot(vm: MainViewModel, biometricAvailable: Boolean) {
         runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: ""
     }
 
+    val onBack: () -> Unit = { nav.back() }
+    val toActivity: () -> Unit = { nav.selectTab(Tab.ACTIVITY) }
+    val openCategory: (Long?) -> Unit = { id -> vm.setSearch(""); vm.selectCategory(id); toActivity() }
+    val openShop: (String) -> Unit = { shop -> vm.selectCategory(null); vm.setSearch(shop); toActivity() }
+    val openStatement: (String?) -> Unit = { key -> vm.startStatementCheck(key); nav.push(Route.StatementCheck(key)) }
+    val openCardSpends: (String) -> Unit = { key -> vm.setSearch(""); vm.selectCategory(null); vm.selectCard(key); toActivity() }
+
     Box(Modifier.fillMaxSize().background(screenBrush)) {
     Scaffold(
         containerColor = Color.Transparent,
-        topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Ink.bg),
-                title = {
-                    Text(
-                        when (route) {
-                            is Route.Home -> if (route.tab == Tab.HOME) "Fils" else route.tab.label
-                            is Route.CardDetail -> "Card"
-                            Route.Rates -> "Exchange rates"
-                            Route.FixedPayments -> "Fixed payments"
-                            is Route.StatementCheck -> "Check a statement"
-                            Route.Review -> "Needs review"
-                            Route.Senders -> "Bank senders"
-                            Route.Help -> "Help & questions"
-                            Route.Feedback -> "Share feedback"
-                        },
-                        fontWeight = FontWeight.Bold,
-                    )
-                },
-                navigationIcon = {
-                    if (nav.canGoBack) IconButton(onClick = { nav.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
-                },
-                actions = {
-                    if (route is Route.Home && (route.tab == Tab.HOME || route.tab == Tab.ACTIVITY)) {
-                        if (route.tab == Tab.HOME) IconButton(onClick = { showReport = true }) { Icon(Icons.Filled.IosShare, "Export report") }
-                        IconButton(onClick = onSync, enabled = !syncing) {
-                            if (syncing) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                            else Icon(Icons.Filled.Refresh, "Sync bank messages")
-                        }
-                    }
-                    if (route is Route.Home && route.tab == Tab.CARDS) {
-                        IconButton(onClick = { addingCard = true }) { Icon(Icons.Filled.Add, "Add a card or account") }
-                    }
-                },
-            )
-        },
-        bottomBar = {
-            NavigationBar(containerColor = Ink.surface, tonalElevation = 0.dp) {
-                Tab.entries.forEach { tab ->
-                    NavigationBarItem(
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = Ink.green, selectedTextColor = Ink.text, indicatorColor = Ink.green.copy(alpha = 0.16f),
-                            unselectedIconColor = Ink.muted, unselectedTextColor = Ink.muted,
-                        ),
-                        selected = route is Route.Home && nav.currentTab == tab,
-                        onClick = { nav.selectTab(tab) },
-                        icon = {
-                            if (tab == Tab.MORE && reviewTotal > 0) {
-                                BadgedBox(badge = { Badge { Text("$reviewTotal") } }) { Icon(tab.icon, null) }
-                            } else {
-                                Icon(tab.icon, null)
-                            }
-                        },
-                        label = { Text(tab.label) },
-                    )
-                }
-            }
-        },
+        contentWindowInsets = WindowInsets(0),
+        bottomBar = { if (route != Route.Stories) BottomBar(current = (route as? Route.Home)?.tab, reviewCount = reviewTotal, onSelect = { nav.selectTab(it) }) },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        Box(Modifier.padding(padding).fillMaxSize()) {
+        // Each route keeps its own scroll and tabs, and starts fresh when another one is opened.
+        androidx.compose.runtime.key(route) { Box(Modifier.padding(padding).consumeWindowInsets(padding).imePadding().fillMaxSize()) {
             when (route) {
                 is Route.Home -> when (route.tab) {
-                    Tab.HOME -> OverviewScreen(
-                        vm,
-                        onOpenCategory = { id -> vm.selectCard(null); vm.selectCategory(id); nav.selectTab(Tab.ACTIVITY) },
-                        onOpenCard = { nav.push(Route.CardDetail(it)) },
-                        onOpenFixed = { nav.push(Route.FixedPayments) },
-                        reviewCount = reviewTotal,
-                        onOpenReview = { nav.push(Route.Review) },
-                        onSync = onSync,
-                        onAddManual = { nav.selectTab(Tab.ACTIVITY) },
+                    Tab.HOME -> HomeScreen(
+                        vm, reviewCount = reviewTotal, onOpenReview = { nav.push(Route.Review) }, onSync = onSync, onAdd = { nav.selectTab(Tab.ADD) },
+                        onOpenActivity = toActivity, onOpenCategory = openCategory, onOpenShop = openShop,
+                        onOpenCard = { nav.push(Route.CardDetail(it)) }, onOpenPlan = { nav.push(Route.Plan(it)) }, onOpenInsights = { nav.push(Route.Insights(it)) },
                     )
-                    Tab.ACTIVITY -> TransactionsScreen(
-                        vm, period, cardFilter, cards, excluded, txns,
-                        syncing = syncing, syncProgress = syncProgress, lastSyncAt = lastSyncAt, liveOn = liveOn, onSync = onSync,
-                        categories = categories, categoryFilter = categoryFilter,
+                    Tab.ACTIVITY -> ActivityScreen(vm, onSync = onSync, onOpenInsights = { nav.push(Route.Insights(0)) })
+                    Tab.ADD -> AddScreen(vm, liveOn = liveOn, onSync = onSync, onStatement = { openStatement(null) }, onLiveToggle = onLiveToggle)
+                    Tab.CARDS -> CardsWalletScreen(
+                        vm, onOpenCard = { key, tab -> nav.push(Route.CardDetail(key, tab)) }, onShowSpends = openCardSpends,
+                        onImportStatement = { openStatement(null) }, onAddCard = { addingCard = true },
                     )
-                    Tab.CARDS -> { val ov by vm.overview.collectAsStateWithLifecycle(); CardsScreen(
-                        summaries, period,
-                        homeTotalMinor = ov.spentMinor, homeSpendCount = ov.txnCount,
-                        onOpenCard = { nav.push(Route.CardDetail(it)) },
-                        onToggleCounted = { key, on -> vm.setCardCounted(key, on) },
-                        onReorder = { vm.setCardOrder(it) },
-                        onImportStatement = { vm.startStatementCheck(null); nav.push(Route.StatementCheck(null)) },
-                        onAddCard = { addingCard = true },
-                    ) }
-                    Tab.MORE -> MoreScreen(
-                        vm = vm,
-                        reviewCount = reviewTotal,
-                        liveOn = liveOn,
-                        lastSyncAt = lastSyncAt,
-                        biometricAvailable = biometricAvailable,
-                        versionName = versionName,
-                        onOpen = { r ->
-                            if (r is Route.StatementCheck) vm.startStatementCheck(r.cardKey)
-                            nav.push(r)
-                        },
-                        onLiveToggle = onLiveToggle,
-                        onShowBatteryTip = { showBatteryTip = true },
-                        onRemindersToggle = onRemindersToggle,
-                        onAlertsToggle = onAlertsToggle,
-                        onExportBackup = { exportLauncher.launch("fils-backup-${java.time.LocalDate.now()}.zip") },
-                        onExportMasked = { maskedLauncher.launch("fils-masked-messages-${java.time.LocalDate.now()}.txt") },
-                        onImportBackup = { importLauncher.launch(arrayOf("application/zip", "application/octet-stream")) },
-                        onExportReport = { showReport = true },
-                    )
+                    Tab.MORE -> MoreScreen(vm, reviewTotal, versionName) { r -> if (r is Route.StatementCheck) openStatement(r.cardKey) else nav.push(r) }
                 }
                 is Route.CardDetail -> {
                 val allPlans by vm.instalmentPlans.collectAsStateWithLifecycle()
@@ -444,13 +353,19 @@ fun AppRoot(vm: MainViewModel, biometricAvailable: Boolean) {
                 val statementList by remember(route.cardKey) { vm.statementsFor(route.cardKey) }.collectAsStateWithLifecycle(initialValue = emptyList())
                 val catNames = categories.associate { it.id to it.name }
                 val cardNames = cards.associate { it.cardKey to com.uaefinancial.tracker.ui.CardArts.displayName(it) }
-                CardDetailScreen(
+                val marks by vm.paidMarks.collectAsStateWithLifecycle()
+                val summary = summaries.firstOrNull { it.card.cardKey == route.cardKey }
+                val left = summary?.latestBalanceMinor?.let { "${Home.code} ${shownWhole(it)} ${if (summary.card.cardType == com.uaefinancial.tracker.data.CardTypes.ACCOUNT) "in the account" else "left to use"}" }
+                SubPage(summary?.let { CardArts.displayName(it.card) } ?: "Card", left, onBack) { CardDetailScreen(
                     plans = allPlans.filter { it.cardKey == route.cardKey },
                     recent = recent,
                     recentRow = { t ->
                         TransactionRow(vm, t, counted = t.cardKey == null || t.cardKey !in excluded, categories = categories, catNames = catNames, cardNames = cardNames, flags = checks[t.id].orEmpty())
                     },
-                    summary = summaries.firstOrNull { it.card.cardKey == route.cardKey },
+                    startTab = route.tab,
+                    markedPaid = summary?.due?.let { vm.isMarkedPaid(marks, it) } == true,
+                    onMarkPaid = { paid -> summary?.due?.let { vm.markCardPaid(it, paid) } },
+                    summary = summary,
                     periodLabel = period.label(),
                     homePeriod = period,
                     statements = statementList,
@@ -471,26 +386,59 @@ fun AppRoot(vm: MainViewModel, biometricAvailable: Boolean) {
                     onDelete = { vm.deleteCard(route.cardKey) { nav.back() } },
                     mergeTargets = cards.filter { it.cardKey != route.cardKey && !it.archived },
                     onMerge = { to -> vm.mergeCard(route.cardKey, to) { nav.back() } },
-                )
+                ) }
                 }
-                Route.Rates -> RatesScreen(rates, inHome = { vm.rateInHome(it) }, onSave = { c, r -> vm.setRate(c, r) })
-                Route.FixedPayments -> FixedPaymentsScreen(vm)
-                is Route.StatementCheck -> StatementCheckScreen(vm)
-                Route.Review -> ReviewScreen(vm, onShare = {
-                    scope.launch {
-                        val text = vm.reviewExportText()
-                        val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-                            .putExtra(Intent.EXTRA_SUBJECT, "Bank SMS Fils couldn't read")
-                            .putExtra(Intent.EXTRA_TEXT, text)
-                        ctx.startActivity(Intent.createChooser(send, "Share messages (check them first: they include amounts)"))
-                    }
-                })
-                Route.Senders -> SendersScreen(vm, onScan = { withSms { vm.scanSenders() } })
-                Route.Help -> HelpScreen()
-                Route.Feedback -> FeedbackScreen()
+                is Route.Insights -> InsightsScreen(
+                    vm, route.tab, onBack, onActivity = toActivity, onOpenCategory = openCategory, onOpenShop = openShop,
+                    onOpenCard = { nav.push(Route.CardDetail(it)) }, onRates = { nav.push(Route.CurrencyExport(1)) }, onReport = { showReport = true },
+                )
+                is Route.Plan -> PlanScreen(vm, route.tab, onBack, onOpenCard = { nav.push(Route.CardDetail(it)) }, onCards = { nav.selectTab(Tab.CARDS) })
+                is Route.MessagesAlerts -> MessagesAlertsScreen(vm, route.tab, liveOn, onBack, onLiveToggle, onSync, { showBatteryTip = true }, onRemindersToggle, onAlertsToggle)
+                is Route.SecurityBackup -> SecurityBackupScreen(
+                    vm, route.tab, biometricAvailable, onBack,
+                    onExportBackup = { exportLauncher.launch("fils-backup-${java.time.LocalDate.now()}.zip") },
+                    onImportBackup = { importLauncher.launch(arrayOf("application/zip", "application/octet-stream")) },
+                    onExportMasked = { maskedLauncher.launch("fils-masked-messages-${java.time.LocalDate.now()}.txt") },
+                )
+                Route.Appearance -> AppearanceScreen(vm, onBack)
+                is Route.CurrencyExport -> CurrencyExportScreen(vm, route.tab, onBack, onPdf = { pdfLauncher.launch("$reportName.pdf") }, onCsv = { csvLauncher.launch("$reportName.csv") })
+                Route.LockWidget -> LockWidgetScreen(vm, onBack, onLock = { nav.push(Route.SecurityBackup(0)) })
+                Route.Practise -> PractiseScreen(vm, onBack, onHome = { nav.selectTab(Tab.HOME) })
+                Route.Stories -> StoriesScreen { vm.setStoriesSeen(true); nav.selectTab(Tab.HOME) }
+                is Route.StatementCheck -> SubPage("Check a statement", "Add what is missing.", onBack) { StatementCheckScreen(vm) }
+                Route.Review -> ReviewScreen(vm, onBack)
+                Route.Senders -> SubPage("Bank senders", "Which messages are from your banks.", onBack) { SendersScreen(vm, onScan = { withSms { vm.scanSenders() } }) }
+                Route.Help -> SubPage("Help and questions", "How can we help?", onBack) { HelpScreen() }
+                Route.Feedback -> SubPage("Share feedback", "Tell us what would make Fils better.", onBack) { FeedbackScreen() }
+            }
+        } }
+    }
+    }
+}
+
+/** Home, Activity, the round Add button, Cards, More. */
+@Composable
+private fun BottomBar(current: Tab?, reviewCount: Int, onSelect: (Tab) -> Unit) {
+    val top = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
+    Row(
+        Modifier.fillMaxWidth().raised(top, 14.dp).clip(top).background(Ink.surface).navigationBarsPadding().padding(horizontal = 6.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Tab.entries.forEach { tab ->
+            val on = tab == current
+            val shape = RoundedCornerShape(18.dp)
+            Column(
+                Modifier.weight(1f).heightIn(min = 58.dp).clip(shape).selectable(selected = on, role = Role.Tab, onClick = { onSelect(tab) }).padding(vertical = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+            ) {
+                if (tab == Tab.ADD) Box(Modifier.size(50.dp).clip(CircleShape).background(Ink.hero), contentAlignment = Alignment.Center) {
+                    Icon(tab.icon, "Add a spend", Modifier.size(28.dp), tint = Ink.onAccent)
+                } else {
+                    BadgedBox(badge = { if (tab == Tab.MORE && reviewCount > 0) CountBadge(reviewCount) }) { Icon(tab.icon, null, Modifier.size(24.dp), tint = if (on) Ink.green else Ink.muted) }
+                    Text(tab.label, style = MaterialTheme.typography.labelMedium, color = if (on) Ink.text else Ink.muted, modifier = Modifier.padding(top = 3.dp), maxLines = 1)
+                }
             }
         }
-    }
     }
 }
 

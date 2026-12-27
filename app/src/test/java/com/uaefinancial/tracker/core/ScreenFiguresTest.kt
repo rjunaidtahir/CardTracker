@@ -109,4 +109,28 @@ class ScreenFiguresTest {
         assertEquals(listOf("Cafe"), u.map { it.name }); assertEquals("the middle amount, not the average", 2_200L, u[0].amountMinor)
         assertTrue(Usuals.of(emptyList(), emptySet()).isEmpty())
     }
+
+    // ---- days to pay for something bought today
+    @Test fun `a purchase before the statement day is due after that statement`() {
+        assertEquals(37L, BillingDays.toPay(23, 18, LocalDate.of(2026, 12, 12)))
+    }
+
+    @Test fun `a purchase after the statement day waits for the next statement`() {
+        assertEquals(43L, BillingDays.toPay(1, 24, LocalDate.of(2026, 12, 12)))
+    }
+
+    @Test fun `a purchase on the statement day is taken as on that statement`() {
+        assertEquals(25L, BillingDays.toPay(1, 26, LocalDate.of(2026, 12, 1)))
+    }
+
+    @Test fun `day 31 means the last day of a shorter month`() {
+        // Statement 28 Feb, due 25 Mar.
+        assertEquals(43L, BillingDays.toPay(31, 25, LocalDate.of(2027, 2, 10)))
+    }
+
+    @Test fun `unknown or impossible days give no answer`() {
+        assertEquals(null, BillingDays.toPay(null, 18, LocalDate.of(2026, 12, 12)))
+        assertEquals(null, BillingDays.toPay(23, null, LocalDate.of(2026, 12, 12)))
+        assertEquals(null, BillingDays.toPay(0, 40, LocalDate.of(2026, 12, 12)))
+    }
 }

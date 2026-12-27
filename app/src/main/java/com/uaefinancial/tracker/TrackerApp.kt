@@ -28,6 +28,7 @@ class TrackerApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        com.uaefinancial.tracker.ui.Home.hidden = prefs.hideAmounts
         com.uaefinancial.tracker.ui.AppThemes.current = com.uaefinancial.tracker.ui.AppThemes.byId(prefs.themeId)
         // Home currency, date style and time zone, and the senders you added, must be known before any SMS is looked at
         // (the receiver can start the app cold).

@@ -4,33 +4,14 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.TrendingDown
-import androidx.compose.material.icons.automirrored.filled.TrendingUp
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -41,106 +22,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-
-/**
- * The top of Home: one glowing card with the total, change versus the last period, a smooth spending curve,
- * a one-line split by category and the three key figures. Everything is drawn from numbers the screen already has.
- */
-@Composable
-fun HomeHero(
-    o: OverviewState,
-    categoryNames: Map<Long, String>,
-    modifier: Modifier = Modifier,
-) {
-    val shape = RoundedCornerShape(28.dp)
-    val a = Ink.green
-    val b = Ink.violet
-    val glow = if (Ink.isLight) 0.16f else 0.22f
-    Column(
-        modifier
-            .clip(shape)
-            .background(Ink.surface)
-            .drawBehind {
-                drawRect(Brush.linearGradient(listOf(a.copy(alpha = glow), b.copy(alpha = glow * 0.55f), Color.Transparent)))
-                drawCircle(
-                    Brush.radialGradient(listOf(a.copy(alpha = glow * 1.6f), Color.Transparent), center = Offset(size.width * 0.9f, 0f), radius = size.width * 0.7f),
-                    radius = size.width * 0.7f, center = Offset(size.width * 0.9f, 0f),
-                )
-            }
-            .border(1.dp, Ink.border, shape)
-            .padding(top = 20.dp),
-    ) {
-        Column(Modifier.padding(horizontal = 20.dp)) {
-            Eyebrow("Total spent")
-            Text(fmtMoney(o.spentMinor), style = heroNumberStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val prev = o.previous
-            if (prev != null && o.previousMinor > 0) {
-                val diff = o.spentMinor - o.previousMinor
-                val pct = kotlin.math.abs(diff) * 100 / o.previousMinor
-                val up = diff > 0
-                val c = if (up) Ink.red else Ink.green
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
-                    Row(
-                        Modifier.clip(RoundedCornerShape(50)).background(c.copy(alpha = 0.16f)).padding(horizontal = 9.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(if (up) Icons.AutoMirrored.Filled.TrendingUp else Icons.AutoMirrored.Filled.TrendingDown, null, Modifier.size(14.dp), tint = c)
-                        Spacer(Modifier.width(4.dp))
-                        Text("$pct%", style = MaterialTheme.typography.labelLarge, color = c, fontWeight = FontWeight.Bold)
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        "${if (up) "more" else "less"} than ${prev.label()}",
-                        style = MaterialTheme.typography.bodySmall, color = Ink.muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-        Sparkline(o.timeline.map { it.amountMinor }, a, Modifier.fillMaxWidth().height(86.dp))
-
-        Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 18.dp)) {
-            val cats = o.byCategory.filter { it.second > 0 }
-            if (cats.isNotEmpty()) {
-                SplitBar(cats.map { it.second to CategoryStyle.color(it.first) })
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    cats.take(3).forEach { (id, v) ->
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f, fill = false)) {
-                            Box(Modifier.size(8.dp).clip(CircleShape).background(CategoryStyle.color(id)))
-                            Spacer(Modifier.width(5.dp))
-                            Text(
-                                (id?.let { categoryNames[it] } ?: "Other") + " " + (if (o.spentMinor > 0) "${v * 100 / o.spentMinor}%" else ""),
-                                style = MaterialTheme.typography.labelMedium, color = Ink.muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
-                Spacer(Modifier.height(14.dp))
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                HeroStat("Per day", fmtCompactMoney(o.avgPerDayMinor), Modifier.weight(1f))
-                HeroStat("Spends", o.txnCount.toString(), Modifier.weight(1f))
-                HeroStat("Money in", fmtCompactMoney(o.moneyInMinor), Modifier.weight(1f), Ink.green)
-            }
-        }
-    }
-}
-
-@Composable
-private fun HeroStat(label: String, value: String, modifier: Modifier, color: Color = Ink.text) {
-    val s = RoundedCornerShape(16.dp)
-    Column(
-        modifier.clip(s).background(if (Ink.isLight) Color.White.copy(alpha = 0.6f) else Color.Black.copy(alpha = 0.22f)).border(1.dp, Ink.border, s)
-            .padding(horizontal = 12.dp, vertical = 9.dp),
-    ) {
-        Eyebrow(label)
-        Text(value, style = MaterialTheme.typography.titleSmall, color = color, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
 
 /** Smooth filled curve edge to edge, drawn in on first show, with a dot on the latest value. */
 @Composable

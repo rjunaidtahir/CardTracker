@@ -157,7 +157,7 @@ class Prefs(context: Context) {
     // --- look
     /** App colour theme id (see ui/Theme.kt AppThemes). */
     var themeId: String
-        get() = sp.getString("theme_id", "sand") ?: "sand"
+        get() = sp.getString("theme_id", DEFAULT_THEME) ?: DEFAULT_THEME
         set(v) { sp.edit { putString("theme_id", v) } }
 
     // --- alerts (a threshold of 0 = off)
@@ -328,15 +328,42 @@ class Prefs(context: Context) {
         get() = sp.getInt("live_rules_version", 0)
         set(v) { sp.edit { putInt("live_rules_version", v) } }
 
-    /** Messages the app has learned to read from your Fix, shown in More → Settings. */
+    /** Messages the app has learned to read from your Fix, shown in More. */
     var learnedCount: Int
         get() = sp.getInt("learned_count", 0)
         set(v) { sp.edit { putInt("learned_count", v) } }
 
-    private companion object {
-        const val KEY_LAST_SYNC = "last_sync_at"
-        const val KEY_LIVE = "live_listening"
-        const val KEY_BATTERY_TIP = "battery_tip_shown"
-        const val SEP = "\u001F"
+    // --- 3.0 look: kept on this phone only
+    /** Home layout id (core.HomeLayout). */
+    var homeLayout: String
+        get() = sp.getString("home_layout", "my") ?: "my"
+        set(v) { sp.edit { putString("home_layout", v) } }
+
+    /** Your own Home sections in order; null = never arranged. */
+    var homeSections: String?
+        get() = sp.getString("home_sections", null)
+        set(v) { sp.edit { putString("home_sections", v) } }
+
+    /** The eye on Home: amounts are shown as dots inside the app. */
+    var hideAmounts: Boolean
+        get() = sp.getBoolean("hide_amounts", false)
+        set(v) { sp.edit { putBoolean("hide_amounts", v) } }
+
+    /** Card statements you marked paid (core.PaidMarks). */
+    var paidMarks: Set<String>
+        get() = sp.getStringSet("paid_marks", emptySet())?.toSet() ?: emptySet()
+        set(v) { sp.edit { putStringSet("paid_marks", v) } }
+
+    /** The five welcome cards were shown (or skipped). */
+    var storiesSeen: Boolean
+        get() = sp.getBoolean("stories_seen", false)
+        set(v) { sp.edit { putBoolean("stories_seen", v) } }
+
+    companion object {
+        const val DEFAULT_THEME = "lavender"
+        private const val KEY_LAST_SYNC = "last_sync_at"
+        private const val KEY_LIVE = "live_listening"
+        private const val KEY_BATTERY_TIP = "battery_tip_shown"
+        private const val SEP = "\u001F"
     }
 }

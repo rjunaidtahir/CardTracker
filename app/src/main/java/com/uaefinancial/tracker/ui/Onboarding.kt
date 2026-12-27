@@ -6,6 +6,12 @@ import android.content.Intent
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.material.icons.automirrored.outlined.Chat
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material.icons.outlined.AccountBalance
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,7 +25,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -52,7 +57,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -76,27 +80,32 @@ fun OnboardingFlow(
     }
 
     Box(Modifier.fillMaxSize().background(screenBrush)) {
+        Column(Modifier.fillMaxSize()) {
+        HeaderWash { TitleRow("Set up", "Step ${step + 1} of 6", if (step in 1..3) ({ step-- }) else null) }
         Column(
-            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            Modifier.fillMaxSize().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = Gutter, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             StepDots(step, 6)
+            StepArt(listOf(Icons.Outlined.BarChart, Icons.Outlined.AccountBalance, Icons.AutoMirrored.Outlined.HelpOutline, Icons.AutoMirrored.Outlined.Chat, Icons.Outlined.AccountBalance, Icons.Rounded.Check)[step.coerceIn(0, 5)])
             when (step) {
                 0 -> {
-                    Text("Fils", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                    Text("See where your money goes, from the SMS your banks already send you.", style = MaterialTheme.typography.bodyLarge, color = Ink.muted)
-                    Feature(Icons.Filled.Sms, "Reads your bank SMS", "Card spends, refunds, payments and transfers become a clean list, by category and by card.")
-                    Feature(Icons.Filled.CreditCard, "Banks around the world", "Built-in formats for UAE banks, a smart reader for the rest, and it keeps learning new banks.")
-                    Feature(Icons.Filled.WifiOff, "Private by design", "No account, no ads. Your messages, amounts and cards stay on this phone.")
-                    Feature(Icons.Filled.Lock, "Ignores OTPs", "One-time passwords are never stored.")
-                    Spacer(Modifier.height(8.dp))
-                    Button(onClick = { step = 1 }, modifier = Modifier.fillMaxWidth()) { Text("Get started") }
-                    TextButton(onClick = { vm.finishOnboarding() }, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("Skip setup") }
+                    Heading("See where your money goes, from the SMS your banks already send you.")
+                    Panel(Modifier.fillMaxWidth()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Feature(Icons.Filled.Sms, "Reads your bank SMS", "Card spends, refunds, payments and transfers become a clean list, by category and by card.")
+                            Feature(Icons.Filled.CreditCard, "Banks around the world", "Built-in formats for UAE banks, a smart reader for the rest, and it keeps learning new banks.")
+                            Feature(Icons.Filled.WifiOff, "Private by design", "No account, no ads. Your messages, amounts and cards stay on this phone.")
+                            Feature(Icons.Filled.Lock, "Ignores OTPs", "One-time passwords are never stored.")
+                        }
+                    }
+                    HeroButton("Get started", { step = 1 }, Modifier.fillMaxWidth())
+                    SoftButton("Skip setup", { vm.finishOnboarding() }, Modifier.fillMaxWidth())
                 }
                 1 -> CountryStep(vm, onNext = { step = 2 })
                 2 -> ConsentStep(vm, onNext = { step = if (InboxReader.hasPermission(ctx)) 4 else 3 })
                 3 -> {
-                    Text("Allow access to SMS", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Heading("Allow access to SMS")
                     Text(
                         "The app needs to read your SMS to find your bank messages. It only keeps messages from bank senders, and never OTPs.",
                         style = MaterialTheme.typography.bodyLarge, color = Ink.muted,
@@ -134,6 +143,7 @@ fun OnboardingFlow(
                 else -> DoneStep(vm, onLiveToggle, onRemindersToggle)
             }
         }
+        }
     }
 }
 
@@ -142,7 +152,7 @@ private fun CountryStep(vm: MainViewModel, onNext: () -> Unit) {
     val ctx = LocalContext.current
     val detected = remember { com.uaefinancial.tracker.data.Region.detect(ctx) }
     var picked by rememberSaveable { mutableStateOf(vm.homeCountry() ?: detected ?: "AE") }
-    Text("Where do you bank?", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+    Heading("Where do you bank?")
     Text(
         "This sets your home currency and how dates are read, and puts your country's banks first. You can change it later.",
         style = MaterialTheme.typography.bodyLarge, color = Ink.muted,
@@ -162,12 +172,12 @@ private fun CountryStep(vm: MainViewModel, onNext: () -> Unit) {
             }
         }
     }
-    Button(onClick = { vm.setCountry(picked); onNext() }, modifier = Modifier.fillMaxWidth()) { Text("Continue") }
+    HeroButton("Continue", { vm.setCountry(picked); onNext() }, Modifier.fillMaxWidth())
 }
 
 @Composable
 private fun ConsentStep(vm: MainViewModel, onNext: () -> Unit) {
-    Text("Help Fils learn new banks", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+    Heading("Help Fils learn new banks")
     Text(
         "We send only the shape of a message: no amounts, names or numbers.",
         style = MaterialTheme.typography.bodyLarge, color = Ink.muted,
@@ -180,12 +190,12 @@ private fun ConsentStep(vm: MainViewModel, onNext: () -> Unit) {
     }
     Text(
         "Only messages the app could not read, or that you fix, are shared, and never OTPs. Nothing is tied to you: no account, phone number or name. " +
-            "You can turn this off any time in More → Settings → Help Fils learn, where you can also see what was sent.",
+            "You can turn this off any time in More → Security and backup → Privacy.",
         style = MaterialTheme.typography.bodyMedium, color = Ink.muted,
     )
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-        OutlinedButton(onClick = { vm.setShareConsent(false); onNext() }, modifier = Modifier.weight(1f)) { Text("No thanks") }
-        Button(onClick = { vm.setShareConsent(true); onNext() }, modifier = Modifier.weight(1.4f)) { Text("Allow") }
+        SoftButton("No thanks", { vm.setShareConsent(false); onNext() }, Modifier.weight(1f))
+        HeroButton("Allow", { vm.setShareConsent(true); onNext() }, Modifier.weight(1.4f))
     }
 }
 
@@ -207,7 +217,7 @@ private fun FindBanksStep(vm: MainViewModel, onDone: () -> Unit) {
     // Move on once the import started by the button has finished.
     LaunchedEffect(finished, importFrom) { if (importFrom >= 0 && finished > importFrom) { importFrom = -1; onDone() } }
 
-    Text("Your banks", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+    Heading("Your banks")
     val r = scan.result
     when {
         scan.running || r == null && scan.error == null -> Row(verticalAlignment = Alignment.CenterVertically) {
@@ -301,17 +311,17 @@ private fun DoneStep(vm: MainViewModel, onLiveToggle: (Boolean) -> Unit, onRemin
     val live by vm.liveListening.collectAsStateWithLifecycle()
     val reminders by vm.remindersOn.collectAsStateWithLifecycle()
     val summary by vm.lastSyncSummary.collectAsStateWithLifecycle()
-    Text("You're set", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+    Heading("You're set")
     summary?.let { Text("Imported: $it.", style = MaterialTheme.typography.bodyLarge) }
     Panel(Modifier.fillMaxWidth()) {
         SettingSwitchRow("Record new messages automatically", "Each bank SMS is added as it arrives. Otherwise, tap Sync (↻) now and then.", live, onLiveToggle)
         SettingSwitchRow("Card due-date reminders", "A notification before a card payment is due.", reminders, onRemindersToggle)
     }
     Text(
-        "Tip: tap a transaction to change its category; the app learns and does the same for that merchant next time. Help is in More → Help & questions.",
+        "Tip: tap a transaction to change its category; the app learns and does the same for that merchant next time. Help is in More → Help and questions.",
         style = MaterialTheme.typography.bodySmall, color = Ink.muted,
     )
-    Button(onClick = { vm.finishOnboarding() }, modifier = Modifier.fillMaxWidth()) { Text("Start") }
+    HeroButton("Start", { vm.finishOnboarding() }, Modifier.fillMaxWidth())
 }
 
 @Composable
@@ -328,12 +338,23 @@ private fun Feature(icon: ImageVector, title: String, text: String) {
 
 @Composable
 private fun StepDots(step: Int, count: Int) {
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 8.dp)) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         repeat(count) { i ->
-            Box(
-                Modifier.size(width = if (i == step) 22.dp else 8.dp, height = 8.dp).clip(RoundedCornerShape(50))
-                    .background(if (i <= step) Ink.green else Ink.border),
-            )
+            Box(Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(50)).then(if (i <= step) Modifier.background(Ink.hero) else Modifier.background(Ink.surfaceHighest)))
         }
     }
+}
+
+@Composable
+private fun Heading(text: String) = Text(
+    text, Modifier.fillMaxWidth(), style = MaterialTheme.typography.headlineSmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+)
+
+/** The soft round picture at the top of each step. */
+@Composable
+private fun StepArt(icon: ImageVector) = Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+    Box(
+        Modifier.size(120.dp).clip(RoundedCornerShape(50)).background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Ink.tone(Ink.amber), Ink.tone(Ink.violet)))),
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, null, Modifier.size(52.dp), tint = Ink.text) }
 }

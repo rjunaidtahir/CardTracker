@@ -89,7 +89,7 @@ fun PeriodSelector(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun RangePickerDialog(initial: Period, onDone: (LocalDate, LocalDate) -> Unit, onDismiss: () -> Unit) {
+internal fun RangePickerDialog(initial: Period, onDone: (LocalDate, LocalDate) -> Unit, onDismiss: () -> Unit) {
     // The picker works in UTC millis at midnight.
     fun LocalDate.utcMillis() = atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
     fun Long.utcDate(): LocalDate = Instant.ofEpochMilli(this).atZone(ZoneOffset.UTC).toLocalDate()
