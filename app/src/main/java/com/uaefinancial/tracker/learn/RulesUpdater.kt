@@ -61,7 +61,7 @@ object RulesUpdater {
             val sig = File(dir(context), "pack.sig").takeIf { it.exists() } ?: return
             val bytes = json.readBytes()
             if (!verify(bytes, sig.readText())) return
-            (RulesPack.parse(bytes.toString(Charsets.UTF_8), 0) as? RulesPack.Outcome.Ok)?.let { RulesPack.apply(it.pack) }
+            (RulesPack.parse(bytes.toString(Charsets.UTF_8), 0, lenient = true) as? RulesPack.Outcome.Ok)?.let { RulesPack.apply(it.pack) }
         }
     }
 
@@ -137,7 +137,7 @@ object RulesUpdater {
             verify = { bytes, s -> verify(bytes, s) },
             // The validator refuses a file older than the rules in use.
             validate = { bytes ->
-                (RulesPack.parse(bytes.toString(Charsets.UTF_8), prefs.packVersion) as? RulesPack.Outcome.Ok)?.pack?.also { accepted = it }?.version
+                (RulesPack.parse(bytes.toString(Charsets.UTF_8), prefs.packVersion, lenient = true) as? RulesPack.Outcome.Ok)?.pack?.also { accepted = it }?.version
             },
         )
         if (outcome.result != RulesFetch.Result.UPDATED) return outcome
@@ -168,7 +168,10 @@ object RulesUpdater {
         }
         // Messages that could not be read before may be readable now. The snapshot of Needs review taken before and compared
         // after feeds the 2.8 `cleared` and `event:update-result` reports (sharing ON only).
-        runCatching { app.repo.reparseWithReport() }.getOrNull()?.let { r -> runCatching { Reports.afterReparse(app, prefs, r) } }
+        runCatching {
+            // 3.0: marked done only when it finished; a re-read cut short is done again at the next start (TrackerApp).
+            com.uaefinancial.tracker.core.Reread.run(out.pack.version, { prefs.rereadDoneVersion = it }) { app.repo.reparseWithReport() }
+        }.getOrNull()?.let { r -> runCatching { Reports.afterReparse(app, prefs, r) } }
         // Whatever the new rules still could not read goes to the accuracy check again (the loop continues until Needs review is clear).
         if (com.uaefinancial.tracker.learn.Learning.enabled(prefs)) runCatching {
             // A message the rules file asked for with more words goes out in fuller form; the rest of what is still unread goes out as before.

@@ -49,6 +49,10 @@ class TrackerApp : Application() {
         prefs.clearRecentShared()
         LiveListening.reconcile(this, prefs)
         if (prefs.remindersEnabled) DueReminders.setEnabled(this, true)
+        // 3.0: the last rules file's re-read was cut short (app closed or phone restarted). Looked at before today's check
+        // starts, so a re-read that is only just beginning is not taken for an unfinished one.
+        val packAtStart = prefs.packVersion
+        val unfinishedReread = com.uaefinancial.tracker.core.Reread.needed(packAtStart, prefs.rereadDoneVersion)
         // 2.9.1: background rules check about every 6 hours on a connection, plus a check now (at most every 15 minutes).
         runCatching { com.uaefinancial.tracker.learn.RulesUpdater.schedule(this) }
         appScope.launch {
@@ -60,14 +64,15 @@ class TrackerApp : Application() {
             runCatching { repo.loadLearned() }
             // A newer reading engine: read every stored message again once, so Needs review and wrongly read messages
             // benefit from it (and a message now recognised as a one-time code is deleted).
-            if (prefs.engineVersion != SmsParser.ENGINE_VERSION) {
+            if (prefs.engineVersion != SmsParser.ENGINE_VERSION || unfinishedReread) {
                 runCatching {
-                    val r = repo.reparseWithReport()
+                    val r = com.uaefinancial.tracker.core.Reread.run(packAtStart, { prefs.rereadDoneVersion = maxOf(prefs.rereadDoneVersion, it) }) { repo.reparseWithReport() }
                     prefs.engineVersion = SmsParser.ENGINE_VERSION
                     // First start of a new build: what the new engine cleared from Needs review (2.8 `cleared`, sharing ON only).
                     runCatching { com.uaefinancial.tracker.learn.Reports.afterReparse(this@TrackerApp, prefs, r) }
                 }
                 runCatching { repo.autoFillCardDays() }
+                if (unfinishedReread) runCatching { repo.reapplyAutoCategories() }
             }
             // 22 Nov decision: no unsolicited list of unknown senders. Close what an older build kept, once.
             if (!prefs.unknownCleanupDone) {

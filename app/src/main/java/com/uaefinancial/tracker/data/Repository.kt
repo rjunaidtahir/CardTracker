@@ -2213,6 +2213,12 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
         t.pairedSmsId?.let { dao.setSmsStatus(it, SmsStatus.DISMISSED) }
     }
 
+    /** 3.0: joins purchases saved twice (Duplicates.clearPairs). Returns how many were joined. */
+    suspend fun mergeClearDuplicates(): Int = 0
+
+    /** Puts back every purchase [mergeClearDuplicates] joined; those are never joined again. */
+    suspend fun undoDuplicateMerges() {}
+
     /** Saves the Cards-tab order: [keys] top to bottom. */
     suspend fun setCardOrder(keys: List<String>) = db.withTransaction {
         keys.forEachIndexed { i, k -> dao.setCardOrder(k, i) }

@@ -468,8 +468,8 @@ object SmartParser {
 
         val cardCtx = cardWord.containsMatchIn(text)
         val accountCtx = accountWord.containsMatchIn(text)
-        val credit = creditWord.find(text) ?: extraCredit?.find(text)
-        val debit = debitWord.find(text) ?: extraDebit?.find(text)
+        val credit = creditWord.find(text) ?: extraCredit?.find(text) ?: bankWords[bank.trim().lowercase()]?.second?.find(text)
+        val debit = debitWord.find(text) ?: extraDebit?.find(text) ?: bankWords[bank.trim().lowercase()]?.first?.find(text)
         // "credited to your account" vs "debited from": whichever the message says first.
         val creditFirst = (credit != null && (debit == null || credit.range.first < debit.range.first)) ||
             creditSignal.containsMatchIn(text)
@@ -632,6 +632,13 @@ object SmartParser {
         if (w.isEmpty()) return null
         fun esc(t: String) = t.trim().split(Regex("""\s+""")).joinToString("""\s+""") { part -> part.map { c -> if (c.isLetterOrDigit()) "$c" else "\\$c" }.joinToString("") }
         return Regex("""(?<![\p{L}\d])(?:${w.distinct().sortedByDescending { it.length }.joinToString("|") { esc(it) }})(?![\p{L}\d])""", I)
+    }
+
+    /** 3.0 (`ext.bankWords`): extra debit and credit words by lower-case bank name; only that bank's messages are read with them. */
+    @kotlin.concurrent.Volatile private var bankWords: Map<String, Pair<Regex?, Regex?>> = emptyMap()
+
+    internal fun setBankWords(words: Map<String, Pair<List<String>, List<String>>>) {
+        bankWords = words.mapValues { (_, w) -> phraseRegex(w.first) to phraseRegex(w.second) }
     }
 
     internal fun setExtraWords(debit: List<String>, credit: List<String>, transfer: List<String>, notMoney: List<String> = emptyList()) {

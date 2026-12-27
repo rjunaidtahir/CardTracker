@@ -75,8 +75,8 @@ class PairingTest {
         assertEquals(WalletStep.AMBIGUOUS, Pairing.walletStep(3, certainCard = true), "several candidates: even a certain card does not file it")
     }
 
-    @Test fun noCandidateFilesOnlyOnACertainCardElseWaits() {
-        assertEquals(WalletStep.FILE_ON_CARD, Pairing.walletStep(0, certainCard = true))
+    @Test fun noCandidateAlwaysWaitsEvenOnACertainCard() {
+        assertEquals(WalletStep.WAIT, Pairing.walletStep(0, certainCard = true))
         assertEquals(WalletStep.WAIT, Pairing.walletStep(0, certainCard = false))
     }
 }

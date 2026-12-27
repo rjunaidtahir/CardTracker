@@ -92,6 +92,11 @@ class Prefs(context: Context) {
         get() = sp.getStringSet("notif_apps", emptySet()) ?: emptySet()
         set(v) { sp.edit { putStringSet("notif_apps", v) } }
 
+    /** 3.0: duplicates joined by the clean-up, as "merged|undone<TAB>key of the SMS<TAB>key of the notification" (survives re-reads). */
+    var duplicateMerges: Set<String>
+        get() = sp.getStringSet("duplicate_merges", emptySet()) ?: emptySet()
+        set(v) { sp.edit { putStringSet("duplicate_merges", v) } }
+
     /** Apps seen posting a notification (name only, never the text), so you can pick your bank apps. Max 80. */
     var seenNotifApps: Set<String>
         get() = sp.getStringSet("seen_notif_apps", emptySet()) ?: emptySet()
@@ -288,6 +293,11 @@ class Prefs(context: Context) {
     var packVersion: Int
         get() = sp.getInt("pack_version", 0)
         set(v) { sp.edit { putInt("pack_version", v) } }
+
+    /** 3.0: rules file version whose re-read of the stored messages finished. Below [packVersion] = it was cut short. */
+    var rereadDoneVersion: Int
+        get() = sp.getInt("reread_done_version", 0)
+        set(v) { sp.edit { putInt("reread_done_version", v) } }
 
     var lastPackCheck: Long
         get() = sp.getLong("last_pack_check", 0L)

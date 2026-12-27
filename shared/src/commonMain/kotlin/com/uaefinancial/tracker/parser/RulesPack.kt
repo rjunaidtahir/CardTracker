@@ -155,6 +155,8 @@ object RulesPack {
         val applyKeyChangeFor: Set<String> = emptySet(),
         val learnedExempt: List<String> = emptyList(),
         val heldPolicy: List<HeldAction> = emptyList(),
+        /** 3.0: debit / credit words by lower-case bank name, used for that bank only. */
+        val bankWords: Map<String, Words> = emptyMap(),
     )
     /** 2.9: what to do with a held re-read whose changed fields are all in [changes] (never a money field): "apply" or "keep". */
     data class HeldAction(val bank: String, val changes: Set<String>, val action: String)
@@ -188,9 +190,21 @@ object RulesPack {
     private fun bad(reason: String): Nothing = throw Bad(reason)
 
     /**
+     * 3.0: what happens to one bad entry of a list. Publishing and the tests are strict (the whole file is refused, so a mistake
+     * is never published); a phone is [lenient]: it leaves the entry out, notes where it was, and keeps the rest of the file.
+     */
+    private class Skips(val lenient: Boolean) {
+        val list = mutableListOf<String>()
+        fun <T : Any> each(entries: List<Any?>, section: String, read: (Any?) -> T): List<T> = entries.mapIndexedNotNull { i, e ->
+            if (!lenient) read(e) else try { read(e) } catch (b: Bad) { list += "$section[$i]"; null }
+        }
+    }
+
+    /**
      * Parses and fully validates [json]. [currentVersion] is the newest version this phone already accepted.
      * [legacyOnly] reads the file the way a 2.7 phone does (no `ext`, 2.7 limits): used by tests and the audit to prove
-     * that older phones keep accepting a 2.8 file.
+     * that older phones keep accepting a 2.8 file. [lenient] (3.0) is how a phone reads a signed file: a bad entry is left out and
+     * listed in [Outcome.Ok.skipped]; a bad signature, version or file shape still refuses the file.
      */
     fun parse(json: String, currentVersion: Int = 0, legacyOnly: Boolean = false, lenient: Boolean = false): Outcome {
         val maxBytes = if (legacyOnly) Legacy.MAX_BYTES else MAX_BYTES
@@ -201,15 +215,16 @@ object RulesPack {
         if (version < currentVersion) return Outcome.Rejected("older than the rules already in use")
         val minEngine = (o["minEngine"] as? Long)?.toInt() ?: 0
         if (minEngine > SmsParser.ENGINE_VERSION) return Outcome.Rejected("needs a newer app")
-        val legacy = try { parseLegacy(o, version, legacyOnly) } catch (e: Bad) { return Outcome.Rejected(e.reason) }
-        if (legacyOnly || o["ext"] == null) return Outcome.Ok(legacy)
+        val skips = Skips(lenient)
+        val legacy = try { parseLegacy(o, version, legacyOnly, skips) } catch (e: Bad) { return Outcome.Rejected(e.reason) }
+        if (legacyOnly || o["ext"] == null) return Outcome.Ok(legacy, skips.list)
         // The 2.8 part: a problem in it never touches the legacy part (the safer choice; reported as event:ext-rejected).
         return try {
-            Outcome.Ok(legacy.copy(ext = parseExt(o["ext"], legacy)))
+            Outcome.Ok(legacy.copy(ext = parseExt(o["ext"], legacy, skips)), skips.list)
         } catch (e: Bad) {
-            Outcome.Ok(legacy.copy(extRejected = e.reason.take(80)))
+            Outcome.Ok(legacy.copy(extRejected = e.reason.take(80)), skips.list)
         } catch (e: Exception) {
-            Outcome.Ok(legacy.copy(extRejected = "unreadable"))
+            Outcome.Ok(legacy.copy(extRejected = "unreadable"), skips.list)
         }
     }
 
@@ -227,11 +242,10 @@ object RulesPack {
         return out
     }
 
-    private fun parseBanks(list: Any?): List<GlobalBanks.DirBank> {
-        val banks = mutableListOf<GlobalBanks.DirBank>()
+    private fun parseBanks(list: Any?, skips: Skips, section: String): List<GlobalBanks.DirBank> {
         val bankList = list as? List<*> ?: emptyList<Any?>()
         if (bankList.size > MAX_BANKS) bad("too many banks")
-        for (b in bankList) {
+        return skips.each(bankList, section) { b ->
             val m = b as? Map<*, *> ?: bad("bad bank entry")
             val name = cleanText(m["name"], 60) ?: bad("bank without a name")
             val country = (m["country"] as? String)?.uppercase()?.takeIf { it.length == 2 && it.all(Char::isLetter) }
@@ -246,19 +260,17 @@ object RulesPack {
                 // Tracked IDs must be a printed sender name or a 3-6 digit short code, never a phone number.
                 if (ids.any { !trackableId(it) }) bad("bank $name: sender ID not allowed")
             }
-            banks += GlobalBanks.DirBank(name, country, aliases, ids, track)
+            GlobalBanks.DirBank(name, country, aliases, ids, track)
         }
-        return banks
     }
 
     private fun knownNames(extra: List<GlobalBanks.DirBank>): Set<String> =
         (BankRules.banks.map { it.name } + GlobalBanks.banks.map { it.name } + extra.map { it.name }).map { it.trim().lowercase() }.toSet()
 
-    private fun parseRules(list: Any?, known: Set<String>, ext: Boolean, ids: MutableSet<String>): List<PackRule> {
-        val rules = mutableListOf<PackRule>()
+    private fun parseRules(list: Any?, known: Set<String>, ext: Boolean, ids: MutableSet<String>, skips: Skips): List<PackRule> {
         val ruleList = list as? List<*> ?: emptyList<Any?>()
         if (ruleList.size > MAX_RULES) bad("too many rules")
-        for (r in ruleList) {
+        return skips.each(ruleList, if (ext) "ext.rules" else "rules") { r ->
             val m = r as? Map<*, *> ?: bad("bad rule entry")
             val bank = cleanText(m["bank"], 60) ?: bad("rule without a bank")
             if (bank.lowercase() !in known) bad("rule for unknown bank $bank")
@@ -301,9 +313,8 @@ object RulesPack {
                     verifiedCorrection = bool("verifiedCorrection"),
                 )
             }
-            rules += PackRule(bank, rule)
+            PackRule(bank, rule)
         }
-        return rules
     }
 
     private val nestedRepetition = Regex("""\((?:[^()]|\([^()]*\))*[+*}](?:\?)?\)[+*{]""")
@@ -323,37 +334,35 @@ object RulesPack {
         return Regex("""[A-Za-z]{3,}""").findAll(t).map { it.value.lowercase() }.toSet().size
     }
 
-    private fun parseIgnores(list: Any?, ext: Boolean, max: Int, known: Set<String>): List<IgnoreRule> {
-        val ignore = mutableListOf<IgnoreRule>()
+    private fun parseIgnores(list: Any?, ext: Boolean, max: Int, known: Set<String>, skips: Skips): List<IgnoreRule> {
         val ignoreList = list as? List<*> ?: emptyList<Any?>()
         if (ignoreList.size > max) bad("too many ignore rules")
-        for (r in ignoreList) {
+        return skips.each(ignoreList, if (ext) "ext.ignore" else "ignore") { r ->
             val m = r as? Map<*, *> ?: bad("bad ignore entry")
             val label = cleanText(m["label"], 40) ?: bad("ignore rule without a label")
             val pattern = m["pattern"] as? String ?: bad("ignore rule $label: no pattern")
             safeRegex(pattern, "ignore rule $label", 8, 300, canaryCheck = true)
-            if (!ext) { ignore += IgnoreRule(label, pattern); continue }
+            if (!ext) return@each IgnoreRule(label, pattern)
             val bank = if (m["bank"] == null) null else (cleanText(m["bank"], 60)?.lowercase() ?: bad("ignore rule $label: bad bank"))
             if (bank != null && bank !in known) bad("ignore rule $label: unknown bank $bank")
             val unless = if (m["unless"] == null) null else (m["unless"] as? String ?: bad("ignore rule $label: bad unless"))
             unless?.let { safeRegex(it, "ignore rule $label unless", 3, 200, canaryCheck = false) }
             val minWords = when (val v = m["minWords"]) { null -> 0; is Long -> v.toInt().takeIf { it in 0..20 } ?: bad("ignore rule $label: bad minWords"); else -> bad("ignore rule $label: bad minWords") }
             if (literalWords(pattern) < minWords) bad("ignore rule $label: fewer than $minWords distinctive words")
-            ignore += IgnoreRule(label, pattern, bank = bank, unless = unless)
+            IgnoreRule(label, pattern, bank = bank, unless = unless)
         }
-        return ignore
     }
 
     private val phraseRe = Regex("""[\p{L}][\p{L} .']{1,38}[\p{L}.]""")
 
-    private fun parseWords(obj: Any?, phrases: Boolean, max: Int): Words {
+    private fun parseWords(obj: Any?, phrases: Boolean, max: Int, skips: Skips, section: String): Words {
         val wordsObj = obj as? Map<*, *>
         if (obj != null && wordsObj == null) bad("bad words")
         fun wordList(key: String): List<String> {
             val l = wordsObj?.get(key) ?: return emptyList()
             val list = l as? List<*> ?: bad("bad $key words")
             if (list.size > max) bad("bad $key words")
-            return list.map { w ->
+            return skips.each(list, "$section.$key") { w ->
                 val t = (w as? String)?.trim()?.lowercase()?.replace(Regex("""\s+"""), " ") ?: bad("bad $key words")
                 val ok = if (phrases) t.length in 3..40 && phraseRe.matches(t) else t.length in 3..20 && t.all(Char::isLetter)
                 if (!ok) bad("bad $key words")
@@ -363,30 +372,29 @@ object RulesPack {
         return Words(wordList("debit"), wordList("credit"), wordList("transfer"), if (phrases) wordList("notMoney") else emptyList())
     }
 
-    private fun parseLegacy(o: Map<*, *>, version: Int, legacyOnly: Boolean): Pack {
-        val banks = parseBanks(o["banks"])
+    private fun parseLegacy(o: Map<*, *>, version: Int, legacyOnly: Boolean, skips: Skips): Pack {
+        val banks = parseBanks(o["banks"], skips, "banks")
         val knownNames = knownNames(banks)
-        val rules = parseRules(o["rules"], knownNames, ext = false, ids = mutableSetOf())
+        val rules = parseRules(o["rules"], knownNames, ext = false, ids = mutableSetOf(), skips = skips)
         // ---- ignore rules: "this kind of message is not a transaction"
-        val ignore = parseIgnores(o["ignore"], ext = false, max = if (legacyOnly) Legacy.MAX_IGNORE else MAX_IGNORE, known = knownNames)
+        val ignore = parseIgnores(o["ignore"], ext = false, max = if (legacyOnly) Legacy.MAX_IGNORE else MAX_IGNORE, known = knownNames, skips = skips)
         // ---- extra wording (single words)
-        val words = parseWords(o["words"], phrases = false, max = if (legacyOnly) Legacy.MAX_WORDS else MAX_WORDS)
+        val words = parseWords(o["words"], phrases = false, max = if (legacyOnly) Legacy.MAX_WORDS else MAX_WORDS, skips = skips, section = "words")
 
         // ---- category words: plain shop-name words (never patterns) for names the built-in keywords file under Other
-        val categories = mutableListOf<Pair<Long, List<String>>>()
         val catList = o["categories"] as? List<*> ?: emptyList<Any?>()
         if (catList.size > MAX_CATEGORY_GROUPS) bad("too many category groups")
         var wordTotal = 0
-        for (c in catList) {
+        val categories = skips.each(catList, "categories") { c ->
             val m = c as? Map<*, *> ?: bad("bad category entry")
             val name = (m["category"] as? String)?.trim() ?: bad("category entry without a category")
             val id = CategoryRules.defaults.firstOrNull { it.name.equals(name, ignoreCase = true) }?.id?.takeIf { it in CategoryRules.packCategoryIds }
                 ?: bad("category not allowed: $name")
             val raw = m["words"] as? List<*> ?: bad("category $name: no words")
-            val words2 = raw.map { w -> checkCategoryWord(w as? String) ?: bad("category $name: bad word") }
+            val words2 = skips.each(raw, "categories.$name") { w -> checkCategoryWord(w as? String) ?: bad("category $name: bad word") }
             wordTotal += words2.size
             if (wordTotal > MAX_CATEGORY_WORDS) bad("too many category words")
-            categories += id to words2
+            id to words2
         }
 
         val sm = o["sendMore"] as? Map<*, *>
@@ -405,7 +413,7 @@ object RulesPack {
         val builtInIds = BankRules.banks.flatMap { b -> b.rules.map { it.id } }.toSet()
         val disableList = (o["disable"] ?: emptyList<Any?>()) as? List<*> ?: bad("bad disable list")
         if (disableList.size > maxDisable) bad("too many disabled rules")
-        val disable = disableList.map { d ->
+        val disable = skips.each(disableList, "disable") { d ->
             val id = (d as? String)?.trim() ?: bad("bad disabled rule id")
             if (id !in builtInIds) bad("disable: no built-in rule $id")
             id
@@ -415,7 +423,7 @@ object RulesPack {
         val builtInIgnoreLabels = (BankRules.banks.flatMap { b -> b.ignore.map { it.label } } + BankRules.globalIgnore.map { it.label }).toSet()
         val diList = (o["disableIgnore"] ?: emptyList<Any?>()) as? List<*> ?: bad("bad disableIgnore list")
         if (diList.size > maxDisable) bad("too many disabled ignore rules")
-        val disableIgnore = diList.map { d ->
+        val disableIgnore = skips.each(diList, "disableIgnore") { d ->
             val label = (d as? String)?.trim() ?: bad("bad disabled ignore label")
             if (label !in builtInIgnoreLabels) bad("disableIgnore: no built-in ignore rule $label")
             label
@@ -437,23 +445,34 @@ object RulesPack {
         }.toSet()
     }
 
-    private fun parseExt(raw: Any?, legacy: Pack): Ext {
+    private fun parseExt(raw: Any?, legacy: Pack, skips: Skips): Ext {
         val e = raw as? Map<*, *> ?: bad("ext is not an object")
         val leverMap = (e["levers"] ?: emptyMap<Any?, Any?>()) as? Map<*, *> ?: bad("bad levers")
-        val levers = leverMap.entries.associate { (k, v) ->
+        val levers = skips.each(leverMap.entries.toList(), "ext.levers") { x ->
+            val (k, v) = x as Map.Entry<*, *>
             val name = k as? String ?: bad("bad lever")
             if (name !in Lever.all) bad("unknown lever $name")
             name to (v as? Boolean ?: bad("lever $name: not true/false"))
-        }
+        }.toMap()
         val safeMode = when (val v = e["safeMode"]) { null -> false; is Boolean -> v; else -> bad("bad safeMode") }
-        val banks = parseBanks(e["banks"])
+        val banks = parseBanks(e["banks"], skips, "ext.banks")
         val known = knownNames(legacy.banks + banks)
-        val rules = parseRules(e["rules"], known, ext = true, ids = legacy.rules.map { it.rule.id.removePrefix("pack:") }.toMutableSet())
-        val ignore = parseIgnores(e["ignore"], ext = true, max = MAX_IGNORE, known = known)
-        val words = parseWords(e["words"], phrases = true, max = MAX_WORDS)
+        val rules = parseRules(e["rules"], known, ext = true, ids = legacy.rules.map { it.rule.id.removePrefix("pack:") }.toMutableSet(), skips = skips)
+        val ignore = parseIgnores(e["ignore"], ext = true, max = MAX_IGNORE, known = known, skips = skips)
+        val words = parseWords(e["words"], phrases = true, max = MAX_WORDS, skips = skips, section = "ext.words")
+        // 3.0: money-out / money-in words of ONE bank, so a word that means "spent" there is never read that way for another bank.
+        // Engines before 10 never read this key, so a file that has it is still accepted by them.
+        val bwRaw = (e["bankWords"] ?: emptyMap<Any?, Any?>()) as? Map<*, *> ?: bad("bad bankWords")
+        if (bwRaw.size > MAX_SOFT_BANKS) bad("too many banks in bankWords")
+        val bankWords = skips.each(bwRaw.entries.toList(), "ext.bankWords") { x ->
+            val (k, v) = x as Map.Entry<*, *>
+            val bank = (k as? String)?.trim()?.lowercase()?.takeIf { it in known } ?: bad("bankWords: unknown bank $k")
+            val w = parseWords(v as? Map<*, *> ?: bad("bankWords $bank: not an object"), phrases = true, max = MAX_WORDS, skips = skips, section = "ext.bankWords.$bank")
+            bank to w
+        }.toMap()
         val wbList = (e["wordingBanks"] ?: emptyList<Any?>()) as? List<*> ?: bad("bad wordingBanks")
         if (wbList.size > MAX_WORDING_BANKS) bad("too many wordingBanks")
-        val wordingBanks = wbList.map { w ->
+        val wordingBanks = skips.each(wbList, "ext.wordingBanks") { w ->
             val m = w as? Map<*, *> ?: bad("bad wordingBanks entry")
             val bank = cleanText(m["bank"], 60) ?: bad("wordingBanks entry without a bank")
             if (bank.lowercase() !in known) bad("wordingBanks: unknown bank $bank")
@@ -463,7 +482,7 @@ object RulesPack {
         }
         val nbList = (e["notificationBanks"] ?: emptyList<Any?>()) as? List<*> ?: bad("bad notificationBanks")
         if (nbList.size > MAX_NOTIF_BANKS) bad("too many notificationBanks")
-        val notificationBanks = nbList.map { w ->
+        val notificationBanks = skips.each(nbList, "ext.notificationBanks") { w ->
             val m = w as? Map<*, *> ?: bad("bad notificationBanks entry")
             val bank = cleanText(m["bank"], 60) ?: bad("notificationBanks entry without a bank")
             if (bank.lowercase() !in known) bad("notificationBanks: unknown bank $bank")
@@ -487,22 +506,22 @@ object RulesPack {
         val askList = (e["ask"] ?: emptyList<Any?>()) as? List<*> ?: bad("bad ask")
         if (askList.size > MAX_ASK) bad("too many ask entries")
         // `ask` keeps exactly the 2.8 / 2.9 field list: a new field there would make those phones refuse the whole ext.
-        val ask = askList.map { askEntry(it, askFields, "ask") }
+        val ask = skips.each(askList, "ext.ask") { askEntry(it, askFields, "ask") }
         // 2.9.1: `askGated` (a key 2.8 / 2.9 never read, so they keep the rest of the ext). Each entry names the engine it needs;
         // an entry for a newer engine is skipped unread (its fields may be ones this engine does not know).
         val gatedList = (e[ASK_GATED] ?: emptyList<Any?>()) as? List<*> ?: bad("bad $ASK_GATED")
         if (askList.size + gatedList.size > MAX_ASK) bad("too many ask entries")
-        val gated = gatedList.mapNotNull { w ->
+        val gated = skips.each(gatedList, "ext.$ASK_GATED") { w ->
             val need = ((w as? Map<*, *>)?.get("minEngine") as? Long)?.toInt() ?: bad("$ASK_GATED: entry without minEngine")
-            if (need > SmsParser.ENGINE_VERSION) null else askEntry(w, askFields + askFieldsGated, ASK_GATED)
-        }
+            if (need > SmsParser.ENGINE_VERSION) emptyList() else listOf(askEntry(w, askFields + askFieldsGated, ASK_GATED))
+        }.flatten()
         val keyChange = bankNameList((e["readingPolicy"] as? Map<*, *>)?.get("applyKeyChangeFor"), known, "applyKeyChangeFor")
         val exList = (e["learnedExempt"] ?: emptyList<Any?>()) as? List<*> ?: bad("bad learnedExempt")
         if (exList.size > MAX_LEARNED_EXEMPT) bad("too many learnedExempt")
-        val learnedExempt = exList.map { x -> (x as? String ?: bad("bad learnedExempt")).also { safeRegex(it, "learnedExempt", 8, 300, canaryCheck = false) } }
+        val learnedExempt = skips.each(exList, "ext.learnedExempt") { x -> (x as? String ?: bad("bad learnedExempt")).also { safeRegex(it, "learnedExempt", 8, 300, canaryCheck = false) } }
         val hpRaw = ((e["readingPolicy"] as? Map<*, *>)?.get("heldPolicy") ?: emptyList<Any?>()) as? List<*> ?: bad("bad heldPolicy")
         if (hpRaw.size > MAX_HELD_POLICY) bad("too many heldPolicy entries")
-        val heldPolicy = hpRaw.map { x ->
+        val heldPolicy = skips.each(hpRaw, "ext.heldPolicy") { x ->
             val m = x as? Map<*, *> ?: bad("bad heldPolicy entry")
             val bank = (m["bank"] as? String)?.trim()?.lowercase()?.takeIf { it == "*" || it in known } ?: bad("heldPolicy: unknown bank")
             val ch = (m["changes"] as? List<*> ?: bad("heldPolicy: no changes")).map { c -> (c as? String)?.takeIf { it in ReadingPolicy.softFields } ?: bad("heldPolicy: bad change $c") }.toSet()
@@ -510,7 +529,7 @@ object RulesPack {
             val action = (m["action"] as? String)?.takeIf { it == "apply" || it == "keep" } ?: bad("heldPolicy: bad action")
             HeldAction(bank, ch, action)
         }
-        return Ext(Levers(levers), safeMode, rules, ignore, words, wordingBanks, banks, notificationBanks, ask + gated, keyChange, learnedExempt, heldPolicy)
+        return Ext(Levers(levers), safeMode, rules, ignore, words, wordingBanks, banks, notificationBanks, ask + gated, keyChange, learnedExempt, heldPolicy, bankWords)
     }
 
     private const val MAX_CATEGORY_GROUPS = 40
@@ -646,6 +665,7 @@ object RulesPack {
             ReadingPolicy.keyChangeBanks = emptySet()
             ReadingPolicy.heldActions = emptyList()
             SmartParser.setExtraWords(emptyList(), emptyList(), emptyList())
+            SmartParser.setBankWords(emptyMap())
             ask = emptyList(); notificationBanks = emptyList()
             SmsParser.setAggregatorBanks(emptySet())
             CategoryRules.setPackKeywords(pack?.categories.orEmpty(), pack?.version ?: 0)
@@ -682,6 +702,7 @@ object RulesPack {
             pack?.words?.transfer.orEmpty() + (if (lv.on(Lever.PHRASES)) ew?.transfer.orEmpty() else emptyList()),
             if (lv.on(Lever.NOT_MONEY)) ew?.notMoney.orEmpty() else emptyList(),
         )
+        SmartParser.setBankWords(ext?.bankWords.orEmpty().mapValues { (_, w) -> w.debit to w.credit })
         ask = if (lv.on(Lever.ASK)) ext?.ask.orEmpty() else emptyList()
         notificationBanks = if (lv.on(Lever.NOTIFICATION_BANKS)) ext?.notificationBanks.orEmpty() else emptyList()
         SmsParser.setAggregatorBanks(notificationBanks.filter { it.isAggregator }.map { it.bank.trim().lowercase() }.toSet())

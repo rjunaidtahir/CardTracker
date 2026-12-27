@@ -186,16 +186,15 @@ class Pairing291DbTest {
         assertEquals(4_500L, t.amountMinor)
     }
 
-    @Test fun wallet_digits_name_a_card_only_when_it_is_certain_and_nothing_paired() {
-        // One known card ending 1234 (from an earlier bank message): the wallet text for a purchase with no bank message files there.
+    @Test fun a_wallet_text_alone_never_counts_even_on_a_certain_card() {
+        // 3.0: one known card ending 1234, but no bank message for this purchase: the wallet text waits under "Wallet only".
         sms(bankBody.replace("45.00", "10.00"), at(9))
-        assertEquals(IngestOutcome.TRANSACTION, wallet(walletBody.replace("45.00", "45.00"), at(11)))
-        assertEquals(2, txns().size)
-        assertTrue(txns().all { it.cardLast4 == "1234" && it.bank == "CBD" })
+        assertEquals(IngestOutcome.IGNORED, wallet(walletBody, at(11)))
+        assertEquals(1, txns().size); assertEquals(1, waiting().size)
         assertTrue(cards().none { it.bank == "Wallet" })
         // Digits that match no card of yours: it waits.
         assertEquals(IngestOutcome.IGNORED, wallet(walletBody.replace("1234", "9876").replace("45.00", "12.00"), at(13)))
-        assertEquals(2, txns().size); assertEquals(1, waiting().size)
+        assertEquals(1, txns().size); assertEquals(2, waiting().size)
     }
 
     @Test fun the_2_7_behaviour_stays_with_the_merge_lever_off() {
