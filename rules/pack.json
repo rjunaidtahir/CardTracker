@@ -1,5 +1,5 @@
 {
-  "version": 95,
+  "version": 96,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -2228,7 +2228,7 @@
         "cardType": "ACCOUNT",
         "direction": "OUT",
         "fixedMerchant": "Account debit",
-        "pattern": "^(?:From HSBC:\\s*)?\\d{1,2}\\s?[A-Z]{3}\\s?\\d{2,4}\\s+(?:Internet Banking\\s+)?(?:TT Payment|Online Money Transfer|Transfer)\\s+from\\s+[0-9Xx*]{6,12}-(?<acct>\\d{3})\\s+{CUR}\\s*{AMOUNT}-\\s+Your available balance is\\s+{ANYCUR}\\s*{AVAIL}\\.?\\s*$"
+        "pattern": "^(?:From HSBC:\\s*)?\\d{1,2}\\s?[A-Z]{3}\\s?\\d{2,4}\\s+(?:Internet Banking\\s+)?(?:TT Payment|Online Money Transfer|Transfer)\\s+from\\s+(?:\\d{3}[- ][0-9Xx*]{3,9}|[0-9Xx*]{6,12})-(?<acct>\\d{3})\\s+{CUR}\\s*{AMOUNT}-\\s+Your available balance is\\s+{ANYCUR}\\s*{AVAIL}\\.?\\s*$"
       },
       {
         "bank": "HSBC",
@@ -2238,7 +2238,7 @@
         "cardType": "ACCOUNT",
         "direction": "OUT",
         "fixedMerchant": "Credit card payment",
-        "pattern": "^(?:From HSBC:\\s*)?\\d{1,2}\\s?[A-Z]{3}\\s?\\d{2,4}\\s+Transfer\\s+from\\s+[0-9Xx*]{6,12}-(?<acct>\\d{3})\\s+{CUR}\\s*{AMOUNT}-\\s+to your Credit Card ending with\\s+{TO}\\s+as per your instruction\\.\\s+Your available balance is\\s+{ANYCUR}\\s*{AVAIL}\\.?\\s*$"
+        "pattern": "^(?:From HSBC:\\s*)?\\d{1,2}\\s?[A-Z]{3}\\s?\\d{2,4}\\s+Transfer\\s+from\\s+(?:\\d{3}[- ][0-9Xx*]{3,9}|[0-9Xx*]{6,12})-(?<acct>\\d{3})\\s+{CUR}\\s*{AMOUNT}-\\s+to your Credit Card ending with\\s+{TO}\\s+as per your instruction\\.\\s+Your available balance is\\s+{ANYCUR}\\s*{AVAIL}\\.?\\s*$"
       },
       {
         "bank": "HSBC",
@@ -2248,7 +2248,7 @@
         "cardType": "ACCOUNT",
         "direction": "IN",
         "fixedMerchant": "Transfer received",
-        "pattern": "^(?:From HSBC:\\s*)?\\d{1,2}\\s?[A-Z]{3}\\s?\\d{2,4}\\s+(?:Internet Banking\\s+)?(?:TT Payment|Online Money Transfer|Transfer)\\s+to\\s+[0-9Xx*]{6,12}-(?<acct>\\d{3})\\s+{CUR}\\s*{AMOUNT}\\+\\s+Your available balance is\\s+{ANYCUR}\\s*{AVAIL}\\.?\\s*$"
+        "pattern": "^(?:From HSBC:\\s*)?\\d{1,2}\\s?[A-Z]{3}\\s?\\d{2,4}\\s+(?:Internet Banking\\s+)?(?:TT Payment|Online Money Transfer|Transfer)\\s+to\\s+(?:\\d{3}[- ][0-9Xx*]{3,9}|[0-9Xx*]{6,12})-(?<acct>\\d{3})\\s+{CUR}\\s*{AMOUNT}\\+\\s+Your available balance is\\s+{ANYCUR}\\s*{AVAIL}\\.?\\s*$"
       },
       {
         "bank": "HSBC",
