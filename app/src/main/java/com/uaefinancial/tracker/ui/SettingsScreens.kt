@@ -388,7 +388,7 @@ private fun PrivacyTab(vm: MainViewModel, onExportMasked: () -> Unit) {
             SoftButton("Check for new rules now", { vm.checkRulesNow() }, Modifier.fillMaxWidth().padding(top = 10.dp))
         }
         // Test-only tool: debug and beta builds only, never in the Play build (2.8 spec 18.2).
-        if (BuildConfig.DEBUG) Panel(Modifier.fillMaxWidth()) {
+        if (BuildConfig.TEST_TOOLS) Panel(Modifier.fillMaxWidth()) {
             Text("Export masked messages for testing", style = MaterialTheme.typography.titleSmall)
             Note("Saves a text file on this phone, only when you tap. Each line is a message shape (no amounts, names, merchants, card digits or dates) next to what the app decided it was. Read it, then share it only if you want to. Nothing is uploaded.", Modifier.padding(top = 4.dp))
             SoftButton("Export masked messages", onExportMasked, Modifier.fillMaxWidth().padding(top = 10.dp))

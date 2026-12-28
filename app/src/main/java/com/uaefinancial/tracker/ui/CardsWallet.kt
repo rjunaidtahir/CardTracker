@@ -66,6 +66,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.uaefinancial.tracker.core.BillingDays
 import com.uaefinancial.tracker.core.DueState
 import com.uaefinancial.tracker.core.DueWord
+import com.uaefinancial.tracker.core.ListFilter
 import com.uaefinancial.tracker.core.PaidMarks
 import com.uaefinancial.tracker.core.Utilisation
 import com.uaefinancial.tracker.data.CardDue
@@ -84,6 +85,7 @@ fun CardsWalletScreen(
     /** Opens a card on one of its pages: 0 Now, 1 Statements, 2 Profile, 3 Look, 4 Manage. */
     onOpenCard: (String, Int) -> Unit,
     onShowSpends: (String) -> Unit,
+    onOpenList: (change: () -> Unit) -> Unit,
     onImportStatement: () -> Unit,
     onAddCard: () -> Unit,
 ) {
@@ -108,7 +110,7 @@ fun CardsWalletScreen(
                     RoundButton(Icons.Rounded.Add, "Add a card or account", onAddCard)
                     RoundButton(Icons.Outlined.Tune, if (arranging) "Done arranging" else "Arrange cards", { arranging = !arranging }, on = arranging)
                 }
-                if (tab != 1) FilterPill(period.pillName(), { pickingPeriod = true }, Modifier.padding(top = 8.dp))
+                if (tab != 1) FilterPill(period.pillName(), { pickingPeriod = true }, Modifier.padding(top = 8.dp), active = period.isOther())
             }
         }
         if (summaries.isEmpty()) {
@@ -127,6 +129,7 @@ fun CardsWalletScreen(
             }
             return@LazyColumn
         }
+        if (tab != 1 && period.isOther()) item(key = "period-note") { PeriodNote(period, vm) }
         item(key = "tabs") {
             LineTabs(
                 listOf("Wallet" to Icons.Outlined.CreditCard, "Due dates" to Icons.Outlined.CalendarMonth, "Compare" to Icons.Outlined.BarChart), tab, { tab = it },
@@ -135,7 +138,7 @@ fun CardsWalletScreen(
         }
         when (tab) {
             0 -> if (all) allCards(wallet, period.label(), { all = false }, { onOpenCard(it, 0) }) { key, on -> vm.setCardCounted(key, on) }
-            else item(key = "wallet") { Wallet(vm, wallet, pager, period.pillName(), { all = true }, onOpenCard, onShowSpends) }
+            else item(key = "wallet") { Wallet(vm, wallet, pager, period.pillName(), { all = true }, onOpenCard, onShowSpends, onOpenList) }
             1 -> item(key = "due") { DueDates(vm, summaries) { onOpenCard(it, 0) } }
             else -> item(key = "compare") { Compare(vm, summaries) { onOpenCard(it, 0) } }
         }
@@ -161,7 +164,7 @@ private fun LazyListScope.allCards(cards: List<CardSummary>, period: String, onS
 
 @Composable
 private fun Wallet(
-    vm: MainViewModel, cards: List<CardSummary>, pager: PagerState, period: String, onAll: () -> Unit, onOpen: (String, Int) -> Unit, onSpends: (String) -> Unit,
+    vm: MainViewModel, cards: List<CardSummary>, pager: PagerState, period: String, onAll: () -> Unit, onOpen: (String, Int) -> Unit, onSpends: (String) -> Unit, onOpenList: (change: () -> Unit) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val marks by vm.paidMarks.collectAsStateWithLifecycle()
@@ -219,13 +222,16 @@ private fun Wallet(
             val open = word == DueWord.OPEN
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (c.cardType == CardTypes.ACCOUNT) {
-                    StatTile("Money in", shownWhole(s.monthInMinor), period, Modifier.weight(1f))
-                    StatTile("Money out", shownWhole(s.monthOutMinor), period, Modifier.weight(1f))
-                    StatTile("Spent", shownWhole(s.monthSpendAedMinor), times(s.monthTxnCount), Modifier.weight(1f))
+                    StatTile("Money in", shownWhole(s.monthInMinor), period, Modifier.weight(1f)) { onSpends(c.cardKey) }
+                    StatTile("Money out", shownWhole(s.monthOutMinor), period, Modifier.weight(1f)) { onSpends(c.cardKey) }
+                    StatTile("Spent", shownWhole(s.monthSpendAedMinor), times(s.monthSpendCount), Modifier.weight(1f)) { onOpenList { vm.showCardSpends(c.cardKey) } }
                 } else {
-                    StatTile("Spent", shownWhole(s.monthSpendAedMinor), times(s.monthTxnCount), Modifier.weight(1f))
-                    StatTile("Since statement", if (s.sinceStatementStart == null) "—" else shownWhole(s.sinceStatementMinor), if (s.sinceStatementStart == null) "no statement" else times(s.sinceStatementCount), Modifier.weight(1f))
+                    StatTile("Spent", shownWhole(s.monthSpendAedMinor), times(s.monthSpendCount), Modifier.weight(1f)) { onOpenList { vm.showCardSpends(c.cardKey) } }
+                    StatTile("Since statement", if (s.sinceStatementStart == null) "—" else shownWhole(s.sinceStatementMinor), if (s.sinceStatementStart == null) "no statement" else times(s.sinceStatementCount), Modifier.weight(1f), onClick = s.sinceStatementStart?.let { start -> { onOpenList { vm.showSinceStatement(c.cardKey, start) } } })
+                    val missing = due?.missing
                     if (due == null) StatTile("Due", "—", "no statement", Modifier.weight(1f))
+                    // An old statement that is settled says nothing about the one that should have come since.
+                    else if (missing != null && !open) StatTile("Due about ${missing.due.format(shortDay)}", "—", "not received", Modifier.weight(1f), color = Ink.amber) { onOpen(c.cardKey, 0) }
                     else StatTile(
                         "Due ${LocalDate.ofEpochDay(due.statement.dueDateEpochDay).format(shortDay)}",
                         if (word == DueWord.UNKNOWN) "—" else if (!open) "Paid" else shownWhole(due.status.remainingMinor, due.statement.currency),
@@ -235,7 +241,7 @@ private fun Wallet(
                 }
             }
             Row(Modifier.fillMaxWidth()) {
-                if (due != null && (open || markedPaid)) RoundAction(Icons.Rounded.Check, if (markedPaid) "Undo paid" else "Mark paid", markedPaid, Modifier.weight(1f)) { vm.markCardPaid(due, !markedPaid) }
+                if (due != null && (open || (markedPaid && due.missing == null))) RoundAction(Icons.Rounded.Check, if (markedPaid) "Undo paid" else "Mark paid", markedPaid, Modifier.weight(1f)) { vm.markCardPaid(due, !markedPaid) }
                 if (c.cardType == CardTypes.CREDIT) RoundAction(Icons.Outlined.Notifications, if (c.remindersEnabled) "Reminder on" else "Remind me", c.remindersEnabled, Modifier.weight(1f)) { vm.setCardReminder(c, !c.remindersEnabled) }
                 RoundAction(Icons.AutoMirrored.Outlined.ReceiptLong, "Spends", false, Modifier.weight(1f)) { onSpends(c.cardKey) }
                 RoundAction(Icons.Outlined.Palette, "Look", false, Modifier.weight(1f)) { onOpen(c.cardKey, 3) }
@@ -257,7 +263,11 @@ private fun Wallet(
             if (story.shops.isNotEmpty()) Panel(Modifier.fillMaxWidth()) {
                 Text("Where this card goes", style = MaterialTheme.typography.titleMedium)
                 story.shops.forEachIndexed { i, m ->
-                    Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(12.dp))
+                            .clickable(role = Role.Button) { onOpenList { vm.showOnlyCard(c.cardKey); vm.listFilter.value = ListFilter.Shop(m.key, m.name) } }.padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Box(Modifier.size(34.dp).clip(CircleShape).background(Ink.tone(CategoryStyle.color(m.categoryId))), contentAlignment = Alignment.Center) { Text("${i + 1}", style = MaterialTheme.typography.labelLarge) }
                         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                             Text(m.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -364,11 +374,12 @@ private fun DueDates(vm: MainViewModel, cards: List<CardSummary>, onOpen: (Strin
                         Text(CardArts.displayName(d.card), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(shown(if (settled) d.statement.balanceMinor else d.status.remainingMinor, d.statement.currency), style = MaterialTheme.typography.titleMedium)
                         Text(
-                            if (marked) "Marked paid" else dueStateText(d) + if (!settled) d.statement.minimumDueMinor?.let { ", minimum ${shownAmount(it, d.statement.currency)}" } ?: "" else "",
+                            if (d.missing != null && (marked || settled)) "Paid. ${missingText(d.missing)}"
+                            else if (marked) "Marked paid" else dueStateText(d) + if (!settled) d.statement.minimumDueMinor?.let { ", minimum ${shownAmount(it, d.statement.currency)}" } ?: "" else "",
                             style = MaterialTheme.typography.bodySmall, color = if (!marked && d.status.daysLeft < 0 && !settled) Ink.red else Ink.muted,
                         )
                     }
-                    if (!settled) SoftButton(if (marked) "Undo" else "Mark paid", { vm.markCardPaid(d, !marked) })
+                    if (!settled && (d.missing == null || !marked)) SoftButton(if (marked) "Undo" else "Mark paid", { vm.markCardPaid(d, !marked) })
                 }
             }
         }

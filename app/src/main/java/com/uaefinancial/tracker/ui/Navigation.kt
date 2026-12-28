@@ -6,8 +6,12 @@ import androidx.compose.material.icons.outlined.CreditCard
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.uaefinancial.tracker.core.BackEntry
+import com.uaefinancial.tracker.core.BackStack
 
 /** Bottom-bar tabs plus a back stack for detail screens. Add a Route + a branch in AppRoot's `when` for new screens. */
 enum class Tab(val label: String, val icon: ImageVector) {
@@ -22,6 +26,8 @@ sealed interface Route {
     data class Home(val tab: Tab) : Route
     /** Card profile: limit, statement/due day, reminders, utilisation, statement status, payments. */
     data class CardDetail(val cardKey: String, val tab: Int = 0) : Route
+    /** One transaction on its own, opened from a tile. */
+    data class Transaction(val id: Long) : Route
     /** One period seen seven ways (see InsightsScreen for the tabs). */
     data class Insights(val tab: Int) : Route
     /** Coming up, budgets, fixed payments, recurring, goals. */
@@ -47,13 +53,16 @@ sealed interface Route {
     data object Feedback : Route
 }
 
+/** Where you are and what Back returns to (core.BackStack). */
 class Navigator {
-    val stack = mutableStateListOf<Route>(Route.Home(Tab.HOME))
-    val current: Route get() = stack.last()
-    val currentTab: Tab get() = stack.filterIsInstance<Route.Home>().last().tab
+    var stack by mutableStateOf<List<BackEntry<Route>>>(listOf(BackEntry(Route.Home(Tab.HOME))))
+        private set
+    val top: BackEntry<Route> get() = stack.last()
+    val current: Route get() = top.route
     val canGoBack: Boolean get() = stack.size > 1
 
-    fun selectTab(tab: Tab) { stack.clear(); stack.add(Route.Home(tab)) }
-    fun push(route: Route) { stack.add(route) }
-    fun back() { if (canGoBack) stack.removeAt(stack.lastIndex) }
+    fun selectTab(tab: Tab) { stack = if (tab == Tab.HOME) BackStack.home(stack) else BackStack.tab(stack, Route.Home(tab)) }
+    /** [undo] runs when you leave this screen with Back. */
+    fun push(route: Route, undo: (() -> Unit)? = null) { stack = BackStack.open(stack, route, undo) }
+    fun back() { stack = BackStack.back(stack) }
 }

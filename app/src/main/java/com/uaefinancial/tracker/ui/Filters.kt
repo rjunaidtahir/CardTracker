@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -120,7 +121,7 @@ internal fun CardsSheet(vm: MainViewModel, onDismiss: () -> Unit) {
             OptionRow("All cards", picked.isEmpty(), color = Ink.ink, note = shown(all), multi = true) { vm.selectCard(null) }
             cards.filter { !it.archived || it.cardKey in picked }.sortedByDescending { it.countInSpending }.forEachIndexed { i, c ->
                 OptionRow(
-                    CardArts.displayName(c) + (c.last4?.let { " ·$it" } ?: "") + if (c.countInSpending) "" else " (not counted)",
+                    CardArts.displayName(c) + (c.last4?.takeIf { !c.nickname.isNullOrBlank() }?.let { " ·$it" } ?: "") + if (c.countInSpending) "" else " (not counted)",
                     c.cardKey in picked, color = listColor(i), note = shown(amounts[c.cardKey] ?: 0L), multi = true,
                 ) { vm.toggleCard(c.cardKey) }
             }
@@ -149,4 +150,29 @@ internal fun CategorySheet(vm: MainViewModel, onDismiss: () -> Unit) {
             }
         }
     }
+}
+
+/** Says that a screen shows only part of your data, and shows all of it again with one tap. */
+@Composable
+internal fun ClearLine(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Row(
+        modifier.padding(horizontal = Gutter, vertical = 4.dp).fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp)).background(Ink.greenDim)
+            .border(1.5.dp, Ink.green, RoundedCornerShape(22.dp)).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+        Icon(Icons.Rounded.Close, null, Modifier.padding(start = 8.dp).size(18.dp), tint = Ink.text)
+    }
+}
+
+/** True while the app shows something else than the month we are in. */
+internal fun Period.isOther(today: LocalDate = LocalDate.now()): Boolean = !(kind == PeriodKind.MONTH && start?.let(YearMonth::from) == YearMonth.from(today))
+
+/** One period serves the whole app, so every screen says so when it is not this month. */
+@Composable
+internal fun PeriodNote(period: Period, vm: MainViewModel, modifier: Modifier = Modifier) {
+    if (!period.isOther()) return
+    val name = period.pillName()
+    val dates = period.label()
+    ClearLine("${if (name == dates) dates else "$name, $dates"} on every screen. Back to this month", modifier) { vm.thisMonth() }
 }

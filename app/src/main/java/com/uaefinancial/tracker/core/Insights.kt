@@ -17,6 +17,8 @@ data class InsightTxn(
     val merchantKey: String,
     val currency: String,
     val amountMinor: Long,
+    /** The saved transaction these figures belong to; 0 where that is not needed. */
+    val id: Long = 0,
 )
 
 data class Slice(val key: String, val amountMinor: Long)

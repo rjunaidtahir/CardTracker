@@ -77,6 +77,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.uaefinancial.tracker.core.CardFilter
 import com.uaefinancial.tracker.core.DayBar
+import com.uaefinancial.tracker.core.ListFilter
 import com.uaefinancial.tracker.core.DayBars
 import com.uaefinancial.tracker.core.Merchants
 import com.uaefinancial.tracker.core.MonthDays
@@ -119,7 +120,7 @@ fun ActivityScreen(vm: MainViewModel, onSync: () -> Unit, onOpenInsights: () -> 
     val picked by vm.cardFilter.collectAsStateWithLifecycle()
     val catFilter by vm.categoryFilter.collectAsStateWithLifecycle()
     val query by vm.search.collectAsStateWithLifecycle()
-    val shop by vm.shopFilter.collectAsStateWithLifecycle()
+    val only by vm.listFilter.collectAsStateWithLifecycle()
     val cards by vm.cards.collectAsStateWithLifecycle()
     val categories by vm.categories.collectAsStateWithLifecycle()
     val excluded by vm.excludedCards.collectAsStateWithLifecycle()
@@ -134,16 +135,20 @@ fun ActivityScreen(vm: MainViewModel, onSync: () -> Unit, onOpenInsights: () -> 
     var view by rememberSaveable { mutableIntStateOf(0) }
     var searching by rememberSaveable { mutableStateOf(false) }
     var sheet by remember { mutableStateOf("") }
-    var month by remember { mutableStateOf(period.end?.let { YearMonth.from(minOf(it, today)) } ?: YearMonth.from(today)) }
+    var monthText by rememberSaveable { mutableStateOf((period.end?.let { YearMonth.from(minOf(it, today)) } ?: YearMonth.from(today)).toString()) }
+    val month = YearMonth.parse(monthText)
     val monthTxns by remember(month) { vm.monthTransactions(month) }.collectAsStateWithLifecycle(emptyList())
     val rows = RowContext(vm, excluded, categories, categories.associate { it.id to it.name }, cards.associate { it.cardKey to CardArts.displayName(it) }, checks)
 
     // A card you ticked counts here even when it is switched off in totals.
     val out = if (picked.isEmpty()) excluded else emptySet()
     val list = if (view == 1) monthTxns else txns
-    val spent = spendingTotal(list, out)
-    val times = list.count { it.type == TxnType.PURCHASE.name && (it.cardKey == null || it.cardKey !in out) }
-    val filtered = picked.isNotEmpty() || catFilter != null || query.isNotBlank()
+    val moneyIn = only == ListFilter.MoneyIn
+    val spent = if (moneyIn) list.sumOf { it.amountAedMinor ?: 0L } else spendingTotal(list, out)
+    // "Spends" counts refunds too, so it says the same number as the tile that opened it.
+    val times = list.count { moneyIn || ((it.type == TxnType.PURCHASE.name || (only != null && it.type == TxnType.REFUND.name)) && (it.cardKey == null || it.cardKey !in out)) }
+    val did = if (moneyIn) "came in" else "spent"
+    val filtered = picked.isNotEmpty() || catFilter != null || query.isNotBlank() || only != null
 
     when (sheet) {
         "period" -> PeriodSheet(period, vm) { sheet = "" }
@@ -152,11 +157,11 @@ fun ActivityScreen(vm: MainViewModel, onSync: () -> Unit, onOpenInsights: () -> 
         "money" -> MoneySheet(txns, out, excluded, period.label(), onOpenInsights) { sheet = "" }
     }
 
-    var older by remember(period, picked, catFilter, query) { mutableIntStateOf(14) }
-    var slot by remember(period, picked, catFilter, query) { mutableStateOf<DayBar?>(null) }
+    var older by rememberSaveable(period, picked, catFilter, query, only) { mutableIntStateOf(14) }
+    var slot by remember(period, picked, catFilter, query, only) { mutableStateOf<DayBar?>(null) }
     var day by remember(month) { mutableIntStateOf(if (month == YearMonth.from(today)) today.dayOfMonth else 1) }
     var byVisits by rememberSaveable { mutableStateOf(false) }
-    var openPlace by remember { mutableStateOf<String?>(null) }
+    var openPlace by rememberSaveable { mutableStateOf<String?>(null) }
 
     val scroll = androidx.compose.foundation.lazy.rememberLazyListState()
     LazyColumn(Modifier.fillMaxSize().coverStatusBar(scroll), state = scroll, contentPadding = PaddingValues(bottom = 28.dp)) {
@@ -175,7 +180,7 @@ fun ActivityScreen(vm: MainViewModel, onSync: () -> Unit, onOpenInsights: () -> 
                     Text(Home.code, style = MaterialTheme.typography.titleMedium, color = Ink.muted, modifier = Modifier.padding(bottom = 6.dp, end = 6.dp))
                     Text(shownWhole(spent), style = MaterialTheme.typography.displayMedium.copy(fontSize = 40.sp), maxLines = 1, softWrap = false)
                     Text(
-                        (if (view == 1) "spent in ${month.format(monthFmt)}" else "spent, $times ${if (times == 1) "time" else "times"}") + if (filtered) ", filtered" else "",
+                        (if (view == 1) "$did in ${month.format(monthFmt)}" else "$did, $times ${if (times == 1) "time" else "times"}") + if (filtered) ", filtered" else "",
                         style = MaterialTheme.typography.labelLarge, color = Ink.muted, modifier = Modifier.padding(bottom = 8.dp, start = 8.dp), maxLines = 2,
                     )
                 }
@@ -202,13 +207,29 @@ fun ActivityScreen(vm: MainViewModel, onSync: () -> Unit, onOpenInsights: () -> 
                 style = MaterialTheme.typography.bodyMedium, color = Ink.muted, modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
             )
         }
-        shop?.let { s -> item(key = "shop") { ClearLine("${s.second} only. Show all") { vm.showEveryShop() } } }
+        // Everything that narrows the list is said here, each with its own way back.
+        if (view != 1 && period.isOther()) item(key = "period-note") { PeriodNote(period, vm) }
+        if (picked.isNotEmpty()) item(key = "cards-note") {
+            val name = picked.singleOrNull()?.let { if (it == CardFilter.TYPED) "Typed by you" else rows.cardNames[it] } ?: "${picked.size} cards"
+            ClearLine("$name only. Show all cards") { vm.selectCard(null) }
+        }
+        catFilter?.let { c -> item(key = "cat-note") { ClearLine("${rows.catNames[c] ?: "One category"} only. Show all") { vm.selectCategory(null) } } }
+        only?.let { f ->
+            val name = when (f) {
+                is ListFilter.Shop -> f.name
+                ListFilter.Spends -> "Purchases and refunds"
+                ListFilter.MoneyIn -> "Money in"
+                is ListFilter.Currency -> "Spends in ${f.code}"
+                ListFilter.NoCategory -> "No category yet"
+            }
+            item(key = "only") { ClearLine("$name only. Show all") { vm.clearListFilter() } }
+        }
         if (query.isNotBlank() && !searching) item(key = "query") { ClearLine("“$query” only. Show all") { vm.setSearch("") } }
         val account = cards.firstOrNull { it.cardKey == picked.singleOrNull() && it.cardType == CardTypes.ACCOUNT }
         if (account != null && view == 0) item(key = "account") { Box(Modifier.padding(horizontal = Gutter, vertical = 10.dp)) { AccountSummary(account, txns) } }
         when (view) {
             0 -> timeline(txns, out, period, today, rows, slot, { slot = it }, older, { older += 14 }) { vm.clearFilters(); searching = false }
-            1 -> calendar(month, { month = it }, monthTxns, out, today, day, { day = it }, rows)
+            1 -> calendar(month, { monthText = it.toString() }, monthTxns, out, today, day, { day = it }, rows)
             else -> places(txns, out, period, today, rows, byVisits, { byVisits = it }, openPlace, { openPlace = it }, older, { older += 14 }) { vm.clearFilters(); searching = false }
         }
         item(key = "auto") {
@@ -236,18 +257,6 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
             unfocusedContainerColor = Ink.surface, focusedContainerColor = Ink.surface, unfocusedBorderColor = Ink.border, focusedBorderColor = Ink.green,
         ),
     )
-}
-
-@Composable
-private fun ClearLine(text: String, onClick: () -> Unit) {
-    Row(
-        Modifier.padding(horizontal = Gutter, vertical = 6.dp).fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(50)).background(Ink.greenDim)
-            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(text, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-        Icon(Icons.Rounded.Close, null, Modifier.size(18.dp), tint = Ink.muted)
-    }
 }
 
 // ================================================================ timeline

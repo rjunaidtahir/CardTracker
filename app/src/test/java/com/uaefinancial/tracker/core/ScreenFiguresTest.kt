@@ -146,8 +146,8 @@ class ScreenFiguresTest {
     @Test fun `a tapped shop shows only that shop`() {
         val shop = t(today, 5_000, "Al Maya Market")
         assertEquals("AL MAYA MARKET", Merchants.of(listOf(shop), emptyList(), emptySet()).single().key)
-        assertTrue(ShopFilter.shows(shop, "AL MAYA MARKET")); assertTrue(ShopFilter.shows(shop, null))
-        assertFalse(ShopFilter.shows(t(today, 5_000, "Al Safeer Market"), "AL MAYA MARKET"))
+        assertTrue(ListFilter.Shop("AL MAYA MARKET", "Al Maya Market").shows(shop))
+        assertFalse(ListFilter.Shop("AL MAYA MARKET", "Al Maya Market").shows(t(today, 5_000, "Al Safeer Market")))
     }
 
     @Test fun `a card says paid only when that is known`() {

@@ -41,7 +41,7 @@ private val shortMonth = DateTimeFormatter.ofPattern("MMM", Locale.ENGLISH)
 /** 3.0 Insights: one period, seen seven ways. [startTab]: 0 Categories, 1 Days, 2 Months, 3 Merchants, 4 Cards, 5 Currency, 6 Recurring. */
 @Composable
 fun InsightsScreen(
-    vm: MainViewModel, startTab: Int, onBack: () -> Unit, onActivity: () -> Unit, onOpenCategory: (Long?) -> Unit, onOpenShop: (MerchantTotal) -> Unit,
+    vm: MainViewModel, startTab: Int, onBack: () -> Unit, onActivity: () -> Unit, onOpenCategory: (Long?) -> Unit, onOpenShop: (MerchantTotal) -> Unit, onOpenCurrency: (String) -> Unit,
     onOpenCard: (String) -> Unit, onRates: () -> Unit, onReport: () -> Unit,
 ) {
     val o by vm.overview.collectAsStateWithLifecycle()
@@ -55,6 +55,7 @@ fun InsightsScreen(
     SubPage("Insights", note, onBack, actions = { RoundButton(Icons.Outlined.IosShare, "Export report", onReport) }) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 12.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item(key = "period") { PeriodSelector(o.period, vm::selectPeriodKind, vm::shiftPeriod, vm::setCustomPeriod) }
+            if (o.period.isOther()) item(key = "period-note") { PeriodNote(o.period, vm) }
             item(key = "total") {
                 val prev = o.previous
                 val change = if (prev != null && o.previousMinor > 0) {
@@ -89,7 +90,7 @@ fun InsightsScreen(
                         5 -> {
                             if (o.byCurrency.isEmpty()) EmptyNote("No foreign spends", "Spending in other currencies shows here with its ${Home.code} amount.")
                             else {
-                                Stamps(o.byCurrency)
+                                Stamps(o.byCurrency, onOpenCurrency)
                                 Panel(Modifier.fillMaxWidth()) {
                                     o.byCurrency.forEach { c ->
                                         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {

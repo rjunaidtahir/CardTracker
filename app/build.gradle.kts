@@ -50,6 +50,8 @@ android {
     }
 
     buildTypes {
+        // Before "beta" below, which copies it.
+        debug { buildConfigField("boolean", "TEST_TOOLS", "true") }
         // Test build for sideloading next to the Play copy: own app id, own name, same fixed debug key.
         create("beta") {
             initWith(getByName("debug"))
@@ -57,8 +59,11 @@ android {
             versionNameSuffix = "-beta"
             signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += listOf("debug")
+            // As fast as the Play build: a debuggable app scrolls noticeably slower. The key and the app id stay the same.
+            isDebuggable = false
         }
         release {
+            buildConfigField("boolean", "TEST_TOOLS", "false")
             isMinifyEnabled = false
             signingConfigs.findByName("release")?.let { signingConfig = it }
         }
@@ -69,7 +74,7 @@ android {
     }
     buildFeatures {
         compose = true
-        // BuildConfig.DEBUG gates test-only tools (masked export) to debug and beta builds (2.8 spec 18.2).
+        // BuildConfig.TEST_TOOLS gates test-only tools (masked export) to debug and beta builds (2.8 spec 18.2).
         buildConfig = true
     }
     // Room's exported schemas, so database upgrade tests can start from the real older layout.

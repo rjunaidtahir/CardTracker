@@ -214,6 +214,43 @@ def screens():
     shot("demo-home")
     for i in range(1, 6):
         down(); shot(f"demo-home-{i}")
+    # ---- 3.0 second beta: tiles open what they count, Back returns, cards can be ticked and cleared, paid from Home
+    def swipe_hero(): adb("shell", "input", "swipe", "900", "900", "150", "900", "250"); time.sleep(1)
+    def at_home(): return bool(find("Choose cards", exact=True))
+    restart()
+    check(tap("Total spent", exact=True), "the total can be tapped"); shot("tap-total")
+    check(bool(find("Purchases and refunds only")), "the total opens its own spends")
+    back(); check(at_home() and bool(find("Total spent", exact=True)), "Back from the spends returns to Home")
+    tap("Activity", exact=True); check(not find("Purchases and refunds only"), "Back put the list back to everything")
+    back(); check(at_home(), "Back from Activity returns to Home, not out of the app")
+    swipe_hero(); swipe_hero()
+    check(tap("spends", exact=True), "the number of spends can be tapped"); check(bool(find("Purchases and refunds only")), "it opens those spends"); back()
+    check(bool(find("Your pace", exact=True)), "Back returns to the same tile"); swipe_hero()
+    check(tap("the day", exact=True), "the biggest spend can be tapped"); time.sleep(1); shot("tap-biggest")
+    check(bool(find("Delete", exact=True)), "it opens that transaction, already open"); back(); check(bool(find("Biggest spend", exact=True)), "Back returns from the transaction")
+    restart()
+    pills = [t for t, x, y, c, _ in nodes() if "·" in t and "\n" not in t]
+    check(tap("Choose cards", exact=True), "Home has a list of all cards"); time.sleep(1); shot("choose-cards")
+    names = [(t, x, y) for t, x, y, c, ck in nodes() if "·" in t][:2]
+    for _, x, y in names: adb("shell", "input", "tap", str(x), str(y)); time.sleep(0.6)
+    back(); time.sleep(0.5); shot("two-cards")
+    check(bool(find("Showing 2 cards only")), "Home says that two cards are shown")
+    check(tap("Showing 2 cards only") and not find("cards only"), "one tap clears the cards")
+    check(tap("Earlier", exact=True), "the period can be moved back"); shot("period-note")
+    check(bool(find("on every screen")), "Home says which period is shown")
+    tap("Cards", exact=True); time.sleep(1); check(bool(find("on every screen")), "Cards says which period is shown"); shot("period-note-cards")
+    tap("Activity", exact=True); time.sleep(1); check(bool(find("on every screen")), "Activity says which period is shown")
+    check(tap("Back to this month") and not find("on every screen"), "one tap goes back to this month")
+    restart()
+    if scroll_to("Total to pay"):
+        shot("to-pay")
+        ring = next(((x, y) for t, x, y, c, _ in nodes() if t in ("days", "day", "days late")), None)
+        if ring:
+            adb("shell", "input", "tap", str(ring[0]), str(ring[1])); time.sleep(1.2); shot("to-pay-sheet")
+            check(bool(find("Mark paid", exact=True)), "To pay opens a small sheet with Mark paid"); back()
+        else: check(False, "To pay shows its circles")
+    else: check(False, "Home has To pay")
+    restart()
     tap("Activity", exact=True); time.sleep(1.5); shot("demo-activity")
     for t in ["Calendar", "Places"]:
         check(tap(t, exact=True), f"Activity has {t}"); time.sleep(1); shot("demo-activity-" + t.lower())
@@ -228,6 +265,8 @@ def screens():
         shot("demo-card")
         for t in ["Statements", "Profile", "Look", "Manage"]:
             scroll_to(t, tries=1); tap(t, exact=True, wait=3); time.sleep(0.8); shot("demo-card-" + t.lower())
+        if scroll_to("This is the same card", tries=3):
+            tap("This is the same card"); time.sleep(1); shot("merge-list"); check(bool(find("Merge into which card")), "the merge list opens")
     else:
         check(False, "a card's details open")
     for page, tabs in [("Insights", ["Days", "Months", "Merchants"]), ("Plan", ["Budgets", "Fixed", "Recurring"]), ("Appearance", []), ("Currency and export", ["Rates", "Export"]),

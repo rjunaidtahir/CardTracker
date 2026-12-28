@@ -32,7 +32,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
@@ -57,12 +59,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.uaefinancial.tracker.core.ListFilter
 import com.uaefinancial.tracker.core.MerchantTotal
 import kotlinx.coroutines.launch
 
@@ -313,17 +317,26 @@ fun AppRoot(vm: MainViewModel, biometricAvailable: Boolean) {
     BackHandler(enabled = nav.canGoBack) { nav.back() }
     if (addingCard) AddCardDialog(onAdd = { b, l, t, n, f -> vm.addCard(b, l, t, n, f) }, onDismiss = { addingCard = false })
 
-    val route = nav.current
+    // Updated from an earlier version (or just set up): the look around is shown once.
+    LaunchedEffect(consent, nav.current) {
+        if (consent != com.uaefinancial.tracker.learn.Learning.ASKED && !vm.storiesSeen.value && nav.current == Route.Home(Tab.HOME)) {
+            vm.setStoriesSeen(true); nav.push(Route.Stories)
+        }
+    }
+
+    val entry = nav.top
+    val route = entry.route
     val versionName = remember {
         runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: ""
     }
 
     val onBack: () -> Unit = { nav.back() }
-    val toActivity: () -> Unit = { nav.selectTab(Tab.ACTIVITY) }
-    val openCategory: (Long?) -> Unit = { id -> vm.showOnlyCategory(id); toActivity() }
-    val openShop: (MerchantTotal) -> Unit = { shop -> vm.showOnlyShop(shop.key, shop.name); toActivity() }
+    // Something you tapped opens its own list in Activity; Back returns here and puts the filters back.
+    val openList: (() -> Unit) -> Unit = { change -> val undo = vm.changeFilters(change); nav.push(Route.Home(Tab.ACTIVITY), undo) }
+    val openCategory: (Long?) -> Unit = { id -> openList { vm.showOnlyCategory(id) } }
+    val openShop: (MerchantTotal) -> Unit = { shop -> openList { vm.showOnly(ListFilter.Shop(shop.key, shop.name)) } }
     val openStatement: (String?) -> Unit = { key -> vm.startStatementCheck(key); nav.push(Route.StatementCheck(key)) }
-    val openCardSpends: (String) -> Unit = { key -> vm.showOnlyCard(key); toActivity() }
+    val openCardSpends: (String) -> Unit = { key -> openList { vm.showOnlyCard(key) } }
 
     Box(Modifier.fillMaxSize().background(screenBrush)) {
     Scaffold(
@@ -332,19 +345,23 @@ fun AppRoot(vm: MainViewModel, biometricAvailable: Boolean) {
         bottomBar = { if (route != Route.Stories) BottomBar(current = (route as? Route.Home)?.tab, reviewCount = reviewTotal, onSelect = { nav.selectTab(it) }) },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        // Each route keeps its own scroll and tabs, and starts fresh when another one is opened.
-        androidx.compose.runtime.key(route) { Box(Modifier.padding(padding).consumeWindowInsets(padding).imePadding().fillMaxSize()) {
+        // Each screen keeps its own scroll and tabs while Back can still return to it.
+        val states = rememberSaveableStateHolder()
+        val known = remember { mutableSetOf<String>() }
+        val open = nav.stack.map { it.id }
+        LaunchedEffect(open) { (known - open.toSet()).forEach { states.removeState(it) }; known.clear(); known.addAll(open) }
+        states.SaveableStateProvider(entry.id) { Box(Modifier.padding(padding).consumeWindowInsets(padding).imePadding().fillMaxSize()) {
             when (route) {
                 is Route.Home -> when (route.tab) {
                     Tab.HOME -> HomeScreen(
                         vm, reviewCount = reviewTotal, onOpenReview = { nav.push(Route.Review) }, onSync = onSync, onAdd = { nav.selectTab(Tab.ADD) },
-                        onOpenActivity = toActivity, onOpenCategory = openCategory, onOpenShop = openShop,
+                        onOpenList = openList, onOpenTransaction = { nav.push(Route.Transaction(it)) },
                         onOpenCard = { nav.push(Route.CardDetail(it)) }, onOpenPlan = { nav.push(Route.Plan(it)) }, onOpenInsights = { nav.push(Route.Insights(it)) },
                     )
                     Tab.ACTIVITY -> ActivityScreen(vm, onSync = onSync, onOpenInsights = { nav.push(Route.Insights(0)) })
                     Tab.ADD -> AddScreen(vm, liveOn = liveOn, onSync = onSync, onStatement = { openStatement(null) }, onLiveToggle = onLiveToggle)
                     Tab.CARDS -> CardsWalletScreen(
-                        vm, onOpenCard = { key, tab -> nav.push(Route.CardDetail(key, tab)) }, onShowSpends = openCardSpends,
+                        vm, onOpenCard = { key, tab -> nav.push(Route.CardDetail(key, tab)) }, onShowSpends = openCardSpends, onOpenList = openList,
                         onImportStatement = { openStatement(null) }, onAddCard = { addingCard = true },
                     )
                     Tab.MORE -> MoreScreen(vm, reviewTotal, versionName) { r -> if (r is Route.StatementCheck) openStatement(r.cardKey) else nav.push(r) }
@@ -370,18 +387,23 @@ fun AppRoot(vm: MainViewModel, biometricAvailable: Boolean) {
                     markedPaid = summary?.due?.let { vm.isMarkedPaid(marks, it) } == true,
                     onMarkPaid = { paid -> summary?.due?.let { vm.markCardPaid(it, paid) } },
                     summary = summary,
-                    periodLabel = period.label(),
-                    homePeriod = period,
+                    periodLabel = period.pillName(),
+                    periodBar = {
+                        var picking by remember { mutableStateOf(false) }
+                        if (picking) PeriodSheet(period, vm) { picking = false }
+                        PeriodBar(period, onShift = vm::shiftPeriod, onPick = { picking = true }, gutter = 0.dp)
+                        if (period.isOther()) PeriodNote(period, vm, Modifier.padding(top = 6.dp))
+                    },
                     statements = statementList,
-                    onShowStatementPeriod = { a, b -> vm.showStatementPeriod(route.cardKey, a, b); nav.selectTab(Tab.ACTIVITY) },
-                    figuresFor = { p -> vm.cardFigures(route.cardKey, p) },
+                    onShowStatementPeriod = { a, b -> openList { vm.showStatementPeriod(route.cardKey, a, b) } },
+                    onShowSpends = { openList { vm.showCardSpends(route.cardKey) } },
                     onSetType = { vm.setCardType(route.cardKey, it) },
                     onToggleCounted = { vm.setCardCounted(route.cardKey, it) },
                     onShowTransactions = { openCardSpends(route.cardKey) },
                     onSaveProfile = { n, l, sd, dd, r -> vm.saveCardProfile(route.cardKey, n, l, sd, dd, r) },
                     onSetTheme = { vm.setCardTheme(route.cardKey, it) },
                     onCheckStatement = { vm.startStatementCheck(route.cardKey); nav.push(Route.StatementCheck(route.cardKey)) },
-                    onShowSinceStatement = { start -> vm.showSinceStatement(route.cardKey, start); nav.selectTab(Tab.ACTIVITY) },
+                    onShowSinceStatement = { start -> openList { vm.showSinceStatement(route.cardKey, start) } },
                     onSetFamily = { vm.setCardFamily(route.cardKey, it) },
                     onPickImage = {
                         pickingFor = route.cardKey
@@ -392,8 +414,22 @@ fun AppRoot(vm: MainViewModel, biometricAvailable: Boolean) {
                     onMerge = { to -> vm.mergeCard(route.cardKey, to) { nav.back() } },
                 ) }
                 }
+                is Route.Transaction -> SubPage("Transaction", null, onBack) {
+                    val found by remember(route.id) { vm.transaction(route.id) }.collectAsStateWithLifecycle(initialValue = null)
+                    val checks by vm.checkFlags.collectAsStateWithLifecycle()
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Gutter)) {
+                        found?.forEach { t ->
+                            TransactionRow(
+                                vm, t, counted = t.cardKey == null || t.cardKey !in excluded, categories = categories, catNames = categories.associate { it.id to it.name },
+                                cardNames = cards.associate { it.cardKey to CardArts.displayName(it) }, flags = checks[t.id].orEmpty(), startOpen = true,
+                            )
+                        }
+                        if (found?.isEmpty() == true) EmptyNote("No longer here", "This transaction was deleted or read again. Look for it in Activity.")
+                    }
+                }
                 is Route.Insights -> InsightsScreen(
-                    vm, route.tab, onBack, onActivity = toActivity, onOpenCategory = openCategory, onOpenShop = openShop,
+                    vm, route.tab, onBack, onActivity = { openList { vm.showOnly(ListFilter.Spends) } }, onOpenCategory = openCategory, onOpenShop = openShop,
+                    onOpenCurrency = { code -> openList { vm.showOnly(ListFilter.Currency(code)) } },
                     onOpenCard = { nav.push(Route.CardDetail(it)) }, onRates = { nav.push(Route.CurrencyExport(1)) }, onReport = { showReport = true },
                 )
                 is Route.Plan -> PlanScreen(vm, route.tab, onBack, onOpenCard = { nav.push(Route.CardDetail(it)) }, onCards = { nav.selectTab(Tab.CARDS) })

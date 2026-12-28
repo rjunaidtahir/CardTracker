@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -38,6 +39,7 @@ import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.Checkbox
@@ -46,10 +48,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,6 +69,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -72,13 +77,16 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.uaefinancial.tracker.core.BudgetStatus
+import com.uaefinancial.tracker.core.CardFilter
 import com.uaefinancial.tracker.core.CurrencyTotal
 import com.uaefinancial.tracker.core.HomeSection
 import com.uaefinancial.tracker.core.InsightTxn
+import com.uaefinancial.tracker.core.ListFilter
 import com.uaefinancial.tracker.core.MerchantTotal
 import com.uaefinancial.tracker.core.Period
 import com.uaefinancial.tracker.core.PeriodKind
@@ -109,9 +117,9 @@ fun HomeScreen(
     onOpenReview: () -> Unit,
     onSync: () -> Unit,
     onAdd: () -> Unit,
-    onOpenActivity: () -> Unit,
-    onOpenCategory: (Long?) -> Unit,
-    onOpenShop: (MerchantTotal) -> Unit,
+    /** Opens Activity after changing what it shows; Back puts the filters back. */
+    onOpenList: (change: () -> Unit) -> Unit,
+    onOpenTransaction: (Long) -> Unit,
     onOpenCard: (String) -> Unit,
     onOpenPlan: (Int) -> Unit,
     onOpenInsights: (Int) -> Unit,
@@ -135,6 +143,13 @@ fun HomeScreen(
     var pickingPeriod by remember { mutableStateOf(false) }
     if (arranging) ArrangeHomeSheet(sections, onChange = vm::setHomeSections, onDismiss = { arranging = false })
     if (pickingPeriod) PeriodSheet(period, vm, onDismiss = { pickingPeriod = false })
+    var pickingCards by remember { mutableStateOf(false) }
+    if (pickingCards) CardsSheet(vm) { pickingCards = false }
+    var paying by rememberSaveable { mutableStateOf<String?>(null) }
+    toPay.firstOrNull { it.id == paying }?.let { ToPaySheet(it, vm, onOpenCard, { onOpenPlan(2) }) { paying = null } }
+    val onOpenActivity = { onOpenList { vm.showOnly(null) } }
+    val onOpenShop: (MerchantTotal) -> Unit = { m -> onOpenList { vm.showOnly(ListFilter.Shop(m.key, m.name)) } }
+    val onOpenSpends: (Period?) -> Unit = { p -> onOpenList { vm.showOnly(ListFilter.Spends); if (p != null) vm.period.value = p } }
 
     val scroll = androidx.compose.foundation.lazy.rememberLazyListState()
     LazyColumn(Modifier.fillMaxSize().coverStatusBar(scroll), state = scroll, contentPadding = PaddingValues(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -157,7 +172,7 @@ fun HomeScreen(
                 if (reviewCount > 0) ReviewBanner(reviewCount, onOpenReview, Modifier.padding(start = Gutter, end = Gutter, top = 12.dp))
                 if (HomeSection.HERO in sections && (lastSyncAt != null || o.txnCount > 0)) {
                     Spacer(Modifier.height(12.dp))
-                    HeroCards(o, names)
+                    HeroCards(o, names, onOpenSpends, onOpenTransaction, onOpenShop, { onOpenList { vm.showOnly(ListFilter.MoneyIn) } }, { onOpenInsights(1) })
                 }
             }
         }
@@ -180,27 +195,21 @@ fun HomeScreen(
             }
         }
         item(key = "period") { PeriodBar(period, onShift = vm::shiftPeriod, onPick = { pickingPeriod = true }) }
-        item(key = "cards-filter") {
-            LazyRow(contentPadding = PaddingValues(horizontal = Gutter), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                item { Pill("All cards", picked.isEmpty(), onClick = { vm.selectCard(null) }) }
-                items(cards.filter { (it.countInSpending && !it.archived) || it.cardKey in picked }, key = { it.cardKey }) { c ->
-                    Pill(CardArts.displayName(c), c.cardKey in picked, onClick = { vm.toggleCard(c.cardKey) })
-                }
-            }
-        }
+        if (period.isOther()) item(key = "period-note") { PeriodNote(period, vm) }
+        item(key = "cards-filter") { CardPills(cards, picked, vm, onChoose = { pickingCards = true }) }
         sections.filter { it != HomeSection.HERO }.forEach { s ->
             // A section with nothing to say is left out rather than shown empty.
             val body: (@Composable ColumnScope.() -> Unit)? = when (s) {
-                HomeSection.CATEGORIES -> o.byCategory.takeIf { it.isNotEmpty() }?.let { l -> { ShopTiles(l, o.spentMinor, names, onOpenCategory) } }
+                HomeSection.CATEGORIES -> o.byCategory.takeIf { it.isNotEmpty() }?.let { l -> { ShopTiles(l, o.spentMinor, names) { id -> onOpenList { vm.showOnlyCategory(id) } } } }
                 HomeSection.MERCHANTS -> o.merchants.takeIf { it.isNotEmpty() }?.let { l -> { TopMerchants(l.take(5), o.spentMinor, period, onOpenShop) } }
-                HomeSection.TO_PAY -> toPay.takeIf { it.isNotEmpty() }?.let { l -> { ToPayRings(l) { onOpenPlan(0) } } }
-                HomeSection.CARDS -> o.byCard.takeIf { it.isNotEmpty() }?.let { _ -> { CardStack(o, cards, summaries, onOpenCard) } }
-                HomeSection.RECURRING -> o.recurring.takeIf { it.isNotEmpty() }?.let { l -> { l.take(3).forEach { Ticket(it) } } }
-                HomeSection.TREND -> o.timeline.takeIf { it.size > 1 && o.spentMinor > 0 }?.let { _ -> { TrendBars(o) } }
+                HomeSection.TO_PAY -> toPay.takeIf { it.isNotEmpty() }?.let { l -> { ToPayRings(l, { paying = it.id }) { onOpenPlan(0) } } }
+                HomeSection.CARDS -> o.byCard.takeIf { it.isNotEmpty() }?.let { _ -> { CardStack(o, cards, summaries, onOpenCard) { onOpenList { vm.showCardSpends(CardFilter.TYPED) } } } }
+                HomeSection.RECURRING -> o.recurring.takeIf { it.isNotEmpty() }?.let { l -> { l.take(3).forEach { r -> Ticket(r, onClick = { onOpenList { vm.showRecurring(r) } }) } } }
+                HomeSection.TREND -> o.timeline.takeIf { it.size > 1 && o.spentMinor > 0 }?.let { _ -> { TrendBars(o) { onOpenSpends(it) } } }
                 HomeSection.BUDGETS -> if (!o.loaded) null else ({ BudgetJars(budgets, names) { onOpenPlan(1) } })
-                HomeSection.LATEST -> o.latest.takeIf { it.isNotEmpty() }?.let { l -> { LatestList(l.take(6), onOpenActivity) } }
+                HomeSection.LATEST -> o.latest.takeIf { it.isNotEmpty() }?.let { l -> { LatestList(l.take(6), onOpenTransaction) } }
                 HomeSection.GOALS -> goals.takeIf { it.isNotEmpty() }?.let { l -> { GoalBars(l) { onOpenPlan(4) } } }
-                HomeSection.FOREIGN -> o.byCurrency.takeIf { it.isNotEmpty() }?.let { l -> { Stamps(l) } }
+                HomeSection.FOREIGN -> o.byCurrency.takeIf { it.isNotEmpty() }?.let { l -> { Stamps(l) { code -> onOpenList { vm.showOnly(ListFilter.Currency(code)) } } } }
                 HomeSection.HERO -> null
             }
             if (body != null) item(key = s.name) {
@@ -240,13 +249,14 @@ private fun ReviewBanner(n: Int, onClick: () -> Unit, modifier: Modifier) {
 
 /** ‹ December 2026 › with the name opening the period sheet. */
 @Composable
-fun PeriodBar(period: Period, onShift: (Int) -> Unit, onPick: () -> Unit, modifier: Modifier = Modifier) {
+fun PeriodBar(period: Period, onShift: (Int) -> Unit, onPick: () -> Unit, modifier: Modifier = Modifier, gutter: Dp = Gutter) {
     val forward = period.isBounded && period.end?.isBefore(LocalDate.now()) == true
-    Row(modifier.fillMaxWidth().padding(horizontal = Gutter), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(modifier.fillMaxWidth().padding(horizontal = gutter), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         RoundButton(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Earlier", { onShift(-1) }, enabled = period.isBounded)
         val shape = RoundedCornerShape(17.dp)
         Row(
-            Modifier.weight(1f).height(48.dp).raised(shape, 6.dp).clip(shape).background(Ink.surface).outlined(shape).clickable(role = Role.Button, onClick = onPick),
+            Modifier.weight(1f).height(48.dp).raised(shape, 6.dp).clip(shape).background(if (period.isOther()) Ink.greenDim else Ink.surface).outlined(shape)
+                .then(if (period.isOther()) Modifier.border(1.5.dp, Ink.green, shape) else Modifier).clickable(role = Role.Button, onClick = onPick),
             horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(period.label(), style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -256,20 +266,34 @@ fun PeriodBar(period: Period, onShift: (Int) -> Unit, onPick: () -> Unit, modifi
     }
 }
 
-/** Six cards to swipe: the total, against the period before, pace, biggest spend, most visited, money in. */
+/** Six cards to swipe: the total, against the period before, pace, biggest spend, most visited, money in. Each opens what it counts. */
 @Composable
-private fun HeroCards(o: OverviewState, names: Map<Long, String>) {
+private fun HeroCards(
+    o: OverviewState, names: Map<Long, String>,
+    /** The purchases and refunds of a period; null = the one shown. */
+    onSpends: (Period?) -> Unit,
+    onTransaction: (Long) -> Unit, onShop: (MerchantTotal) -> Unit, onMoneyIn: () -> Unit, onDays: () -> Unit,
+) {
     val pager = rememberPagerState { 6 }
     HorizontalPager(pager, contentPadding = PaddingValues(horizontal = Gutter), pageSpacing = 10.dp) { page ->
         val shape = RoundedCornerShape(30.dp)
         val c = listOf(Ink.green, Ink.violet, Ink.amber, Ink.red, CategoryStyle.color(o.merchants.firstOrNull()?.categoryId), Ink.violet)[page]
+        val big = o.biggest
+        val often = o.merchants.maxWithOrNull(compareBy<MerchantTotal> { it.count }.thenBy { it.amountMinor })
+        val spends = { onSpends(null) }
+        val open: (() -> Unit)? = when (page) {
+            2 -> onDays
+            3 -> big?.let { { onTransaction(it.id) } }
+            4 -> often?.let { { onShop(it) } }
+            5 -> onMoneyIn
+            else -> spends
+        }
         Column(
             Modifier.fillMaxWidth().height(262.dp).raised(shape, 12.dp).clip(shape).background(Ink.surface)
-                .background(Brush.linearGradient(listOf(c.copy(alpha = 0.20f), Color.Transparent, c.copy(alpha = 0.08f)))).outlined(shape),
+                .background(Brush.linearGradient(listOf(c.copy(alpha = 0.20f), Color.Transparent, c.copy(alpha = 0.08f)))).outlined(shape)
+                .clickable(enabled = open != null, role = Role.Button) { open?.invoke() },
         ) {
             if (page == 0) TotalCard(o, names) else Column(Modifier.fillMaxSize().padding(20.dp)) {
-                val big = o.biggest
-                val often = o.merchants.maxWithOrNull(compareBy<MerchantTotal> { it.count }.thenBy { it.amountMinor })
                 val has = o.previous != null && o.previousMinor > 0
                 when (page) {
                     1 -> {
@@ -280,25 +304,25 @@ private fun HeroCards(o: OverviewState, names: Map<Long, String>) {
                         )
                         if (has) {
                             val max = maxOf(o.spentMinor, o.previousMinor, 1L).toFloat()
-                            CompareBar("This period", o.spentMinor, o.spentMinor / max, Ink.hero)
-                            CompareBar(o.previous?.beforeName()?.replaceFirstChar { it.uppercase() } ?: "Before", o.previousMinor, o.previousMinor / max, Brush.linearGradient(listOf(Ink.green.copy(alpha = 0.45f), Ink.green.copy(alpha = 0.45f))))
+                            CompareBar("This period", o.spentMinor, o.spentMinor / max, Ink.hero, spends)
+                            CompareBar(o.previous?.beforeName()?.replaceFirstChar { it.uppercase() } ?: "Before", o.previousMinor, o.previousMinor / max, Brush.linearGradient(listOf(Ink.green.copy(alpha = 0.45f), Ink.green.copy(alpha = 0.45f)))) { onSpends(o.previous) }
                         }
                     }
                     2 -> {
                         FactCard("Your pace", shownWhole(o.avgPerDayMinor), "${Home.code} a day on average")
-                        FactPair("${o.txnCount}" to "spends", shownWhole(if (o.txnCount > 0) o.spentMinor / o.txnCount else 0) to "each on average")
+                        FactPair("${o.txnCount}" to "spends", shownWhole(if (o.txnCount > 0) o.spentMinor / o.txnCount else 0) to "each on average", spends, spends)
                     }
                     3 -> {
                         FactCard("Biggest spend", big?.amountAedMinor?.let { shownWhole(it) } ?: "—", big?.merchant ?: "No spends yet.")
-                        if (big != null) FactPair(big.date.format(shortDay) to "the day", "${percentOf(big.amountAedMinor ?: 0, o.spentMinor)}%" to "of the total")
+                        if (big != null) FactPair(big.date.format(shortDay) to "the day", "${percentOf(big.amountAedMinor ?: 0, o.spentMinor)}%" to "of the total", open, spends)
                     }
                     4 -> {
                         FactCard("Where you go most", often?.let { "${it.count}×" } ?: "—", often?.name ?: "No spends yet.")
-                        if (often != null && often.count > 0) FactPair(shownWhole(often.amountMinor) to "spent there", shownWhole(often.amountMinor / often.count) to "a visit")
+                        if (often != null && often.count > 0) FactPair(shownWhole(often.amountMinor) to "spent there", shownWhole(often.amountMinor / often.count) to "a visit", open, open)
                     }
                     else -> {
                         FactCard("Money in", shownWhole(o.moneyInMinor), "${Home.code} came into your accounts")
-                        FactPair(shownWhole(o.spentMinor) to "spent", (if (o.moneyInMinor > 0) "${percentOf(o.spentMinor, o.moneyInMinor)}%" else "—") to "of money in")
+                        FactPair(shownWhole(o.spentMinor) to "spent", (if (o.moneyInMinor > 0) "${percentOf(o.spentMinor, o.moneyInMinor)}%" else "—") to "of money in", spends, onMoneyIn)
                     }
                 }
             }
@@ -358,39 +382,88 @@ fun ChangeLine(o: OverviewState, modifier: Modifier = Modifier) {
 
 @Composable
 private fun FactCard(label: String, figure: String, note: String) {
-    Text(label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = Ink.muted)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = Ink.muted, modifier = Modifier.weight(1f))
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, Modifier.size(22.dp), tint = Ink.muted)
+    }
     Text(figure, style = MaterialTheme.typography.displayMedium.copy(fontSize = 42.sp), maxLines = 1, softWrap = false)
     Text(note, style = MaterialTheme.typography.bodyMedium, color = Ink.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
 }
 
 @Composable
-private fun ColumnScope.FactPair(a: Pair<String, String>, b: Pair<String, String>) {
+private fun ColumnScope.FactPair(a: Pair<String, String>, b: Pair<String, String>, onA: (() -> Unit)?, onB: (() -> Unit)?) {
     Spacer(Modifier.weight(1f))
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        listOf(a, b).forEach { (v, l) ->
-            Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(Ink.surface.copy(alpha = 0.75f)).padding(12.dp)) {
-                Text(v, style = MaterialTheme.typography.titleMedium, maxLines = 1)
-                Text(l, style = MaterialTheme.typography.bodySmall, color = Ink.muted, maxLines = 1)
+        listOf(a to onA, b to onB).forEach { (fact, go) ->
+            Row(
+                Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(Ink.surface.copy(alpha = 0.75f))
+                    .clickable(enabled = go != null, role = Role.Button) { go?.invoke() }.padding(start = 12.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(fact.first, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                    Text(fact.second, style = MaterialTheme.typography.bodySmall, color = Ink.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                if (go != null) Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, Modifier.size(18.dp), tint = Ink.muted)
             }
         }
     }
 }
 
 @Composable
-private fun CompareBar(name: String, minor: Long, fraction: Float, brush: Brush) {
-    Row(Modifier.padding(top = 10.dp)) {
-        Text(name, style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.weight(1f))
-        Text(shownWhole(minor), style = MaterialTheme.typography.labelLarge)
+private fun CompareBar(name: String, minor: Long, fraction: Float, brush: Brush, onClick: () -> Unit) {
+    Column(Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick).padding(top = 6.dp, bottom = 4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(name, style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.weight(1f))
+            Text(shownWhole(minor), style = MaterialTheme.typography.labelLarge)
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, Modifier.size(18.dp), tint = Ink.muted)
+        }
+        Meter(fraction, Modifier.padding(top = 4.dp), brush)
     }
-    Meter(fraction, Modifier.padding(top = 4.dp), brush)
 }
 
 // ================================================================ sections
+
+/** "All cards", then the cards you ticked (each with its own ×), then the rest. */
+@Composable
+private fun CardPills(cards: List<CardEntity>, picked: Set<String>, vm: MainViewModel, onChoose: () -> Unit) {
+    val row = rememberLazyListState()
+    // A ticked card moves next to "All cards"; the row follows it there.
+    LaunchedEffect(picked) { if (picked.isNotEmpty()) row.animateScrollToItem(0) }
+    val shown = cards.filter { it.countInSpending && !it.archived }
+    Column {
+        LazyRow(state = row, contentPadding = PaddingValues(horizontal = Gutter), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            item(key = "all") { Pill("All cards", picked.isEmpty(), onClick = { vm.selectCard(null) }) }
+            items(cards.filter { it.cardKey in picked }, key = { it.cardKey }) { c -> PickedPill(CardArts.displayName(c)) { vm.toggleCard(c.cardKey) } }
+            if (CardFilter.TYPED in picked) item(key = CardFilter.TYPED) { PickedPill("Typed by you") { vm.toggleCard(CardFilter.TYPED) } }
+            item(key = "choose") { Pill("Choose cards", false, onClick = onChoose, icon = Icons.Outlined.Tune) }
+            items(shown.filter { it.cardKey !in picked }, key = { it.cardKey }) { c -> Pill(CardArts.displayName(c), false, onClick = { vm.toggleCard(c.cardKey) }) }
+        }
+        if (picked.isNotEmpty()) ClearLine(
+            "Showing ${if (picked.size == 1) "1 card" else "${picked.size} cards"} only. Clear", Modifier.padding(top = 8.dp),
+        ) { vm.selectCard(null) }
+    }
+}
+
+@Composable
+private fun PickedPill(name: String, onRemove: () -> Unit) {
+    Row(
+        Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(50)).background(Ink.ink).clickable(role = Role.Button, onClickLabel = "Remove", onClick = onRemove).padding(start = 14.dp, end = 10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(name, style = MaterialTheme.typography.labelLarge, color = Ink.onInk, maxLines = 1)
+        Icon(Icons.Rounded.Close, null, Modifier.size(18.dp), tint = Ink.onInk)
+    }
+}
 
 /** Three shops in a row; the cart fills with the share of the money that went there. */
 @Composable
 private fun ShopTiles(cats: List<Pair<Long?, Long>>, total: Long, names: Map<Long, String>, onOpen: (Long?) -> Unit) {
     val top = cats.first().second.coerceAtLeast(1)
+    // Every tile has the same height, and grows with your text size: awning, badge, cart, two lines of name, amount.
+    val perSp = with(LocalDensity.current) { 1.sp.toDp() }
+    val badge = perSp * 20; val nameArea = perSp * 38; val amount = perSp * 30
+    val tile = 14.dp + 6.dp + badge + 54.dp + 4.dp + nameArea + amount + 12.dp
     cats.take(6).chunked(3).forEach { row ->
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             row.forEach { (id, v) ->
@@ -398,30 +471,32 @@ private fun ShopTiles(cats: List<Pair<Long?, Long>>, total: Long, names: Map<Lon
                 val name = names[id] ?: "Uncategorised"
                 val shape = RoundedCornerShape(18.dp)
                 Column(
-                    Modifier.weight(1f).clip(shape).background(Ink.tone(c)).clickable(role = Role.Button) { onOpen(id) }
+                    Modifier.weight(1f).height(tile).clip(shape).background(Ink.tone(c)).clickable(role = Role.Button) { onOpen(id) }
                         .semantics { contentDescription = "$name, ${shown(v)}, ${percentOf(v, total)}% of the total" },
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Box(Modifier.fillMaxWidth()) {
-                        Awning(c, Modifier.fillMaxWidth().height(14.dp))
+                    Awning(c, Modifier.fillMaxWidth().height(14.dp))
+                    Box(Modifier.fillMaxWidth().padding(top = 3.dp, bottom = 3.dp).height(badge)) {
                         if (v == top && cats.size > 1) Text(
                             "Biggest", style = MaterialTheme.typography.labelSmall, color = Ink.onInk,
-                            modifier = Modifier.align(Alignment.TopEnd).padding(top = 18.dp, end = 5.dp).clip(RoundedCornerShape(50)).background(Ink.ink).padding(horizontal = 7.dp, vertical = 2.dp),
+                            modifier = Modifier.align(Alignment.CenterEnd).padding(end = 5.dp).clip(RoundedCornerShape(50)).background(Ink.ink).padding(horizontal = 7.dp, vertical = 2.dp),
                         )
                     }
-                    Spacer(Modifier.height(22.dp))
                     Cart(v.toFloat() / top, c, Modifier.size(64.dp, 54.dp))
-                    Text(name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp))
-                    Text(
-                        shownWhole(v), style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center, maxLines = 1,
-                        modifier = Modifier.padding(start = 7.dp, end = 7.dp, bottom = 8.dp).fillMaxWidth().clip(RoundedCornerShape(50)).background(Ink.surface).padding(vertical = 4.dp),
-                    )
+                    Box(Modifier.padding(top = 4.dp).fillMaxWidth().height(nameArea).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
+                        Text(name, style = MaterialTheme.typography.labelLarge.copy(lineHeight = 17.sp), textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                    // The colour behind the amount shows its size against the largest one.
+                    Box(Modifier.padding(horizontal = 7.dp).fillMaxWidth().height(amount).clip(RoundedCornerShape(50)).background(Ink.surface), contentAlignment = Alignment.Center) {
+                        Box(Modifier.align(Alignment.CenterStart).fillMaxHeight().fillMaxWidth((v.toFloat() / top).coerceIn(0.06f, 1f)).background(c.copy(alpha = if (Ink.isLight) 0.42f else 0.5f)))
+                        Text(shownWhole(v), style = MaterialTheme.typography.titleSmall, maxLines = 1, softWrap = false)
+                    }
                 }
             }
             repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
         }
     }
-    Text("A fuller cart means more spending. Tap a shop for details.", style = MaterialTheme.typography.bodySmall, color = Ink.muted)
+    Text("A longer bar and a fuller cart mean more spending. Tap a shop for its spends.", style = MaterialTheme.typography.bodySmall, color = Ink.muted)
 }
 
 @Composable
@@ -496,14 +571,14 @@ fun MerchantRow(rank: Int, m: MerchantTotal, total: Long, fraction: Float, modif
 internal fun listColor(i: Int): Color = listOf(Ink.amber, Ink.green, Ink.violet, Ink.red)[i % 4]
 
 @Composable
-private fun ToPayRings(items: List<ToPay.Item>, onOpen: () -> Unit) {
+private fun ToPayRings(items: List<ToPay.Item>, onItem: (ToPay.Item) -> Unit, onOpen: () -> Unit) {
     val today = LocalDate.now()
     items.take(4).chunked(2).forEachIndexed { r, row ->
         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             row.forEachIndexed { i, it ->
                 val left = ToPay.daysLeft(it, today)
                 val c = if (left < 0) Ink.red else listColor(r * 2 + i)
-                Panel(Modifier.weight(1f).fillMaxHeight(), onClick = onOpen, padding = PaddingValues(14.dp)) {
+                Panel(Modifier.weight(1f).fillMaxHeight(), onClick = { onItem(it) }, padding = PaddingValues(14.dp)) {
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                         Box(Modifier.size(84.dp), contentAlignment = Alignment.Center) {
                             Ring(((30 - left).coerceIn(1, 30)) / 30f, c, Modifier.fillMaxSize(), 9.dp)
@@ -529,6 +604,47 @@ private fun ToPayRings(items: List<ToPay.Item>, onOpen: () -> Unit) {
     }
 }
 
+/** One payment without leaving Home: what is due, and Mark paid. */
+@Composable
+private fun ToPaySheet(item: ToPay.Item, vm: MainViewModel, onOpenCard: (String) -> Unit, onOpenFixed: () -> Unit, onDismiss: () -> Unit) {
+    val dues by vm.dues.collectAsStateWithLifecycle()
+    val fixed by vm.fixedPayments.collectAsStateWithLifecycle()
+    val left = ToPay.daysLeft(item, LocalDate.now())
+    val due = dues.firstOrNull { "card:" + it.card.cardKey == item.id }
+    val payment = fixed.firstOrNull { "fixed:" + it.id == item.id }
+    Sheet(item.name, onDismiss, note = if (due != null) "Card payment" else "Fixed payment") {
+        Text(item.original.takeIf { !Home.hidden } ?: shown(item.amountMinor), style = MaterialTheme.typography.displaySmall, maxLines = 1)
+        Text(
+            when { left < 0 -> "${-left} days late"; left == 0L -> "Due today"; left == 1L -> "Due tomorrow"; else -> "Due in $left days" },
+            style = MaterialTheme.typography.titleSmall, color = if (left < 0) Ink.red else Ink.amber,
+        )
+        Spacer(Modifier.height(10.dp))
+        val facts = buildList {
+            add("Due date" to item.due.format(longDay))
+            due?.let { d ->
+                val cur = d.statement.currency
+                add("Statement amount" to shown(d.statement.balanceMinor, cur))
+                d.statement.minimumDueMinor?.let { add("Minimum" to shown(it, cur)) }
+                add("Paid so far" to shown(d.status.paidMinor, cur))
+                d.missing?.let { add("Newer statement" to "Not received yet") }
+            }
+        }
+        facts.forEach { (l, v) ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 7.dp)) {
+                Text(l, style = MaterialTheme.typography.bodyMedium, color = Ink.muted, modifier = Modifier.weight(1f))
+                Text(v, style = MaterialTheme.typography.titleSmall)
+            }
+        }
+        Text(
+            if (payment != null) "Mark paid also adds this payment to your transactions."
+            else "Mark paid only takes it off this list. Nothing is paid from your bank, and no spend is added.",
+            style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(top = 6.dp),
+        )
+        HeroButton("Mark paid", { if (due != null) vm.markCardPaid(due, true) else if (payment != null) vm.markFixedPaid(payment); onDismiss() }, Modifier.fillMaxWidth().padding(top = 12.dp), enabled = due != null || payment != null)
+        SoftButton(if (due != null) "Open card" else "Open fixed payments", { onDismiss(); if (due != null) onOpenCard(due.card.cardKey) else onOpenFixed() }, Modifier.fillMaxWidth().padding(top = 8.dp))
+    }
+}
+
 /** A ring drawn clockwise from the top. */
 @Composable
 fun Ring(fraction: Float, color: Color, modifier: Modifier = Modifier, width: androidx.compose.ui.unit.Dp = 10.dp) {
@@ -545,7 +661,7 @@ fun Ring(fraction: Float, color: Color, modifier: Modifier = Modifier, width: an
 
 /** Cards laid over each other, the most used one first. */
 @Composable
-private fun CardStack(o: OverviewState, cards: List<CardEntity>, summaries: List<CardSummary>, onOpen: (String) -> Unit) {
+private fun CardStack(o: OverviewState, cards: List<CardEntity>, summaries: List<CardSummary>, onOpen: (String) -> Unit, onTyped: () -> Unit) {
     val list = o.byCard.take(6)
     // Negative spacing: each card covers the bottom of the one before it.
     Column(verticalArrangement = Arrangement.spacedBy((-22).dp)) {
@@ -559,7 +675,7 @@ private fun CardStack(o: OverviewState, cards: List<CardEntity>, summaries: List
             Row(
                 Modifier.fillMaxWidth().height(if (i == list.lastIndex) 76.dp else 92.dp).clip(shape)
                     .background(Brush.linearGradient(listOf(deep, lerp(deep, Color(0xFF141844), 0.75f))))
-                    .clickable(enabled = card != null, role = Role.Button) { onOpen(s.key) }.padding(horizontal = 18.dp, vertical = 14.dp),
+                    .clickable(role = Role.Button) { if (card != null) onOpen(s.key) else onTyped() }.padding(horizontal = 18.dp, vertical = 14.dp),
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(card?.let { CardArts.displayName(it) } ?: "Typed by you", style = MaterialTheme.typography.titleSmall, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -582,13 +698,13 @@ private fun CardStack(o: OverviewState, cards: List<CardEntity>, summaries: List
 
 /** A monthly payment as a torn ticket: what, and when next. */
 @Composable
-fun Ticket(r: RecurringPayment, modifier: Modifier = Modifier, title: String = r.merchant, note: String? = null, action: String? = null, onAction: () -> Unit = {}) {
+fun Ticket(r: RecurringPayment, modifier: Modifier = Modifier, title: String = r.merchant, note: String? = null, action: String? = null, onAction: () -> Unit = {}, onClick: (() -> Unit)? = null) {
     val c = CategoryStyle.color(r.categoryId)
     val deep = lerp(c, Color.Black, 0.35f)
     val shape = RoundedCornerShape(24.dp)
     val today = LocalDate.now()
     val left = ChronoUnit.DAYS.between(today, r.nextExpected)
-    Row(modifier.fillMaxWidth().height(IntrinsicSize.Min).raised(shape).clip(shape).background(Ink.surface).outlined(shape)) {
+    Row(modifier.fillMaxWidth().height(IntrinsicSize.Min).raised(shape).clip(shape).background(Ink.surface).outlined(shape).clickable(enabled = onClick != null, role = Role.Button) { onClick?.invoke() }) {
         Column(Modifier.weight(1f).fillMaxHeight().background(Brush.linearGradient(listOf(deep, lerp(deep, Color(0xFF141844), 0.7f)))).padding(16.dp)) {
             Text("Every month", style = MaterialTheme.typography.bodySmall, color = Color.White)
             Text(title, style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -613,9 +729,9 @@ fun Ticket(r: RecurringPayment, modifier: Modifier = Modifier, title: String = r
     }
 }
 
-/** Slim bars over the period; tap one to read it. */
+/** Slim bars over the period; tap one to read it, and the line under them to see its spends. */
 @Composable
-fun TrendBars(o: OverviewState) {
+fun TrendBars(o: OverviewState, onOpen: (Period) -> Unit) {
     val points = o.timeline
     var sel by remember(points) { mutableIntStateOf(points.lastIndex) }
     val max = points.maxOf { it.amountMinor }.coerceAtLeast(1)
@@ -640,7 +756,19 @@ fun TrendBars(o: OverviewState) {
                 com.uaefinancial.tracker.core.Bucket.WEEK -> "Week from ${p.start.format(shortDay)}"
                 com.uaefinancial.tracker.core.Bucket.MONTH -> p.start.format(monthFmt)
             }
-            Text("$label: ${shown(p.amountMinor)}", style = MaterialTheme.typography.labelLarge, color = Ink.muted, modifier = Modifier.padding(top = 6.dp))
+            val end = when (o.bucket) {
+                com.uaefinancial.tracker.core.Bucket.DAY -> p.start
+                com.uaefinancial.tracker.core.Bucket.WEEK -> p.start.plusDays(6)
+                com.uaefinancial.tracker.core.Bucket.MONTH -> p.start.withDayOfMonth(p.start.lengthOfMonth())
+            }.let { e -> o.period.end?.takeIf { it.isBefore(e) } ?: e }
+            Row(
+                Modifier.padding(top = 6.dp).fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button) { onOpen(Period.custom(p.start, end)) },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("$label: ${shown(p.amountMinor)}", style = MaterialTheme.typography.labelLarge, color = Ink.muted, modifier = Modifier.weight(1f))
+                Text("See spends", style = MaterialTheme.typography.labelLarge, color = Ink.green)
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, Modifier.size(18.dp), tint = Ink.green)
+            }
         }
     }
 }
@@ -685,12 +813,12 @@ private fun Jar(b: BudgetStatus, modifier: Modifier) {
 }
 
 @Composable
-private fun LatestList(list: List<InsightTxn>, onOpen: () -> Unit) {
-    Panel(Modifier.fillMaxWidth(), onClick = onOpen) {
+private fun LatestList(list: List<InsightTxn>, onOpen: (Long) -> Unit) {
+    Panel(Modifier.fillMaxWidth()) {
         list.groupBy { it.date }.forEach { (day, l) ->
             Text(day.format(shortDay), style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(top = 6.dp, bottom = 2.dp))
             l.forEach { t ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { onOpen(t.id) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(11.dp).clip(RoundedCornerShape(3.dp)).background(CategoryStyle.color(t.categoryId)))
                     Text(t.merchant, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f).padding(horizontal = 10.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text((if (t.type == TxnType.REFUND) "+" else "") + (t.amountAedMinor?.let { shownWhole(it) } ?: shown(t.amountMinor, t.currency)), style = MaterialTheme.typography.titleSmall)
@@ -715,13 +843,13 @@ private fun GoalBars(goals: List<GoalEntity>, onOpen: () -> Unit) {
 
 /** Foreign spends as passport stamps. */
 @Composable
-fun Stamps(list: List<CurrencyTotal>) {
+fun Stamps(list: List<CurrencyTotal>, onOpen: (String) -> Unit) {
     list.take(6).chunked(2).forEachIndexed { r, row ->
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
             row.forEachIndexed { i, t ->
                 val c = listColor(r * 2 + i + 1)
                 Box(
-                    Modifier.size(118.dp).rotate(if (i == 0) -7f else 6f).border(2.dp, c, CircleShape).padding(5.dp).border(1.dp, c, CircleShape),
+                    Modifier.size(118.dp).rotate(if (i == 0) -7f else 6f).clip(CircleShape).clickable(role = Role.Button) { onOpen(t.currency) }.border(2.dp, c, CircleShape).padding(5.dp).border(1.dp, c, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {

@@ -672,6 +672,9 @@ interface AppDao {
     )
     fun txns(from: Long, to: Long, cardKey: String?): Flow<List<TransactionEntity>>
 
+    @Query("SELECT * FROM transactions WHERE id = :id")
+    fun txnById(id: Long): Flow<List<TransactionEntity>>
+
     @Query("SELECT * FROM transactions WHERE timestamp >= :from AND timestamp < :to")
     fun txnsBetween(from: Long, to: Long): Flow<List<TransactionEntity>>
 

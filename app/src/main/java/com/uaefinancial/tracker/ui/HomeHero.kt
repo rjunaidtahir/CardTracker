@@ -1,6 +1,7 @@
 package com.uaefinancial.tracker.ui
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -10,7 +11,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -24,14 +29,25 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.unit.dp
 
+/** 0 to 1 the first time these figures are shown. Scrolled away and back they are simply there: drawing them again made scrolling jerk. */
+@Composable
+private fun drawnOnce(figures: Any, millis: Int): Animatable<Float, AnimationVector1D> {
+    var drawn by rememberSaveable { mutableIntStateOf(0) }
+    val key = figures.hashCode()
+    val progress = remember { Animatable(if (drawn == key) 1f else 0f) }
+    LaunchedEffect(key) {
+        if (drawn == key) return@LaunchedEffect
+        drawn = key
+        progress.snapTo(0f)
+        progress.animateTo(1f, tween(millis, easing = FastOutSlowInEasing))
+    }
+    return progress
+}
+
 /** Smooth filled curve edge to edge, drawn in on first show, with a dot on the latest value. */
 @Composable
 fun Sparkline(values: List<Long>, color: Color, modifier: Modifier = Modifier) {
-    val progress = remember { Animatable(0f) }
-    LaunchedEffect(values) {
-        progress.snapTo(0f)
-        progress.animateTo(1f, tween(900, easing = FastOutSlowInEasing))
-    }
+    val progress = drawnOnce(values, 900)
     Canvas(modifier) {
         if (values.size < 2) {
             drawLine(color.copy(alpha = 0.35f), Offset(0f, size.height * 0.75f), Offset(size.width, size.height * 0.75f), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
@@ -67,11 +83,7 @@ fun Sparkline(values: List<Long>, color: Color, modifier: Modifier = Modifier) {
 /** One rounded bar split into category-coloured segments. */
 @Composable
 fun SplitBar(parts: List<Pair<Long, Color>>, modifier: Modifier = Modifier) {
-    val progress = remember { Animatable(0f) }
-    LaunchedEffect(parts) {
-        progress.snapTo(0f)
-        progress.animateTo(1f, tween(800, easing = FastOutSlowInEasing))
-    }
+    val progress = drawnOnce(parts, 800)
     Canvas(modifier.fillMaxWidth().height(12.dp)) {
         val total = parts.sumOf { it.first }.coerceAtLeast(1L).toFloat()
         val gap = 2.dp.toPx()

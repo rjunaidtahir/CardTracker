@@ -177,11 +177,6 @@ object BillingDays {
     }
 }
 
-/** One tapped shop: only its own entries, never others that share a word with it. */
-object ShopFilter {
-    fun shows(txn: InsightTxn, key: String?): Boolean = key == null || txn.shopKey() == key
-}
-
 /** What a card may say about its last statement. */
 enum class DueWord { OPEN, MARKED_PAID, PAID, NOTHING_DUE, UNKNOWN;
     companion object {
