@@ -1,9 +1,15 @@
 package com.uaefinancial.tracker.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,16 +24,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.PagerState
-import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CreditCard
@@ -41,7 +42,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,20 +53,31 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.uaefinancial.tracker.core.BillingDays
+import com.uaefinancial.tracker.core.CardDeck
 import com.uaefinancial.tracker.core.DueState
 import com.uaefinancial.tracker.core.DueWord
 import com.uaefinancial.tracker.core.ListFilter
@@ -78,7 +92,7 @@ import java.util.Locale
 
 private val monthName = DateTimeFormatter.ofPattern("MMM", Locale.ENGLISH)
 
-/** 3.0 Cards: a wallet to flick through, the due dates, and the cards side by side. */
+/** 3.0 Cards: a stack of cards to flick up through (pull it down to see them all), the due dates, and the cards side by side. */
 @Composable
 fun CardsWalletScreen(
     vm: MainViewModel,
@@ -99,7 +113,10 @@ fun CardsWalletScreen(
 
     // Cards you count come first; each group keeps the order you arranged (the sort is stable).
     val wallet = summaries.sortedByDescending { it.card.countInSpending }
-    val pager = rememberPagerState { wallet.size.coerceAtLeast(1) }
+    var front by rememberSaveable { mutableStateOf<String?>(null) }
+    // Counts how often the stack was opened, so that the cards drop out of it each time and not while scrolling.
+    var opened by rememberSaveable { mutableIntStateOf(0) }
+    BackHandler(all && tab == 0 && !arranging) { all = false }
 
     val scroll = androidx.compose.foundation.lazy.rememberLazyListState()
     LazyColumn(Modifier.fillMaxSize().coverStatusBar(scroll), state = scroll, contentPadding = PaddingValues(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -137,8 +154,8 @@ fun CardsWalletScreen(
             )
         }
         when (tab) {
-            0 -> if (all) allCards(wallet, period.label(), { all = false }, { onOpenCard(it, 0) }) { key, on -> vm.setCardCounted(key, on) }
-            else item(key = "wallet") { Wallet(vm, wallet, pager, period.pillName(), { all = true }, onOpenCard, onShowSpends, onOpenList) }
+            0 -> if (all) allCards(wallet, period.label(), opened, { all = false }, { onOpenCard(it, 0) }) { key, on -> vm.setCardCounted(key, on) }
+            else item(key = "wallet") { Wallet(vm, wallet, front, { front = it }, period.pillName(), { opened++; all = true }, onOpenCard, onShowSpends, onOpenList) }
             1 -> item(key = "due") { DueDates(vm, summaries) { onOpenCard(it, 0) } }
             else -> item(key = "compare") { Compare(vm, summaries) { onOpenCard(it, 0) } }
         }
@@ -147,53 +164,48 @@ fun CardsWalletScreen(
 
 // ================================================================ wallet
 
-private fun LazyListScope.allCards(cards: List<CardSummary>, period: String, onStack: () -> Unit, onOpen: (String) -> Unit, onToggle: (String, Boolean) -> Unit) {
+private fun LazyListScope.allCards(cards: List<CardSummary>, period: String, opened: Int, onStack: () -> Unit, onOpen: (String) -> Unit, onToggle: (String, Boolean) -> Unit) {
     item(key = "stack") { SoftButton("Stack the cards", onStack, Modifier.fillMaxWidth().padding(horizontal = Gutter)) }
     val groups = listOf(
         "Credit and debit cards" to cards.filter { it.card.countInSpending && it.card.cardType != CardTypes.ACCOUNT },
         "Accounts" to cards.filter { it.card.countInSpending && it.card.cardType == CardTypes.ACCOUNT },
         "Not in totals" to cards.filter { !it.card.countInSpending },
     )
+    var before = 0
     groups.filter { it.second.isNotEmpty() }.forEach { (name, list) ->
+        val first = before
+        before += list.size
         item(key = "group-$name") { SectionTitle(name, Modifier.padding(horizontal = Gutter)) }
-        items(list, key = { it.card.cardKey }) { s ->
-            Box(Modifier.padding(horizontal = Gutter)) { CardTile(s, period, onClick = { onOpen(s.card.cardKey) }, onToggle = { onToggle(s.card.cardKey, it) }) }
+        itemsIndexed(list, key = { _, s -> s.card.cardKey }) { i, s ->
+            Box(Modifier.padding(horizontal = Gutter).dropIn(first + i, opened)) { CardTile(s, period, onClick = { onOpen(s.card.cardKey) }, onToggle = { onToggle(s.card.cardKey, it) }) }
         }
     }
 }
 
 @Composable
 private fun Wallet(
-    vm: MainViewModel, cards: List<CardSummary>, pager: PagerState, period: String, onAll: () -> Unit, onOpen: (String, Int) -> Unit, onSpends: (String) -> Unit, onOpenList: (change: () -> Unit) -> Unit,
+    vm: MainViewModel, cards: List<CardSummary>, front: String?, onFront: (String) -> Unit, period: String, onAll: () -> Unit, onOpen: (String, Int) -> Unit, onSpends: (String) -> Unit, onOpenList: (change: () -> Unit) -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
     val marks by vm.paidMarks.collectAsStateWithLifecycle()
-    val at = pager.currentPage.coerceIn(0, cards.lastIndex)
+    val at = CardDeck.front(cards.map { it.card.cardKey }, front)
+    // Raised by "Next card"; the stack answers it.
+    val next = remember { mutableIntStateOf(0) }
     val s = cards[at]
     val c = s.card
     var turned by remember(c.cardKey) { mutableStateOf(false) }
     val story by remember(c.cardKey) { vm.cardStory(c.cardKey) }.collectAsStateWithLifecycle(MainViewModel.CardStory())
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box {
-            // The cards behind peek out at the top.
-            listOf(2, 1).filter { cards.size > it }.forEach { k ->
-                val behind = CardArts.forCard(cards[(at + k) % cards.size].card)
-                Box(
-                    Modifier.padding(horizontal = Gutter + (12 * k).dp).padding(top = (22 - 11 * k).dp).fillMaxWidth().height(80.dp).clip(RoundedCornerShape(24.dp)).cardArt(behind).alpha(0.9f),
-                )
-            }
-            HorizontalPager(pager, Modifier.padding(top = if (cards.size > 1) 22.dp else 0.dp), contentPadding = PaddingValues(horizontal = Gutter), pageSpacing = 10.dp) { i ->
-                WalletCard(cards[i], turned && i == at) { if (i == at) turned = !turned else scope.launch { pager.animateScrollToPage(i) } }
-            }
-        }
-        if (cards.size > 1) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-            RoundButton(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Previous card", { scope.launch { pager.animateScrollToPage((at - 1 + cards.size) % cards.size) } })
-            PageDots(cards.size, at, Modifier.padding(horizontal = 18.dp))
-            RoundButton(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Next card", { scope.launch { pager.animateScrollToPage((at + 1) % cards.size) } })
-        }
+        Deck(cards, at, turned, next, onAll, { turned = !turned }, onFront)
         Column(Modifier.padding(horizontal = Gutter), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            SoftButton("See all cards", onAll)
-            Text(if (cards.size > 1) "Swipe to change card. Tap it to turn it over." else "Tap the card to turn it over.", style = MaterialTheme.typography.bodySmall, color = Ink.muted, textAlign = TextAlign.Center)
+            if (cards.size > 1) PageDots(cards.size, at)
+            Panel(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
+                SettingSwitchRow("Count in totals", if (c.countInSpending) "Included in totals and charts" else "Left out of totals and charts", c.countInSpending) { onFront(c.cardKey); vm.setCardCounted(c.cardKey, it) }
+            }
+            if (cards.size > 1) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SoftButton("Next card", { next.intValue++ }, Modifier.weight(1f))
+                SoftButton("See all cards", onAll, Modifier.weight(1f))
+            }
+            Text(if (cards.size > 1) "Swipe the card up for the next one, down to see them all. Tap it to turn it over." else "Tap the card to turn it over.", style = MaterialTheme.typography.bodySmall, color = Ink.muted, textAlign = TextAlign.Center)
 
             val limit = c.creditLimitMinor
             if (c.cardType == CardTypes.CREDIT && limit != null && limit > 0 && s.latestBalanceMinor != null) {
@@ -295,6 +307,95 @@ private fun RoundAction(icon: ImageVector, label: String, on: Boolean, modifier:
     }
 }
 
+/** The cards as one stack. Up sends the front card to the back, down opens the stack, a tap turns the card over. */
+@Composable
+private fun Deck(
+    cards: List<CardSummary>, at: Int, turned: Boolean, next: androidx.compose.runtime.IntState, onAll: () -> Unit, onTurn: () -> Unit, onFront: (String) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current.density
+    val pull = remember { Animatable(0f) }
+    var leaving by remember { mutableStateOf(false) }
+    val n = cards.size
+    val away = -(DECK_CARD + 20) * density
+    fun goOn() {
+        if (n < 2 || leaving) return
+        leaving = true
+        scope.launch {
+            try {
+                pull.animateTo(away, tween(220, easing = FastOutSlowInEasing))
+                onFront(cards[(at + 1) % n].card.cardKey)
+                pull.snapTo(0f)
+            } finally { leaving = false }
+        }
+    }
+    // Only a press after this stack was drawn counts, not one from before you left the page.
+    val seen = remember { next.intValue }
+    LaunchedEffect(next.intValue) { if (next.intValue != seen) goOn() }
+    val lip = if (n > 1) LIP * minOf(n - 1, 2) else 0
+    Box(
+        Modifier.padding(horizontal = Gutter).fillMaxWidth().height((DECK_CARD + lip).dp).draggable(
+            rememberDraggableState { d ->
+                // Down is heavier: the stack opens, the card itself goes nowhere.
+                if (!leaving) scope.launch { pull.snapTo(pull.value + if (pull.value + d > 0 || n < 2) d * 0.5f else d) }
+            },
+            Orientation.Vertical,
+            onDragStopped = { speed ->
+                if (!leaving) when (CardDeck.move(pull.value / density, speed / density, n)) {
+                    CardDeck.Move.NEXT -> goOn()
+                    CardDeck.Move.OPEN -> { onAll(); pull.snapTo(0f) }
+                    CardDeck.Move.STAY -> scope.launch { pull.animateTo(0f, tween(200)) }
+                }
+            },
+        ),
+    ) {
+        cards.forEachIndexed { i, s ->
+            val depth = CardDeck.depth(i, at, n)
+            if (CardDeck.drawn(depth, n)) key(s.card.cardKey) {
+                val d by animateFloatAsState(depth.coerceAtMost(3).toFloat(), tween(320, easing = FastOutSlowInEasing), label = "depth")
+                val isFront = depth == 0
+                Box(
+                    Modifier.zIndex((n - depth).toFloat()).padding(top = lip.dp).graphicsLayer {
+                        val p = if (isFront) pull.value else 0f
+                        val step = d.coerceAtMost(2f)
+                        transformOrigin = TransformOrigin(0.5f, 0f)
+                        scaleX = 1f - 0.06f * step; scaleY = scaleX
+                        translationY = p - LIP * density * step
+                        alpha = if (p < 0f) (1f - p / away).coerceIn(0f, 1f) else (3f - d).coerceIn(0f, 1f)
+                    }.then(if (isFront) Modifier else Modifier.clearAndSetSemantics { }),
+                ) { WalletCard(s, turned && isFront) { if (isFront) onTurn() else onFront(s.card.cardKey) } }
+            }
+        }
+    }
+}
+
+private const val DECK_CARD = 214
+/** How much of each card behind shows above the one in front, in dp. */
+private const val LIP = 14
+
+/** The cards come down out of the stack, one after the other, each time it is [opened]. */
+@Composable
+private fun Modifier.dropIn(index: Int, opened: Int): Modifier {
+    var done by rememberSaveable(opened) { mutableStateOf(false) }
+    val at = remember(opened) { Animatable(if (done) 1f else 0f) }
+    LaunchedEffect(opened) {
+        if (!done) { done = true; at.animateTo(1f, tween(420, delayMillis = 60 * index.coerceAtMost(5), easing = FastOutSlowInEasing)) }
+    }
+    return graphicsLayer {
+        alpha = at.value
+        translationY = -(1f - at.value) * 110.dp.toPx() * (index + 1).coerceAtMost(4)
+    }
+}
+
+/** A card left out of totals loses its colour. */
+private fun Modifier.greyed(on: Boolean): Modifier = if (!on) this else drawWithContent {
+    drawIntoCanvas { canvas ->
+        canvas.saveLayer(Rect(Offset.Zero, size), Paint().apply { colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.1f) }) })
+        drawContent()
+        canvas.restore()
+    }
+}
+
 /** One card in its own look; [turned] shows the back with its limit and days. */
 @Composable
 private fun WalletCard(s: CardSummary, turned: Boolean, onClick: () -> Unit) {
@@ -306,7 +407,7 @@ private fun WalletCard(s: CardSummary, turned: Boolean, onClick: () -> Unit) {
     val angle by animateFloatAsState(if (turned) 180f else 0f, tween(450), label = "turn")
     val shape = RoundedCornerShape(26.dp)
     Box(
-        Modifier.fillMaxWidth().height(214.dp).graphicsLayer { rotationY = angle; cameraDistance = 14f * density }.raised(shape, 14.dp).clip(shape)
+        Modifier.fillMaxWidth().height(DECK_CARD.dp).graphicsLayer { rotationX = angle; cameraDistance = 14f * density }.raised(shape, 14.dp).clip(shape).greyed(!c.countInSpending)
             .clickable(role = Role.Button, onClickLabel = if (turned) "Turn back" else "Turn over", onClick = onClick),
     ) {
         CardBackground(c, art, image)
@@ -328,7 +429,7 @@ private fun WalletCard(s: CardSummary, turned: Boolean, onClick: () -> Unit) {
                 }
                 NetworkMark(art.network, fg)
             }
-        } else Column(Modifier.fillMaxSize().graphicsLayer { rotationY = 180f }) {
+        } else Column(Modifier.fillMaxSize().graphicsLayer { rotationX = 180f }) {
             Box(Modifier.padding(top = 22.dp).fillMaxWidth().height(38.dp).background(Color.Black.copy(alpha = 0.72f)))
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val facts = if (c.cardType == CardTypes.ACCOUNT) listOf("Money in" to shownWhole(s.monthInMinor), "Money out" to shownWhole(s.monthOutMinor), "Type" to "Account")
