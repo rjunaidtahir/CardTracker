@@ -313,7 +313,6 @@ internal fun Deck(
             try {
                 animate(pull, away, animationSpec = tween(220, easing = FastOutSlowInEasing)) { v, _ -> pull = v }
                 onFront(cards[(at + 1) % n].card.cardKey)
-                android.util.Log.i("FilsDeck", "next done from=$at")
             } finally { pull = 0f; leaving = false }
         }
     }
@@ -338,9 +337,8 @@ internal fun Deck(
         Modifier.padding(horizontal = Gutter).fillMaxWidth().height(tall + lip.dp).draggable(
             rememberDraggableState { d -> if (!leaving) pull += d },
             Orientation.Vertical,
-            onDragStarted = { settling?.cancel(); android.util.Log.i("FilsDeck", "start at=$at n=$n leaving=$leaving") },
+            onDragStarted = { settling?.cancel() },
             onDragStopped = { speed ->
-                android.util.Log.i("FilsDeck", "stop pull=${(pull / density).toInt()} speed=${(speed / density).toInt()} at=$at n=$n leaving=$leaving")
                 if (!leaving) when (CardDeck.move(pull / density, speed / density, n)) {
                     CardDeck.Move.NEXT -> goOn()
                     CardDeck.Move.PREVIOUS -> goBack()

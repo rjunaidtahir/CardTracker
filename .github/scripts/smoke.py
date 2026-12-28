@@ -279,12 +279,10 @@ def screens():
     # The first card must be there before the first swipe: a slow start is not a failed swipe.
     a = next((c for c in (time.sleep(1) or front_card() for _ in range(15)) if c), "")
     check(bool(a), "Cards shows a card"); shot("cards-first")
-    adb("logcat", "-c"); seen = [a]
+    seen = [a]
     for dy in (-400, 300, -400, 300, -400): on_card(dy); seen.append(front_card()); len(seen) == 2 and shot("cards-next")
     b = seen[-1]
     check(bool(b) and a != b and seen == [a, b] * 3, f"swiping up brings the next card and down the one before, every time: {seen}")
-    log = [l.split("FilsDeck:")[-1].strip() for l in adb("logcat", "-d", "-s", "FilsDeck").splitlines() if "FilsDeck:" in l]
-    print("::notice title=Deck::" + " | ".join(log))
     check(tap("Next card", exact=True), "Cards has Next card"); time.sleep(1); check(front_card() != b, "Next card brings the next one")
     kept = front_card()
     sw = next(((x, y) for t, x, y, c, _ in nodes() if t in ("Include", "Exclude")), None)

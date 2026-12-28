@@ -21,6 +21,7 @@ class CardDeckTest {
     @Test fun up_is_next_and_down_is_the_one_before() {
         assertEquals(Move.NEXT, CardDeck.move(-90f, 0f, 3))
         assertEquals(Move.PREVIOUS, CardDeck.move(90f, 0f, 3))
+        assertEquals("a short pull is enough", Move.NEXT, CardDeck.move(-32f, 0f, 3))
         assertEquals("a small slip does nothing", Move.STAY, CardDeck.move(-20f, 100f, 3))
         assertEquals("a quick flick counts", Move.NEXT, CardDeck.move(-20f, -1500f, 3))
         assertEquals("pulled up, then flicked back", Move.STAY, CardDeck.move(-20f, 1500f, 3))

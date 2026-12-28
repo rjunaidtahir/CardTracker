@@ -22,7 +22,7 @@ object CardDeck {
     /** What letting go means, in dp: [pulled] is how far the finger went (up is negative), [speed] how fast per second. */
     fun move(pulled: Float, speed: Float, count: Int): Move {
         val flick = kotlin.math.abs(speed) > 700f && pulled * speed > 0
-        if (kotlin.math.abs(pulled) < 48f && !flick) return Move.STAY
+        if (kotlin.math.abs(pulled) < 28f && !flick) return Move.STAY
         return if (count < 2) Move.STAY else if (pulled > 0) Move.PREVIOUS else Move.NEXT
     }
 }
