@@ -516,7 +516,7 @@ internal fun CardFace(s: CardSummary, periodLabel: String, art: CardArt, onPictu
             if (c.cardType == CardTypes.ACCOUNT) {
                 val net = s.monthInMinor - s.monthOutMinor
                 Figure("Balance", "${Home.code} $left", Modifier.weight(1.15f), main, basis)
-                Figure("Difference", (if (net >= 0) "+" else "−") + shownWhole(kotlin.math.abs(net)), Modifier.weight(1f), main, periodLabel)
+                Figure("Difference", (if (net > 0) "+" else if (net < 0) "−" else "") + shownWhole(kotlin.math.abs(net)), Modifier.weight(1f), main, periodLabel)
             } else {
                 Figure(com.uaefinancial.tracker.core.CardWords.spentIn(periodLabel), "${Home.code} ${shownWhole(s.monthSpendAedMinor)}", Modifier.weight(1.15f), main, counts, taps.spent)
                 Figure("Available", left, Modifier.weight(1f), main, if (used == null) basis else null) {

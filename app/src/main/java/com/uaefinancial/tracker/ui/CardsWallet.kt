@@ -116,8 +116,8 @@ fun CardsWalletScreen(
     var pickingPeriod by remember { mutableStateOf(false) }
     if (pickingPeriod) PeriodSheet(period, vm) { pickingPeriod = false }
 
-    // Cards you count come first; each group keeps the order you arranged (the sort is stable).
-    val wallet = summaries.sortedByDescending { it.card.countInSpending }
+    // The stack holds the cards you count; "See all cards" has every one.
+    val wallet = summaries.filter { it.card.countInSpending }
     var front by rememberSaveable { mutableStateOf<String?>(null) }
     // Counts how often the stack was opened, so that the cards drop out of it each time and not while scrolling.
     var opened by rememberSaveable { mutableIntStateOf(0) }
@@ -158,8 +158,11 @@ fun CardsWalletScreen(
             )
         }
         when (tab) {
-            0 -> if (all) allCards(wallet, period.pillName(), marks, opened, { all = false }, { onOpenCard(it, 0) }) { key, on -> vm.setCardCounted(key, on) }
-            else item(key = "wallet") { Wallet(vm, wallet, front, { front = it }, period.pillName(), { opened++; all = true }, onOpenCard, onShowSpends, onOpenList) }
+            0 -> if (all) allCards(summaries, period.pillName(), marks, opened, { all = false }, { onOpenCard(it, 0) }) { key, on -> vm.setCardCounted(key, on) }
+            else if (wallet.isEmpty()) item(key = "none") {
+                EmptyNote("No cards are included", "Cards you leave out of totals are in the full list. Switch one on there to see it here.", Modifier.padding(horizontal = Gutter), "See all cards") { opened++; all = true }
+            }
+            else item(key = "wallet") { Wallet(vm, wallet, summaries.size - wallet.size, front, { front = it }, period.pillName(), { opened++; all = true }, onOpenCard, onShowSpends, onOpenList) }
             1 -> item(key = "due") { DueDates(vm, summaries) { onOpenCard(it, 0) } }
             else -> item(key = "compare") { Compare(vm, summaries) { onOpenCard(it, 0) } }
         }
@@ -189,7 +192,7 @@ private fun LazyListScope.allCards(cards: List<CardSummary>, period: String, mar
 
 @Composable
 private fun Wallet(
-    vm: MainViewModel, cards: List<CardSummary>, front: String?, onFront: (String) -> Unit, period: String, onAll: () -> Unit, onOpen: (String, Int) -> Unit, onSpends: (String) -> Unit, onOpenList: (change: () -> Unit) -> Unit,
+    vm: MainViewModel, cards: List<CardSummary>, /** Cards not in the stack. */ leftOut: Int, front: String?, onFront: (String) -> Unit, period: String, onAll: () -> Unit, onOpen: (String, Int) -> Unit, onSpends: (String) -> Unit, onOpenList: (change: () -> Unit) -> Unit,
 ) {
     val marks by vm.paidMarks.collectAsStateWithLifecycle()
     val at = CardDeck.front(cards.map { it.card.cardKey }, front)
@@ -204,7 +207,11 @@ private fun Wallet(
             val key = card.card.cardKey
             WalletCard(
                 card, turned && isFront, period, card.due != null && PaidMarks.has(marks, key, card.due.statement.dueDateEpochDay),
-                onToggle = { onFront(key); vm.setCardCounted(key, it) },
+                onToggle = { on ->
+                    // Left out, it goes from the stack: the next one takes its place.
+                    if (!on) CardDeck.after(cards.map { it.card.cardKey }, key)?.let(onFront)
+                    vm.setCardCounted(key, on)
+                },
                 taps = CardTaps(
                     spent = { onOpenList { vm.showCardSpends(key) } }, all = { onSpends(key) },
                     since = { start -> onOpenList { vm.showSinceStatement(key, start) } }, statement = { onOpen(key, 0) },
@@ -223,12 +230,13 @@ private fun Wallet(
                 RoundAction(Icons.Outlined.Palette, "Look", false, Modifier.weight(1f)) { onOpen(c.cardKey, 3) }
                 RoundAction(Icons.Outlined.CreditCard, "Details", false, Modifier.weight(1f)) { onOpen(c.cardKey, 0) }
             }
-            if (cards.size > 1) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SoftButton("Next card", { next.intValue++ }, Modifier.weight(1f))
+            if (cards.size + leftOut > 1) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (cards.size > 1) SoftButton("Next card", { next.intValue++ }, Modifier.weight(1f))
                 SoftButton("See all cards", onAll, Modifier.weight(1f))
             }
             Text(
-                if (cards.size > 1) "Swipe up or down to change card. Tap it to turn it over." else "Tap the card to turn it over.",
+                (if (cards.size > 1) "Swipe up or down to change card. Tap it to turn it over." else "Tap the card to turn it over.") +
+                    (if (leftOut == 0) "" else if (leftOut == 1) "\n1 card you left out is in See all cards." else "\n$leftOut cards you left out are in See all cards."),
                 style = MaterialTheme.typography.bodySmall, color = Ink.muted, textAlign = TextAlign.Center,
             )
             if (c.cardType == CardTypes.CREDIT && c.creditLimitMinor == null) Panel(Modifier.fillMaxWidth(), onClick = { onOpen(c.cardKey, 2) }) {

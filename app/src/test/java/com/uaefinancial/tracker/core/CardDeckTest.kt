@@ -26,6 +26,13 @@ class CardDeckTest {
         assertEquals("pulled up, then flicked back", Move.STAY, CardDeck.move(-20f, 1500f, 3))
     }
 
+    @Test fun a_card_left_out_makes_way_for_the_next_one() {
+        assertEquals("c", CardDeck.after(listOf("a", "b", "c"), "b"))
+        assertEquals("the last one makes way for the first", "a", CardDeck.after(listOf("a", "b", "c"), "c"))
+        assertEquals("the only one leaves nothing", null, CardDeck.after(listOf("a"), "a"))
+        assertEquals(null, CardDeck.after(listOf("a", "b"), "gone"))
+    }
+
     @Test fun one_card_has_no_other() {
         assertEquals(Move.STAY, CardDeck.move(-200f, 0f, 1))
         assertEquals(Move.STAY, CardDeck.move(200f, 0f, 1))

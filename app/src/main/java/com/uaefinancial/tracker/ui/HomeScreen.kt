@@ -63,6 +63,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
@@ -286,7 +288,15 @@ private fun HeroCards(
             else -> spends
         }
         Column(
-            Modifier.fillMaxWidth().height(262.dp).raised(shape, 12.dp).clip(shape).background(Ink.surface)
+            Modifier.fillMaxWidth().height(262.dp).graphicsLayer {
+                // Follows the finger: a card on its way in or out is a little smaller, tilted and paler, and never lets go of the edge next to the one in front.
+                val off = ((page - pager.currentPage) - pager.currentPageOffsetFraction).coerceIn(-1f, 1f)
+                val far = kotlin.math.abs(off)
+                transformOrigin = TransformOrigin(if (off > 0) 0f else 1f, 0.5f)
+                scaleX = 1f - 0.07f * far; scaleY = 1f - 0.10f * far
+                rotationY = -10f * off; cameraDistance = 16f * density
+                alpha = 1f - 0.35f * far
+            }.raised(shape, 12.dp).clip(shape).background(Ink.surface)
                 .background(Brush.linearGradient(listOf(c.copy(alpha = 0.20f), Color.Transparent, c.copy(alpha = 0.08f)))).outlined(shape)
                 .clickable(enabled = open != null, role = Role.Button) { open?.invoke() },
         ) {
@@ -428,17 +438,12 @@ private fun CardPills(cards: List<CardEntity>, picked: Set<String>, vm: MainView
     // A ticked card moves next to "All cards"; the row follows it there.
     LaunchedEffect(picked) { if (picked.isNotEmpty()) row.animateScrollToItem(0) }
     val shown = cards.filter { it.countInSpending && !it.archived }
-    Column {
-        LazyRow(state = row, contentPadding = PaddingValues(horizontal = Gutter), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            item(key = "all") { Pill("All cards", picked.isEmpty(), onClick = { vm.selectCard(null) }) }
-            items(cards.filter { it.cardKey in picked }, key = { it.cardKey }) { c -> PickedPill(CardArts.displayName(c)) { vm.toggleCard(c.cardKey) } }
-            if (CardFilter.TYPED in picked) item(key = CardFilter.TYPED) { PickedPill("Typed by you") { vm.toggleCard(CardFilter.TYPED) } }
-            item(key = "choose") { Pill("Choose cards", false, onClick = onChoose, icon = Icons.Outlined.Tune) }
-            items(shown.filter { it.cardKey !in picked }, key = { it.cardKey }) { c -> Pill(CardArts.displayName(c), false, onClick = { vm.toggleCard(c.cardKey) }) }
-        }
-        if (picked.isNotEmpty()) ClearLine(
-            "Showing ${if (picked.size == 1) "1 card" else "${picked.size} cards"} only. Clear", Modifier.padding(top = 8.dp),
-        ) { vm.selectCard(null) }
+    LazyRow(state = row, contentPadding = PaddingValues(horizontal = Gutter), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        item(key = "all") { Pill("All cards", picked.isEmpty(), onClick = { vm.selectCard(null) }) }
+        items(cards.filter { it.cardKey in picked }, key = { it.cardKey }) { c -> PickedPill(CardArts.displayName(c)) { vm.toggleCard(c.cardKey) } }
+        if (CardFilter.TYPED in picked) item(key = CardFilter.TYPED) { PickedPill("Typed by you") { vm.toggleCard(CardFilter.TYPED) } }
+        item(key = "choose") { Pill("Choose cards", false, onClick = onChoose, icon = Icons.Outlined.Tune) }
+        items(shown.filter { it.cardKey !in picked }, key = { it.cardKey }) { c -> Pill(CardArts.displayName(c), false, onClick = { vm.toggleCard(c.cardKey) }) }
     }
 }
 

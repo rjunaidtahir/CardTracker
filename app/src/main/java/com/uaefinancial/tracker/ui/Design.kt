@@ -344,8 +344,11 @@ fun DateBlock(day: String, month: String, modifier: Modifier = Modifier, dark: B
 @Composable
 fun PageDots(count: Int, selected: Int, modifier: Modifier = Modifier, center: Boolean = false) {
     Row(modifier, horizontalArrangement = if (center) Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally) else Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Twelve dots at most; with more pages they share the dots, so one is always lit.
+        val lit = if (count > 12) selected * 12 / count else selected
         repeat(count.coerceAtMost(12)) { i ->
-            Box(Modifier.size(width = if (i == selected) 22.dp else 7.dp, height = 7.dp).clip(CircleShape).background(if (i == selected) Ink.green else Ink.green.copy(alpha = 0.28f)))
+            val wide = androidx.compose.animation.core.animateDpAsState(if (i == lit) 22.dp else 7.dp, label = "dot").value
+            Box(Modifier.size(width = wide, height = 7.dp).clip(CircleShape).background(if (i == lit) Ink.green else Ink.green.copy(alpha = 0.28f)))
         }
     }
 }
