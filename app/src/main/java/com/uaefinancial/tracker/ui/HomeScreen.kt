@@ -63,11 +63,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -456,11 +453,11 @@ private fun PickedPill(name: String, onRemove: () -> Unit) {
     }
 }
 
-/** Three shops in a row; the cart fills with the share of the money that went there. */
+/** Three shops in a row, each with its category's picture; the bar behind the amount shows its size against the largest. */
 @Composable
 private fun ShopTiles(cats: List<Pair<Long?, Long>>, total: Long, names: Map<Long, String>, onOpen: (Long?) -> Unit) {
     val top = cats.first().second.coerceAtLeast(1)
-    // Every tile has the same height, and grows with your text size: awning, badge, cart, two lines of name, amount.
+    // Every tile has the same height, and grows with your text size: awning, badge, picture, two lines of name, amount.
     val perSp = with(LocalDensity.current) { 1.sp.toDp() }
     val badge = perSp * 20; val nameArea = perSp * 38; val amount = perSp * 30
     val tile = 14.dp + 6.dp + badge + 54.dp + 4.dp + nameArea + amount + 12.dp
@@ -482,7 +479,10 @@ private fun ShopTiles(cats: List<Pair<Long?, Long>>, total: Long, names: Map<Lon
                             modifier = Modifier.align(Alignment.CenterEnd).padding(end = 5.dp).clip(RoundedCornerShape(50)).background(Ink.ink).padding(horizontal = 7.dp, vertical = 2.dp),
                         )
                     }
-                    Cart(v.toFloat() / top, c, Modifier.size(64.dp, 54.dp))
+                    // The same picture the category has everywhere else in the app.
+                    Box(Modifier.size(54.dp).clip(CircleShape).background(Ink.surface), contentAlignment = Alignment.Center) {
+                        Icon(CategoryStyle.icon(id), null, Modifier.size(32.dp), tint = c)
+                    }
                     Box(Modifier.padding(top = 4.dp).fillMaxWidth().height(nameArea).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
                         Text(name, style = MaterialTheme.typography.labelLarge.copy(lineHeight = 17.sp), textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
@@ -496,7 +496,7 @@ private fun ShopTiles(cats: List<Pair<Long?, Long>>, total: Long, names: Map<Lon
             repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
         }
     }
-    Text("A longer bar and a fuller cart mean more spending. Tap a shop for its spends.", style = MaterialTheme.typography.bodySmall, color = Ink.muted)
+    Text("A longer bar means more spending. Tap a shop for its spends.", style = MaterialTheme.typography.bodySmall, color = Ink.muted)
 }
 
 @Composable
@@ -508,25 +508,6 @@ private fun Awning(color: Color, modifier: Modifier) = Canvas(modifier) {
         val r = androidx.compose.ui.geometry.CornerRadius(w * 0.35f)
         drawRect(c, Offset(i * w, 0f), Size(w + 0.5f, size.height * 0.6f))
         drawRoundRect(c, Offset(i * w, 0f), Size(w, size.height), r)
-    }
-}
-
-@Composable
-private fun Cart(fraction: Float, color: Color, modifier: Modifier) {
-    val fill by animateFloatAsState(fraction.coerceIn(0.06f, 1f), tween(700), label = "cart")
-    val line = Ink.text
-    val inside = Ink.surface
-    Canvas(modifier) {
-        val s = 3.dp.toPx()
-        val l = size.width * 0.22f; val r = size.width * 0.96f
-        val t = size.height * 0.16f; val b = size.height * 0.66f
-        val basket = Path().apply { moveTo(l, t); lineTo(r, t); lineTo(r - size.width * 0.1f, b); lineTo(l + size.width * 0.1f, b); close() }
-        drawPath(basket, inside)
-        clipPath(basket) { drawRect(color, Offset(l, b - (b - t) * fill), Size(r - l, (b - t) * fill)) }
-        drawPath(basket, line, style = Stroke(s, join = StrokeJoin.Round))
-        drawLine(line, Offset(0f, 2.dp.toPx()), Offset(l * 0.75f, 2.dp.toPx()), s, StrokeCap.Round)
-        drawLine(line, Offset(l * 0.75f, 2.dp.toPx()), Offset(l, t), s, StrokeCap.Round)
-        listOf(0.42f, 0.74f).forEach { drawCircle(line, 4.dp.toPx(), Offset(size.width * it, size.height * 0.88f)) }
     }
 }
 
