@@ -18,17 +18,17 @@ class CardDeckTest {
         assertEquals(0, CardDeck.front(listOf("b", "c"), null))
     }
 
-    @Test fun up_is_next_and_down_opens_all() {
+    @Test fun up_is_next_and_down_is_the_one_before() {
         assertEquals(Move.NEXT, CardDeck.move(-90f, 0f, 3))
-        assertEquals(Move.OPEN, CardDeck.move(90f, 0f, 3))
+        assertEquals(Move.PREVIOUS, CardDeck.move(90f, 0f, 3))
         assertEquals("a small slip does nothing", Move.STAY, CardDeck.move(-20f, 100f, 3))
         assertEquals("a quick flick counts", Move.NEXT, CardDeck.move(-20f, -1500f, 3))
         assertEquals("pulled up, then flicked back", Move.STAY, CardDeck.move(-20f, 1500f, 3))
     }
 
-    @Test fun one_card_has_no_next() {
+    @Test fun one_card_has_no_other() {
         assertEquals(Move.STAY, CardDeck.move(-200f, 0f, 1))
-        assertEquals(Move.OPEN, CardDeck.move(200f, 0f, 1))
+        assertEquals(Move.STAY, CardDeck.move(200f, 0f, 1))
     }
 
     @Test fun only_the_nearest_cards_are_drawn() {

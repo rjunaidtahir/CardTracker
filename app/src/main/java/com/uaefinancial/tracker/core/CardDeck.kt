@@ -1,8 +1,8 @@
 package com.uaefinancial.tracker.core
 
-/** The stack of cards on the Cards screen: swipe up for the next card, down to open them all. */
+/** The stack of cards on the Cards screen: swipe up for the next card, down for the one before. */
 object CardDeck {
-    enum class Move { NEXT, OPEN, STAY }
+    enum class Move { NEXT, PREVIOUS, STAY }
 
     /** 0 = the card in front, 1 = the one behind it… */
     fun depth(index: Int, front: Int, count: Int): Int = if (count <= 0) 0 else ((index - front) % count + count) % count
@@ -17,6 +17,6 @@ object CardDeck {
     fun move(pulled: Float, speed: Float, count: Int): Move {
         val flick = kotlin.math.abs(speed) > 700f && pulled * speed > 0
         if (kotlin.math.abs(pulled) < 48f && !flick) return Move.STAY
-        return if (pulled > 0) Move.OPEN else if (count > 1) Move.NEXT else Move.STAY
+        return if (count < 2) Move.STAY else if (pulled > 0) Move.PREVIOUS else Move.NEXT
     }
 }

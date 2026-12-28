@@ -95,7 +95,7 @@ import java.util.Locale
 
 private val monthName = DateTimeFormatter.ofPattern("MMM", Locale.ENGLISH)
 
-/** 3.0 Cards: a stack of cards to flick up through (pull it down to see them all), the due dates, and the cards side by side. */
+/** 3.0 Cards: a stack of cards to flick through up and down, the due dates, and the cards side by side. */
 @Composable
 fun CardsWalletScreen(
     vm: MainViewModel,
@@ -198,7 +198,7 @@ private fun Wallet(
     var turned by remember(c.cardKey) { mutableStateOf(false) }
     val story by remember(c.cardKey) { vm.cardStory(c.cardKey) }.collectAsStateWithLifecycle(MainViewModel.CardStory())
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Deck(cards, at, turned, next, onAll, { turned = !turned }, onFront)
+        Deck(cards, at, turned, next, { turned = !turned }, onFront)
         Column(Modifier.padding(horizontal = Gutter), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             if (cards.size > 1) PageDots(cards.size, at)
             Panel(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
@@ -208,7 +208,7 @@ private fun Wallet(
                 SoftButton("Next card", { next.intValue++ }, Modifier.weight(1f))
                 SoftButton("See all cards", onAll, Modifier.weight(1f))
             }
-            Text(if (cards.size > 1) "Swipe the card up for the next one, down to see them all. Tap it to turn it over." else "Tap the card to turn it over.", style = MaterialTheme.typography.bodySmall, color = Ink.muted, textAlign = TextAlign.Center)
+            Text(if (cards.size > 1) "Swipe the card up or down to change it. Tap it to turn it over." else "Tap the card to turn it over.", style = MaterialTheme.typography.bodySmall, color = Ink.muted, textAlign = TextAlign.Center)
 
             val limit = c.creditLimitMinor
             if (c.cardType == CardTypes.CREDIT && limit != null && limit > 0 && s.latestBalanceMinor != null) {
@@ -310,10 +310,10 @@ private fun RoundAction(icon: ImageVector, label: String, on: Boolean, modifier:
     }
 }
 
-/** The cards as one stack. Up sends the front card to the back, down opens the stack, a tap turns the card over. */
+/** The cards as one stack. Up sends the front card to the back, down brings the last one back to the front, a tap turns the card over. */
 @Composable
 private fun Deck(
-    cards: List<CardSummary>, at: Int, turned: Boolean, next: androidx.compose.runtime.IntState, onAll: () -> Unit, onTurn: () -> Unit, onFront: (String) -> Unit,
+    cards: List<CardSummary>, at: Int, turned: Boolean, next: androidx.compose.runtime.IntState, onTurn: () -> Unit, onFront: (String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current.density
@@ -334,6 +334,19 @@ private fun Deck(
             } finally { pull = 0f; leaving = false }
         }
     }
+    /** The card before comes back down onto the stack. */
+    fun goBack() {
+        if (n < 2 || leaving) return
+        leaving = true
+        settling?.cancel()
+        scope.launch {
+            try {
+                onFront(cards[(at - 1 + n) % n].card.cardKey)
+                pull = away
+                animate(away, 0f, animationSpec = tween(260, easing = FastOutSlowInEasing)) { v, _ -> pull = v }
+            } finally { pull = 0f; leaving = false }
+        }
+    }
     // Only a press after this stack was drawn counts, not one from before you left the page.
     val seen = remember { next.intValue }
     LaunchedEffect(next.intValue) { if (next.intValue != seen) goOn() }
@@ -346,7 +359,7 @@ private fun Deck(
             onDragStopped = { speed ->
                 if (!leaving) when (CardDeck.move(pull / density, speed / density, n)) {
                     CardDeck.Move.NEXT -> goOn()
-                    CardDeck.Move.OPEN -> { onAll(); pull = 0f }
+                    CardDeck.Move.PREVIOUS -> goBack()
                     CardDeck.Move.STAY -> settling = scope.launch { animate(pull, 0f, animationSpec = tween(200)) { v, _ -> pull = v } }
                 }
             },
@@ -359,7 +372,7 @@ private fun Deck(
                 val isFront = depth == 0
                 Box(
                     Modifier.zIndex((n - depth).toFloat()).padding(top = lip.dp).graphicsLayer {
-                        // Down is heavier: the stack opens, the card itself goes nowhere.
+                        // Down is heavier: it is the card before that comes, this one only gives a little.
                         val p = if (!isFront) 0f else if (pull > 0f || n < 2) pull * 0.4f else pull
                         val step = d.coerceAtMost(2f)
                         transformOrigin = TransformOrigin(0.5f, 0f)
