@@ -263,9 +263,13 @@ def screens():
     def on_card(dy):
         at = next(((x, y + 200) for t, x, y, c, _ in nodes() if re.match(r"\S+ ·\d{4}$", t)), (400, 900))
         adb("shell", "input", "swipe", "540", str(at[1]), "540", str(at[1] + dy), "250"); time.sleep(1.2)
-    a = front_card(); on_card(-400); b = front_card(); shot("cards-next")
-    check(bool(a) and bool(b) and a != b, "swiping a card up brings the next one")
-    on_card(300); check(front_card() == a, "swiping down brings the card before back"); on_card(-400)
+    # The first card must be there before the first swipe: a slow start is not a failed swipe.
+    a = next((c for c in (time.sleep(1) or front_card() for _ in range(15)) if c), "")
+    check(bool(a), "Cards shows a card"); shot("cards-first")
+    seen = [a]
+    for dy in (-400, 300, -400, 300, -400): on_card(dy); seen.append(front_card()); len(seen) == 2 and shot("cards-next")
+    b = seen[-1]
+    check(bool(b) and a != b and seen == [a, b] * 3, f"swiping up brings the next card and down the one before, every time: {seen}")
     check(tap("Next card", exact=True), "Cards has Next card"); time.sleep(1); check(front_card() != b, "Next card brings the next one")
     kept = front_card()
     sw = next(((x, y) for t, x, y, c, _ in nodes() if t in ("Include", "Exclude")), None)
