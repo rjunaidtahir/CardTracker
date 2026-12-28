@@ -1,15 +1,15 @@
 {
-  "lastTimestamp": "2026-12-28T10:17:30",
+  "lastTimestamp": "2026-12-28T20:24:08",
   "lastRun": {
-    "timestamp": "2026-12-28T07:23:00Z",
+    "timestamp": "2026-12-28T19:23:00Z",
     "packVersion": 97,
     "newRules": 0,
     "newIgnores": 0,
     "newWords": 0,
     "sendMore": 0,
     "askGatedEntries": 0,
-    "categoryWords": 2,
-    "commit": "a523847",
-    "note": "Loop run 28 Dec 11-23: pack v97, 2 category words. 623 new rows. ask/askGated stay until 136."
+    "categoryWords": 0,
+    "commit": "1bb507d",
+    "note": "Loop run 28 Dec 23-23: nothing published (pack v97 stays). 201 new rows. ask/askGated stay until 136."
   }
 }
