@@ -103,6 +103,10 @@ object ReadingGuard {
         return parts.isNotEmpty() && parts.all { it == "date and time" || it == "merchant" }
     }
 
+    /** The new reading names no card or account where the one you have does: said in words on the Needs review card. */
+    fun losesAccount(before: List<Line>, after: List<Line>): Boolean =
+        after.isNotEmpty() && before.any { it.last4.isNotBlank() } && after.all { it.last4.isBlank() }
+
     /** A short human description for the Needs review card. */
     fun describe(lines: List<Line>): String =
         if (lines.isEmpty()) "no transaction"

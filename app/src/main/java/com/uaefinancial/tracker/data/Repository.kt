@@ -67,6 +67,9 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
     /** 2.9.1: messages that had a row before the current re-read started. */
     @Volatile private var reparseHadRow: Set<Long> = emptySet()
 
+    /** The entry each message had before the current re-read: a message that names no account keeps the one its entry is on. */
+    @Volatile private var reparseRow: Map<Long, TransactionEntity> = emptyMap()
+
     /**
      * 2.9.1: messages that were set to "waiting", "merged" or "Which account?" in the current re-read pass. A re-read rebuilds in time
      * order, so states left from an earlier pass are not used to pair anything ([stateOf]).
@@ -516,6 +519,7 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
             val oldCards = dao.allCards()
             // 2.9.1: a message that already has a row keeps the old filing rules (a re-read never removes a row to ask a question).
             reparseHadRow = oldTxns.keys.toSet()
+            reparseRow = oldTxns.filterValues { it.size == 1 }.mapValues { it.value.single() }
             // Rebuild every SMS-based row from scratch, in time order, so two-SMS transfers pair up cleanly.
             // (Typed entries are untouched; card settings are kept.)
             dao.deleteAllSmsTxns()
@@ -544,7 +548,7 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
         } catch (e: GuardRollback) {
             if (!cardSteps) throw e
             cardSteps = false
-        } } } finally { reparsing = false; readMeta.clear(); reparseHadRow = emptySet() }
+        } } } finally { reparsing = false; readMeta.clear(); reparseHadRow = emptySet(); reparseRow = emptyMap() }
         lastReadingChanged += readingChangedPass
         // 2.9.1: reports of what the guard did go out only once the re-read is saved (a rolled-back pass reports nothing).
         for (g in guardOut) runCatching {
@@ -719,7 +723,7 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
             SmsReadingEntity(
                 smsId = first, engineVersion = SmsParser.ENGINE_VERSION, createdAt = now,
                 keptSummary = ReadingGuard.describe(before),
-                newSummary = ReadingGuard.describe(after) + ReadingGuard.changedFields(before, after).let { if (it.isEmpty()) "" else " (changes: " + it.joinToString(", ") + ")" },
+                newSummary = ReadingGuard.describe(after) + (if (ReadingGuard.losesAccount(before, after)) " · no card or account named" else "") + ReadingGuard.changedFields(before, after).let { if (it.isEmpty()) "" else " (changes: " + it.joinToString(", ") + ")" },
             ),
         )
     }
@@ -1243,6 +1247,18 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
         val walletIncoming = isAggBank(read0.bank)
         val hadRowBefore = reparsing && smsId in reparseHadRow
         var shortcutLast4: String? = null
+        // A re-read of a message that names no account: the entry stays on the account it already has (the only one at the time, your
+        // answer, or its other message). Without this a second account at the bank would take the account off every older entry.
+        if (reparsing && placement == null && product == null && r.ruleId != FIX_RULE && r.ruleId != SI_RULE && t.cardLast4 == null &&
+            (t.accountNotNamed || t.cardType == CardType.ACCOUNT || (t.type == TxnType.PAYMENT && t.cardType == CardType.CREDIT))
+        ) {
+            val had = reparseRow[smsId]?.takeIf { it.cardLast4 != null && it.bank.equals(t.bank, ignoreCase = true) }
+            val on = had?.cardKey?.let { k -> dao.allCards().firstOrNull { it.cardKey == k } }
+            if (had != null && on != null && canonicalKey(cardKeyOf(t.bank, had.cardLast4)) == on.cardKey) {
+                t = t.copy(cardLast4 = had.cardLast4, cardType = runCatching { CardType.valueOf(on.cardType) }.getOrDefault(t.cardType))
+                assumedKey = true
+            }
+        }
         // The SMS doesn't name the account (e.g. some bill payments): the app does not guess. Pairing first, then it asks (see below).
         if (placement != null) {
             t = t.copy(cardLast4 = placement.last4, cardType = CardType.ACCOUNT, timestamp = placement.timestamp)

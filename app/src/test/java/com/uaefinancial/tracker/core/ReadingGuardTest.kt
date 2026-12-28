@@ -99,4 +99,13 @@ class ReadingGuardTest {
         assertEquals("a reading lost", null, ReadingGuard.keyChanges(listOf(debit), emptyList()))
         assertEquals("a key going blank", null, ReadingGuard.keyChanges(listOf(debit), listOf(debit.copy(cardKey = "", last4 = ""))))
     }
+
+    @Test fun a_reading_that_loses_the_account_says_so() {
+        val had = ReadingGuard.Line("TXN", "PURCHASE", 7_500, "AED", 1L, "CBD", "CBD ·4455", "4455", "Shop")
+        val lost = had.copy(cardKey = "CBD ·????", last4 = "")
+        assertTrue(ReadingGuard.losesAccount(listOf(had), listOf(lost)))
+        assertFalse(ReadingGuard.losesAccount(listOf(had), listOf(had.copy(cardKey = "CBD ·6677", last4 = "6677"))))
+        assertFalse(ReadingGuard.losesAccount(listOf(lost), listOf(lost)))
+        assertFalse(ReadingGuard.losesAccount(listOf(had), emptyList()))
+    }
 }
