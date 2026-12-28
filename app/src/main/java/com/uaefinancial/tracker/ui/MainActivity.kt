@@ -317,10 +317,10 @@ fun AppRoot(vm: MainViewModel, biometricAvailable: Boolean) {
     BackHandler(enabled = nav.canGoBack) { nav.back() }
     if (addingCard) AddCardDialog(onAdd = { b, l, t, n, f -> vm.addCard(b, l, t, n, f) }, onDismiss = { addingCard = false })
 
-    // Updated from an earlier version (or just set up): the look around is shown once.
+    // Updated from an earlier version (or just set up): the tour is shown once.
     LaunchedEffect(consent, nav.current) {
-        if (consent != com.uaefinancial.tracker.learn.Learning.ASKED && !vm.storiesSeen.value && nav.current == Route.Home(Tab.HOME)) {
-            vm.setStoriesSeen(true); nav.push(Route.Stories)
+        if (consent != com.uaefinancial.tracker.learn.Learning.ASKED && !vm.tourSeen.value && nav.current == Route.Home(Tab.HOME)) {
+            vm.setTourSeen(true); nav.push(Route.Tour)
         }
     }
 
@@ -342,7 +342,7 @@ fun AppRoot(vm: MainViewModel, biometricAvailable: Boolean) {
     Scaffold(
         containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets(0),
-        bottomBar = { if (route != Route.Stories) BottomBar(current = (route as? Route.Home)?.tab, reviewCount = reviewTotal, onSelect = { nav.selectTab(it) }) },
+        bottomBar = { if (route != Route.Tour) BottomBar(current = (route as? Route.Home)?.tab, reviewCount = reviewTotal, onSelect = { nav.selectTab(it) }) },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         // Each screen keeps its own scroll and tabs while Back can still return to it.
@@ -354,7 +354,7 @@ fun AppRoot(vm: MainViewModel, biometricAvailable: Boolean) {
             when (route) {
                 is Route.Home -> when (route.tab) {
                     Tab.HOME -> HomeScreen(
-                        vm, reviewCount = reviewTotal, onOpenReview = { nav.push(Route.Review) }, onSync = onSync, onAdd = { nav.selectTab(Tab.ADD) },
+                        vm, reviewCount = reviewTotal, onOpenReview = { nav.push(Route.Review) }, onSync = onSync, onAdd = { nav.selectTab(Tab.ADD) }, onDueDates = { vm.showDueDates = true; nav.selectTab(Tab.CARDS) },
                         onOpenList = openList, onOpenTransaction = { nav.push(Route.Transaction(it)) },
                         onOpenCard = { nav.push(Route.CardDetail(it)) }, onOpenPlan = { nav.push(Route.Plan(it)) }, onOpenInsights = { nav.push(Route.Insights(it)) },
                     )
@@ -444,7 +444,7 @@ fun AppRoot(vm: MainViewModel, biometricAvailable: Boolean) {
                 is Route.CurrencyExport -> CurrencyExportScreen(vm, route.tab, onBack, onPdf = { pdfLauncher.launch("$reportName.pdf") }, onCsv = { csvLauncher.launch("$reportName.csv") })
                 Route.LockWidget -> LockWidgetScreen(vm, onBack, onLock = { nav.push(Route.SecurityBackup(0)) })
                 Route.Practise -> PractiseScreen(vm, onBack, onHome = { nav.selectTab(Tab.HOME) })
-                Route.Stories -> StoriesScreen { vm.setStoriesSeen(true); nav.selectTab(Tab.HOME) }
+                Route.Tour -> TourScreen { nav.selectTab(Tab.HOME) }
                 is Route.StatementCheck -> SubPage("Check a statement", "Add what is missing.", onBack) { StatementCheckScreen(vm) }
                 Route.Review -> ReviewScreen(vm, onBack, onShare = {
                     scope.launch {
@@ -465,7 +465,7 @@ fun AppRoot(vm: MainViewModel, biometricAvailable: Boolean) {
 
 /** Home, Activity, the round Add button, Cards, More. */
 @Composable
-private fun BottomBar(current: Tab?, reviewCount: Int, onSelect: (Tab) -> Unit) {
+internal fun BottomBar(current: Tab?, reviewCount: Int, onSelect: (Tab) -> Unit) {
     val top = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
     Row(
         Modifier.fillMaxWidth().raised(top, 14.dp).clip(top).background(Ink.surface).navigationBarsPadding().padding(horizontal = 6.dp, vertical = 6.dp),

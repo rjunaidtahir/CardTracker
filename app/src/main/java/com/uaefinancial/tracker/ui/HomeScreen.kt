@@ -39,6 +39,7 @@ import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
@@ -83,6 +84,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.uaefinancial.tracker.core.BudgetStatus
 import com.uaefinancial.tracker.core.CardFilter
 import com.uaefinancial.tracker.core.CurrencyTotal
+import com.uaefinancial.tracker.core.FirstStep
 import com.uaefinancial.tracker.core.HomeSection
 import com.uaefinancial.tracker.core.InsightTxn
 import com.uaefinancial.tracker.core.ListFilter
@@ -122,6 +124,7 @@ fun HomeScreen(
     onOpenCard: (String) -> Unit,
     onOpenPlan: (Int) -> Unit,
     onOpenInsights: (Int) -> Unit,
+    onDueDates: () -> Unit,
 ) {
     val o by vm.overview.collectAsStateWithLifecycle()
     val period by vm.period.collectAsStateWithLifecycle()
@@ -137,6 +140,8 @@ fun HomeScreen(
     val lastSyncAt by vm.lastSyncAt.collectAsStateWithLifecycle()
     val syncing by vm.syncing.collectAsStateWithLifecycle()
     val notice by vm.duplicateNotice.collectAsStateWithLifecycle()
+    val stepsDone by vm.firstStepsDone.collectAsStateWithLifecycle()
+    val stepsHidden by vm.firstStepsHidden.collectAsStateWithLifecycle()
     val names = remember(categories) { categories.associate { it.id to it.name } }
     var arranging by remember { mutableStateOf(false) }
     var pickingPeriod by remember { mutableStateOf(false) }
@@ -196,6 +201,17 @@ fun HomeScreen(
         item(key = "period") { PeriodBar(period, onShift = vm::shiftPeriod, onPick = { pickingPeriod = true }) }
         if (period.isOther()) item(key = "period-note") { PeriodNote(period, vm) }
         item(key = "cards-filter") { CardPills(cards, picked, vm, onChoose = { pickingCards = true }) }
+        if (!stepsHidden && o.loaded) item(key = "first-steps") {
+            FirstSteps(FirstStep.done(stepsDone, lastSyncAt != null || o.txnCount > 0, budgets.isNotEmpty()), vm::hideFirstSteps, Modifier.padding(horizontal = Gutter)) { step ->
+                when (step) {
+                    FirstStep.READ -> onSync()
+                    FirstStep.CATEGORY -> onOpenInsights(0)
+                    FirstStep.DUE -> onDueDates()
+                    FirstStep.TYPE -> onAdd()
+                    FirstStep.BUDGET -> onOpenPlan(1)
+                }
+            }
+        }
         sections.filter { it != HomeSection.HERO }.forEach { s ->
             // A section with nothing to say is left out rather than shown empty.
             val body: (@Composable ColumnScope.() -> Unit)? = when (s) {
@@ -431,6 +447,37 @@ private fun CompareBar(name: String, minor: Long, fraction: Float, brush: Brush,
 
 // ================================================================ sections
 
+/** Five things worth doing once; each line opens the place and ticks itself when done. */
+@Composable
+private fun FirstSteps(done: Set<FirstStep>, onHide: () -> Unit, modifier: Modifier, onShow: (FirstStep) -> Unit) {
+    val all = FirstStep.entries
+    Panel(modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(if (done.size == all.size) "You know your way around" else "Get to know Fils", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Text("${done.size} of ${all.size} done", style = MaterialTheme.typography.labelLarge, color = Ink.green)
+        }
+        Meter(done.size / all.size.toFloat(), Modifier.padding(top = 8.dp, bottom = 4.dp))
+        all.forEach { step ->
+            val ticked = step in done
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(enabled = !ticked, role = Role.Button) { onShow(step) }.padding(vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(
+                    Modifier.size(24.dp).clip(CircleShape).then(if (ticked) Modifier.background(Ink.green) else Modifier.border(2.dp, Ink.muted.copy(alpha = 0.5f), CircleShape)),
+                    contentAlignment = Alignment.Center,
+                ) { if (ticked) Icon(Icons.Rounded.Check, "Done", Modifier.size(16.dp), tint = Ink.onAccent) }
+                Column(Modifier.weight(1f)) {
+                    Text(step.title, style = MaterialTheme.typography.titleSmall)
+                    Text(step.note, style = MaterialTheme.typography.bodySmall, color = Ink.muted)
+                }
+                if (!ticked) Text("Show me ›", style = MaterialTheme.typography.labelLarge, color = Ink.green)
+            }
+        }
+        LinkText(if (done.size == all.size) "Close this list" else "Hide this list", onHide, Modifier.align(Alignment.End), color = Ink.muted)
+    }
+}
+
 /** "All cards", then the cards you ticked (each with its own ×), then the rest. */
 @Composable
 private fun CardPills(cards: List<CardEntity>, picked: Set<String>, vm: MainViewModel, onChoose: () -> Unit) {
@@ -460,7 +507,7 @@ private fun PickedPill(name: String, onRemove: () -> Unit) {
 
 /** Three shops in a row, each with its category's picture; the bar behind the amount shows its size against the largest. */
 @Composable
-private fun ShopTiles(cats: List<Pair<Long?, Long>>, total: Long, names: Map<Long, String>, onOpen: (Long?) -> Unit) {
+internal fun ShopTiles(cats: List<Pair<Long?, Long>>, total: Long, names: Map<Long, String>, onOpen: (Long?) -> Unit) {
     val top = cats.first().second.coerceAtLeast(1)
     // Every tile has the same height, and grows with your text size: awning, badge, picture, two lines of name, amount.
     val perSp = with(LocalDensity.current) { 1.sp.toDp() }

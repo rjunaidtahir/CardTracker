@@ -354,10 +354,20 @@ class Prefs(context: Context) {
         get() = sp.getStringSet("paid_marks", emptySet())?.toSet() ?: emptySet()
         set(v) { sp.edit { putStringSet("paid_marks", v) } }
 
-    /** The five welcome cards were shown (or skipped). */
-    var storiesSeen: Boolean
-        get() = sp.getBoolean("stories_seen", false)
-        set(v) { sp.edit { putBoolean("stories_seen", v) } }
+    /** The guided tour was shown (or skipped). */
+    var tourSeen: Boolean
+        get() = sp.getBoolean("tour_seen", false)
+        set(v) { sp.edit { putBoolean("tour_seen", v) } }
+
+    /** Names of the first steps you did (core.FirstStep). */
+    var firstStepsDone: Set<String>
+        get() = sp.getStringSet("first_steps_done", emptySet())?.toSet() ?: emptySet()
+        set(v) { sp.edit { putStringSet("first_steps_done", v) } }
+
+    /** You put the list of first steps away. */
+    var firstStepsHidden: Boolean
+        get() = sp.getBoolean("first_steps_hidden", false)
+        set(v) { sp.edit { putBoolean("first_steps_hidden", v) } }
 
     companion object {
         const val DEFAULT_THEME = "lavender"

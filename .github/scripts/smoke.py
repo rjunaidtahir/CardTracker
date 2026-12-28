@@ -115,6 +115,19 @@ def first_run():
             time.sleep(1.5)
     check(bool(find("Cards", exact=True)), "reached the main screen after first run")
 
+    # ---- the tour: each step is done the way a new user would, on the bright part
+    check(bool(find("Step 1 of 7")), "the tour starts after the setup"); shot("tour-1")
+    adb("shell", "input", "tap", "540", "60"); time.sleep(0.8); check(bool(find("Step 1 of 7")), "a tap outside the bright part does nothing")
+    for i, what in enumerate(["Total spent", "Earlier", "ADCB ·1234", "Groceries, ", "Cards"], start=2):
+        p = next(((x, y) for t, x, y, c, _ in nodes() if (t == what if what != "Groceries, " else t.startswith(what))), None)
+        if p: adb("shell", "input", "tap", str(p[0]), str(p[1])); time.sleep(1.5)
+        ok = bool(find(f"Step {i} of 7")); shot(f"tour-{i}"); check(ok, f"tour: tapping {what.strip(', ')} goes on to step {i}")
+    y = next((y for t, x, y, c, _ in nodes() if t == "ADCB ·1234"), 700)
+    adb("shell", "input", "swipe", "540", str(y + 200), "540", str(y - 200), "250"); time.sleep(1.5)
+    check(bool(find("Step 7 of 7")), "tour: a swipe brings the next card and the last step"); shot("tour-7")
+    tap("Tap + ›", exact=True); shot("tour-done"); check(tap("Start using Fils", exact=True), "the tour ends")
+    check(scroll_to("Get to know Fils"), "Home has the first steps"); shot("first-steps")
+
     # ---- every tab opens
     for tab in ["Activity", "Add a spend", "Cards", "More", "Home"]:
         ok = tap(tab, exact=True)
@@ -266,10 +279,12 @@ def screens():
     # The first card must be there before the first swipe: a slow start is not a failed swipe.
     a = next((c for c in (time.sleep(1) or front_card() for _ in range(15)) if c), "")
     check(bool(a), "Cards shows a card"); shot("cards-first")
-    seen = [a]
+    adb("logcat", "-c"); seen = [a]
     for dy in (-400, 300, -400, 300, -400): on_card(dy); seen.append(front_card()); len(seen) == 2 and shot("cards-next")
     b = seen[-1]
     check(bool(b) and a != b and seen == [a, b] * 3, f"swiping up brings the next card and down the one before, every time: {seen}")
+    log = [l.split("FilsDeck:")[-1].strip() for l in adb("logcat", "-d", "-s", "FilsDeck").splitlines() if "FilsDeck:" in l]
+    print("::notice title=Deck::" + " | ".join(log))
     check(tap("Next card", exact=True), "Cards has Next card"); time.sleep(1); check(front_card() != b, "Next card brings the next one")
     kept = front_card()
     sw = next(((x, y) for t, x, y, c, _ in nodes() if t in ("Include", "Exclude")), None)
@@ -289,6 +304,11 @@ def screens():
     check(bool(find("Statement day", exact=True)) or bool(find("Money out", exact=True)), "a tap turns the card over")
     check(tap("See all cards", exact=True) and bool(find("Stack the cards", exact=True)), "See all cards opens the stack"); shot("cards-all")
     back(); check(bool(find("Next card", exact=True)), "Back stacks the cards again")
+    adb("shell", "am", "broadcast", "-n", PKG + "/com.uaefinancial.tracker.debug.DemoSeed", "--ez", "steps", "true"); time.sleep(1); restart()
+    check(scroll_to("Check a card's due date"), "Home has the first steps"); shot("steps")
+    tap("Check a card's due date", exact=True); time.sleep(1); check(bool(find("Due dates", exact=True)), "a step opens its place"); shot("steps-due")
+    tap("Home", exact=True); time.sleep(1); scroll_to("Hide this list"); shot("steps-ticked")
+    check(bool(find("of 5 done")), "the list counts what is done"); check(tap("Hide this list") and not find("Get to know Fils"), "the list can be hidden")
     restart(); tap("Cards", exact=True)
     for t in ["Due dates", "Compare"]:
         check(tap(t, exact=True), f"Cards has {t}"); time.sleep(1); shot("demo-cards-" + t.lower().replace(" ", "-"))

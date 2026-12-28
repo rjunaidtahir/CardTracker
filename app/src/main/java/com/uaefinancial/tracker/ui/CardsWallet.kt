@@ -111,6 +111,8 @@ fun CardsWalletScreen(
     val period by vm.period.collectAsStateWithLifecycle()
     val marks by vm.paidMarks.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) { if (vm.showDueDates) { vm.showDueDates = false; tab = 1 } }
+    LaunchedEffect(tab, summaries.isEmpty()) { if (tab == 1 && summaries.isNotEmpty()) vm.didFirstStep(com.uaefinancial.tracker.core.FirstStep.DUE) }
     var arranging by rememberSaveable { mutableStateOf(false) }
     var all by rememberSaveable { mutableStateOf(false) }
     var pickingPeriod by remember { mutableStateOf(false) }
@@ -291,7 +293,7 @@ private fun RoundAction(icon: ImageVector, label: String, on: Boolean, modifier:
 
 /** The cards as one stack. Up sends the front card to the back, down brings the last one back to the front, a tap turns the card over. */
 @Composable
-private fun Deck(
+internal fun Deck(
     cards: List<CardSummary>, at: Int, next: androidx.compose.runtime.IntState, onFront: (String) -> Unit, card: @Composable (CardSummary, Boolean) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -311,6 +313,7 @@ private fun Deck(
             try {
                 animate(pull, away, animationSpec = tween(220, easing = FastOutSlowInEasing)) { v, _ -> pull = v }
                 onFront(cards[(at + 1) % n].card.cardKey)
+                android.util.Log.i("FilsDeck", "next done from=$at")
             } finally { pull = 0f; leaving = false }
         }
     }
@@ -335,8 +338,9 @@ private fun Deck(
         Modifier.padding(horizontal = Gutter).fillMaxWidth().height(tall + lip.dp).draggable(
             rememberDraggableState { d -> if (!leaving) pull += d },
             Orientation.Vertical,
-            onDragStarted = { settling?.cancel() },
+            onDragStarted = { settling?.cancel(); android.util.Log.i("FilsDeck", "start at=$at n=$n leaving=$leaving") },
             onDragStopped = { speed ->
+                android.util.Log.i("FilsDeck", "stop pull=${(pull / density).toInt()} speed=${(speed / density).toInt()} at=$at n=$n leaving=$leaving")
                 if (!leaving) when (CardDeck.move(pull / density, speed / density, n)) {
                     CardDeck.Move.NEXT -> goOn()
                     CardDeck.Move.PREVIOUS -> goBack()

@@ -797,8 +797,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun setAmountsHidden(on: Boolean) { prefs.hideAmounts = on; Home.hidden = on }
 
-    val storiesSeen = MutableStateFlow(prefs.storiesSeen)
-    fun setStoriesSeen(seen: Boolean) { prefs.storiesSeen = seen; storiesSeen.value = seen }
+    val tourSeen = MutableStateFlow(prefs.tourSeen)
+    fun setTourSeen(seen: Boolean) { prefs.tourSeen = seen; tourSeen.value = seen }
+
+    val firstStepsDone = MutableStateFlow(prefs.firstStepsDone)
+    fun didFirstStep(step: com.uaefinancial.tracker.core.FirstStep) {
+        if (step.name !in firstStepsDone.value) { prefs.firstStepsDone = firstStepsDone.value + step.name; firstStepsDone.value = prefs.firstStepsDone }
+    }
+    val firstStepsHidden = MutableStateFlow(prefs.firstStepsHidden)
+    fun hideFirstSteps() { prefs.firstStepsHidden = true; firstStepsHidden.value = true }
+    /** Set before opening Cards: it starts on Due dates, once. */
+    var showDueDates = false
 
     // ------------------------------------------------------------ duplicates joined after the update
     /** Purchases that were saved twice and are now joined; 0 = nothing to tell. */
@@ -977,7 +986,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setSearch(q: String) { search.value = q }
     /** Activity shows only this (null = everything): anything else you had picked there (shop, category, search) is let go. */
     fun showOnly(what: ListFilter?) { clearListFilters(); listFilter.value = what }
-    fun showOnlyCategory(id: Long?) { if (id == null) showOnly(ListFilter.NoCategory) else { clearListFilters(); categoryFilter.value = id } }
+    fun showOnlyCategory(id: Long?) { didFirstStep(com.uaefinancial.tracker.core.FirstStep.CATEGORY); if (id == null) showOnly(ListFilter.NoCategory) else { clearListFilters(); categoryFilter.value = id } }
     /** One card's purchases and refunds in the chosen period. */
     fun showCardSpends(key: String) { showOnlyCard(key); listFilter.value = ListFilter.Spends }
     /** One shop over the last 12 months: what a monthly payment was worked out from. */
@@ -1247,6 +1256,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             message.value = "Couldn't find an amount. Try e.g. \"lunch 45 aed\""
             return false
         }
+        didFirstStep(com.uaefinancial.tracker.core.FirstStep.TYPE)
         viewModelScope.launch {
             repo.addManual(entry)
             message.value = "Added ${entry.description}: ${entry.currency} ${entry.amount.toPlainString()}"
@@ -1264,6 +1274,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val now = java.time.ZonedDateTime.now(zone)
         val at = if (day == now.toLocalDate()) now else day.atTime(12, 0).atZone(zone)
         repo.addManual(entry, at.toInstant().toEpochMilli(), cardKey, categoryId)
+        didFirstStep(com.uaefinancial.tracker.core.FirstStep.TYPE)
         message.value = "Added ${entry.description}: ${entry.currency} ${entry.amount.toPlainString()}"
         refreshWidget()
     }

@@ -43,6 +43,7 @@ import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.RateReview
 import androidx.compose.material.icons.outlined.Replay
+import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material.icons.rounded.Check
@@ -144,6 +145,7 @@ fun MoreScreen(vm: MainViewModel, reviewCount: Int, versionName: String, onOpen:
             }
             SectionTitle("Help")
             Panel(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) {
+                NavRow(Icons.Outlined.Explore, "Take the tour", "Where everything is, in a minute", Ink.green) { onOpen(Route.Tour) }
                 NavRow(Icons.Outlined.TouchApp, "Practise Fils", "Try four things safely", Ink.violet) { onOpen(Route.Practise) }
                 NavRow(Icons.AutoMirrored.Outlined.HelpOutline, "Help and questions", "Is my data safe?", Sky) { onOpen(Route.Help) }
                 NavRow(Icons.Outlined.Replay, "Run the setup again", "Banks and permissions", Ink.muted) { vm.restartOnboarding() }

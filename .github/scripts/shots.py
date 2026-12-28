@@ -71,7 +71,7 @@ for th in THEMES:
     adb("shell", "am", "force-stop", PKG)
     adb("shell", "am", "start", "-n", ACT); time.sleep(6)
     # dismiss anything that sits on top on a fresh start
-    for s in ("No thanks", "Wait", "Not now", "Skip", "OK", "Got it", "Later"):
+    for s in ("No thanks", "Wait", "Not now", "Skip tour", "Skip", "OK", "Got it", "Later"):
         find(s) and tap(s)
     tap("Home"); swipe_down(); time.sleep(2)
     shot(f"{th}-home-1")

@@ -39,8 +39,8 @@ sealed interface Route {
     data class CurrencyExport(val tab: Int) : Route
     data object LockWidget : Route
     data object Practise : Route
-    /** The five cards after the first setup. */
-    data object Stories : Route
+    /** The guided tour, after the first setup and from More. */
+    data object Tour : Route
     /** Compare a card's statement PDF with the app. */
     data class StatementCheck(val cardKey: String?) : Route
     /** Bank messages the app couldn't read: fix, ignore or dismiss them. */
