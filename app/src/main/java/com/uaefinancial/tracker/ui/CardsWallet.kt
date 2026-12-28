@@ -1,5 +1,11 @@
 package com.uaefinancial.tracker.ui
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -8,9 +14,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -333,19 +336,38 @@ internal fun Deck(
     val seen = remember { next.intValue }
     LaunchedEffect(next.intValue) { if (next.intValue != seen) goOn() }
     val lip = if (n > 1) LIP * minOf(n - 1, 2) else 0
+    val slop = androidx.compose.ui.platform.LocalViewConfiguration.current.touchSlop
+    val letGo by androidx.compose.runtime.rememberUpdatedState { speed: Float ->
+        when (CardDeck.move(pull / density, speed / density, n)) {
+            CardDeck.Move.NEXT -> goOn()
+            CardDeck.Move.PREVIOUS -> goBack()
+            CardDeck.Move.STAY -> settling = scope.launch { animate(pull, 0f, animationSpec = tween(200)) { v, _ -> pull = v } }
+        }
+    }
     Box(
-        Modifier.padding(horizontal = Gutter).fillMaxWidth().height(tall + lip.dp).draggable(
-            rememberDraggableState { d -> if (!leaving) pull += d },
-            Orientation.Vertical,
-            onDragStarted = { settling?.cancel() },
-            onDragStopped = { speed ->
-                if (!leaving) when (CardDeck.move(pull / density, speed / density, n)) {
-                    CardDeck.Move.NEXT -> goOn()
-                    CardDeck.Move.PREVIOUS -> goBack()
-                    CardDeck.Move.STAY -> settling = scope.launch { animate(pull, 0f, animationSpec = tween(200)) { v, _ -> pull = v } }
-                }
-            },
-        ),
+        Modifier.padding(horizontal = Gutter).fillMaxWidth().height(tall + lip.dp).pointerInput(Unit) {
+            // Goes by where the finger is, also in the event that lifts it: on a busy phone that one can hold most of the swipe, and draggable() leaves it out.
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                if (leaving) return@awaitEachGesture
+                val tracker = VelocityTracker().apply { addPointerInputChange(down) }
+                var dragging = false
+                var speed = 0f
+                try {
+                    while (true) {
+                        val c = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
+                        tracker.addPointerInputChange(c)
+                        val moved = c.position - down.position
+                        if (!dragging) {
+                            if (kotlin.math.abs(moved.x) > slop && kotlin.math.abs(moved.x) > kotlin.math.abs(moved.y)) break
+                            if (kotlin.math.abs(moved.y) > slop) { dragging = true; settling?.cancel() }
+                        }
+                        if (dragging) { pull = moved.y - slop * kotlin.math.sign(moved.y); c.consume() }
+                        if (!c.pressed) { speed = tracker.calculateVelocity().y; break }
+                    }
+                } finally { if (dragging) letGo(speed) }
+            }
+        },
     ) {
         cards.forEachIndexed { i, s ->
             val depth = CardDeck.depth(i, at, n)
