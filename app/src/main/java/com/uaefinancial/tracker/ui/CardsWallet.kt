@@ -3,6 +3,7 @@ package com.uaefinancial.tracker.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -45,6 +46,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -85,6 +87,7 @@ import com.uaefinancial.tracker.core.PaidMarks
 import com.uaefinancial.tracker.core.Utilisation
 import com.uaefinancial.tracker.data.CardDue
 import com.uaefinancial.tracker.data.CardTypes
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -314,19 +317,21 @@ private fun Deck(
 ) {
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current.density
-    val pull = remember { Animatable(0f) }
+    // How far the finger went, kept as it moves: letting go must never act on an older value.
+    var pull by remember { mutableFloatStateOf(0f) }
+    var settling by remember { mutableStateOf<Job?>(null) }
     var leaving by remember { mutableStateOf(false) }
     val n = cards.size
     val away = -(DECK_CARD + 20) * density
     fun goOn() {
         if (n < 2 || leaving) return
         leaving = true
+        settling?.cancel()
         scope.launch {
             try {
-                pull.animateTo(away, tween(220, easing = FastOutSlowInEasing))
+                animate(pull, away, animationSpec = tween(220, easing = FastOutSlowInEasing)) { v, _ -> pull = v }
                 onFront(cards[(at + 1) % n].card.cardKey)
-                pull.snapTo(0f)
-            } finally { leaving = false }
+            } finally { pull = 0f; leaving = false }
         }
     }
     // Only a press after this stack was drawn counts, not one from before you left the page.
@@ -335,16 +340,14 @@ private fun Deck(
     val lip = if (n > 1) LIP * minOf(n - 1, 2) else 0
     Box(
         Modifier.padding(horizontal = Gutter).fillMaxWidth().height((DECK_CARD + lip).dp).draggable(
-            rememberDraggableState { d ->
-                // Down is heavier: the stack opens, the card itself goes nowhere.
-                if (!leaving) scope.launch { pull.snapTo(pull.value + if (pull.value + d > 0 || n < 2) d * 0.5f else d) }
-            },
+            rememberDraggableState { d -> if (!leaving) pull += d },
             Orientation.Vertical,
+            onDragStarted = { settling?.cancel() },
             onDragStopped = { speed ->
-                if (!leaving) when (CardDeck.move(pull.value / density, speed / density, n)) {
+                if (!leaving) when (CardDeck.move(pull / density, speed / density, n)) {
                     CardDeck.Move.NEXT -> goOn()
-                    CardDeck.Move.OPEN -> { onAll(); pull.snapTo(0f) }
-                    CardDeck.Move.STAY -> scope.launch { pull.animateTo(0f, tween(200)) }
+                    CardDeck.Move.OPEN -> { onAll(); pull = 0f }
+                    CardDeck.Move.STAY -> settling = scope.launch { animate(pull, 0f, animationSpec = tween(200)) { v, _ -> pull = v } }
                 }
             },
         ),
@@ -356,7 +359,8 @@ private fun Deck(
                 val isFront = depth == 0
                 Box(
                     Modifier.zIndex((n - depth).toFloat()).padding(top = lip.dp).graphicsLayer {
-                        val p = if (isFront) pull.value else 0f
+                        // Down is heavier: the stack opens, the card itself goes nowhere.
+                        val p = if (!isFront) 0f else if (pull > 0f || n < 2) pull * 0.4f else pull
                         val step = d.coerceAtMost(2f)
                         transformOrigin = TransformOrigin(0.5f, 0f)
                         scaleX = 1f - 0.06f * step; scaleY = scaleX

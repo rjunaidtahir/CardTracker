@@ -269,14 +269,17 @@ def screens():
     kept = front_card(); tap("Count in totals", exact=True)
     sw = next(((x, y) for t, x, y, c, _ in nodes() if t == "Count in totals"), None)
     if sw:
+        IN, OUT = "Included in totals and charts", "Left out of totals and charts"
+        was, other = (IN, OUT) if find(IN) else (OUT, IN)
         adb("shell", "input", "tap", "935", str(sw[1] + 20)); time.sleep(1.2); shot("cards-off")
-        check(bool(find("Left out of totals and charts")) and front_card() == kept, "a card switched off stays in front")
-        adb("shell", "input", "tap", "935", str(sw[1] + 20)); time.sleep(1.2); check(bool(find("Included in totals and charts")), "and can be switched on again")
+        check(bool(find(other)) and front_card() == kept, "a switched card stays in front")
+        adb("shell", "input", "tap", "935", str(sw[1] + 20)); time.sleep(1.2); check(bool(find(was)) and front_card() == kept, "and can be switched back"); shot("cards-back")
     adb("shell", "input", "tap", "540", str(next((y for t, x, y, c, _ in nodes() if t.startswith("••••")), 1000))); time.sleep(1); shot("cards-turned")
     check(bool(find("Statement day", exact=True)) or bool(find("Money out", exact=True)), "a tap turns the card over")
     adb("shell", "input", "swipe", "540", "850", "540", "1300", "250"); time.sleep(1.5); shot("cards-all")
     check(bool(find("Stack the cards", exact=True)), "swiping down shows all cards")
     back(); check(bool(find("Next card", exact=True)), "Back stacks the cards again")
+    check(tap("See all cards", exact=True) and bool(find("Stack the cards", exact=True)), "See all cards opens the stack"); shot("cards-all-button")
     restart(); tap("Cards", exact=True)
     for t in ["Due dates", "Compare"]:
         check(tap(t, exact=True), f"Cards has {t}"); time.sleep(1); shot("demo-cards-" + t.lower().replace(" ", "-"))

@@ -75,7 +75,11 @@ fun SettingSwitchRow(title: String, subtitle: String, checked: Boolean, onChange
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Ink.muted)
         }
         Spacer(Modifier.width(12.dp))
-        Switch(checked = checked, onCheckedChange = onChange)
+        Switch(
+            checked = checked, onCheckedChange = onChange,
+            // Off must still be easy to see on a white card.
+            colors = androidx.compose.material3.SwitchDefaults.colors(uncheckedThumbColor = Ink.muted, uncheckedBorderColor = Ink.muted, uncheckedTrackColor = Ink.surface),
+        )
     }
 }
 
