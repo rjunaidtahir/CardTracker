@@ -305,6 +305,51 @@ class Pairing291DbTest {
 
     private val CardKeysOf4455 = "CBD ·4455"
 
+    // ---- a re-read never loses the account an entry already has (beta feedback 28 Dec: 60 messages on hold for this)
+
+    private fun assertKeptOn4455(what: String) {
+        assertTrue("$what: nothing on hold: " + runBlocking { db.dao().heldReadingsNow() }.map { it.newSummary }, runBlocking { db.dao().heldReadingsNow() }.isEmpty())
+        assertEquals(what, listOf("CBD ·4455"), txns().filter { it.amountMinor in 7_500L..7_800L }.map { it.cardKey }.distinct())
+        assertTrue("$what: nothing asked again", asked().isEmpty())
+        assertTrue("$what: no unnamed account", cards().none { CardKeys.formOf(it.cardKey) == CardKeys.Form.NOT_NAMED })
+    }
+
+    @Test fun a_second_account_does_not_take_the_account_off_older_entries() {
+        // Filed when 4455 was the only account at the bank (as 2.8 did); a second account appears later.
+        repo.whichAccountPrompt = false
+        sms(namedBody, at(9)); sms(unnamedBody, at(10))
+        repo.whichAccountPrompt = true
+        assertEquals("CBD ·4455", txns().last().cardKey)
+        sms(namedBody.replace("4455", "6677").replace("20.00", "21.00"), at(11))
+        val before = total()
+        reread(); assertKeptOn4455("first re-read")
+        reread(); assertKeptOn4455("second re-read")
+        assertEquals(3, txns().size); assertEquals(before, total())
+        assertEquals("the other account keeps only its own", 1, txns().count { it.cardKey == "CBD ·6677" })
+    }
+
+    @Test fun your_answer_for_similar_messages_survives_a_re_read_with_two_accounts() {
+        sms(namedBody, at(8)); sms(namedBody.replace("4455", "6677").replace("20.00", "21.00"), at(9))
+        sms(unnamedBody, at(10)); sms(unnamedBody.replace("75.00", "76.00"), at(11))
+        assertTrue(runBlocking { repo.answerWhich(asked().first().id, "CBD ·4455", null, true) })
+        sms("Zed debit of AED 78.00 at SOME SHOP.", at(12))
+        assertEquals(5, txns().size)
+        val before = total()
+        reread(); assertKeptOn4455("re-read")
+        assertEquals(5, txns().size); assertEquals(before, total())
+    }
+
+    @Test fun a_message_that_now_names_another_account_is_still_held() {
+        repo.whichAccountPrompt = false
+        sms(namedBody, at(9)); sms(unnamedBody, at(10))
+        repo.whichAccountPrompt = true
+        sms(namedBody.replace("4455", "6677").replace("20.00", "21.00"), at(11))
+        setBody(allSms().first { it.body.contains("75.00") }.id, "Zed debit of AED 75.00 at SOME SHOP. Account XXXX6677")
+        reread()
+        assertEquals("a different account is your decision", 1, runBlocking { db.dao().heldReadingsNow() }.size)
+        assertEquals("CBD ·4455", txns().first { it.amountMinor == 7_500L }.cardKey)
+    }
+
     @Test fun an_unnamed_message_pairs_with_an_app_notification_that_names_the_account_either_order() {
         // Notification first.
         app("Account XXXX4455 debited AED 75.00 at SOME SHOP", at(10))
