@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -108,6 +109,7 @@ fun CardsWalletScreen(
 ) {
     val summaries by vm.cardSummaries.collectAsStateWithLifecycle()
     val period by vm.period.collectAsStateWithLifecycle()
+    val marks by vm.paidMarks.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var arranging by rememberSaveable { mutableStateOf(false) }
     var all by rememberSaveable { mutableStateOf(false) }
@@ -122,15 +124,14 @@ fun CardsWalletScreen(
     BackHandler(all && tab == 0 && !arranging) { all = false }
 
     val scroll = androidx.compose.foundation.lazy.rememberLazyListState()
-    LazyColumn(Modifier.fillMaxSize().coverStatusBar(scroll), state = scroll, contentPadding = PaddingValues(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(Modifier.fillMaxSize().coverStatusBar(scroll), state = scroll, contentPadding = PaddingValues(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item(key = "top") {
             HeaderWash {
                 TitleRow("Cards") {
-                    RoundButton(Icons.Outlined.Description, "Check a statement PDF from any bank", onImportStatement)
+                    if (tab != 1) FilterPill(period.pillName(), { pickingPeriod = true }, Modifier.widthIn(max = 150.dp).align(Alignment.CenterVertically), active = period.isOther())
                     RoundButton(Icons.Rounded.Add, "Add a card or account", onAddCard)
                     RoundButton(Icons.Outlined.Tune, if (arranging) "Done arranging" else "Arrange cards", { arranging = !arranging }, on = arranging)
                 }
-                if (tab != 1) FilterPill(period.pillName(), { pickingPeriod = true }, Modifier.padding(top = 8.dp), active = period.isOther())
             }
         }
         if (summaries.isEmpty()) {
@@ -157,17 +158,18 @@ fun CardsWalletScreen(
             )
         }
         when (tab) {
-            0 -> if (all) allCards(wallet, period.label(), opened, { all = false }, { onOpenCard(it, 0) }) { key, on -> vm.setCardCounted(key, on) }
+            0 -> if (all) allCards(wallet, period.pillName(), marks, opened, { all = false }, { onOpenCard(it, 0) }) { key, on -> vm.setCardCounted(key, on) }
             else item(key = "wallet") { Wallet(vm, wallet, front, { front = it }, period.pillName(), { opened++; all = true }, onOpenCard, onShowSpends, onOpenList) }
             1 -> item(key = "due") { DueDates(vm, summaries) { onOpenCard(it, 0) } }
             else -> item(key = "compare") { Compare(vm, summaries) { onOpenCard(it, 0) } }
         }
+        item(key = "pdf") { SoftButton("Check a statement PDF from any bank", onImportStatement, Modifier.fillMaxWidth().padding(horizontal = Gutter), icon = Icons.Outlined.Description) }
     }
 }
 
 // ================================================================ wallet
 
-private fun LazyListScope.allCards(cards: List<CardSummary>, period: String, opened: Int, onStack: () -> Unit, onOpen: (String) -> Unit, onToggle: (String, Boolean) -> Unit) {
+private fun LazyListScope.allCards(cards: List<CardSummary>, period: String, marks: Set<String>, opened: Int, onStack: () -> Unit, onOpen: (String) -> Unit, onToggle: (String, Boolean) -> Unit) {
     item(key = "stack") { SoftButton("Stack the cards", onStack, Modifier.fillMaxWidth().padding(horizontal = Gutter)) }
     val groups = listOf(
         "Credit and debit cards" to cards.filter { it.card.countInSpending && it.card.cardType != CardTypes.ACCOUNT },
@@ -180,7 +182,7 @@ private fun LazyListScope.allCards(cards: List<CardSummary>, period: String, ope
         before += list.size
         item(key = "group-$name") { SectionTitle(name, Modifier.padding(horizontal = Gutter)) }
         itemsIndexed(list, key = { _, s -> s.card.cardKey }) { i, s ->
-            Box(Modifier.padding(horizontal = Gutter).dropIn(first + i, opened)) { CardTile(s, period, onClick = { onOpen(s.card.cardKey) }, onToggle = { onToggle(s.card.cardKey, it) }) }
+            Box(Modifier.padding(horizontal = Gutter).dropIn(first + i, opened)) { CardTile(s, period, onClick = { onOpen(s.card.cardKey) }, onToggle = { onToggle(s.card.cardKey, it) }, markedPaid = s.due != null && PaidMarks.has(marks, s.card.cardKey, s.due.statement.dueDateEpochDay)) }
         }
     }
 }
@@ -198,69 +200,40 @@ private fun Wallet(
     var turned by remember(c.cardKey) { mutableStateOf(false) }
     val story by remember(c.cardKey) { vm.cardStory(c.cardKey) }.collectAsStateWithLifecycle(MainViewModel.CardStory())
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Deck(cards, at, turned, next, { turned = !turned }, onFront)
+        Deck(cards, at, next, onFront) { card, isFront ->
+            val key = card.card.cardKey
+            WalletCard(
+                card, turned && isFront, period, card.due != null && PaidMarks.has(marks, key, card.due.statement.dueDateEpochDay),
+                onToggle = { onFront(key); vm.setCardCounted(key, it) },
+                taps = CardTaps(
+                    spent = { onOpenList { vm.showCardSpends(key) } }, all = { onSpends(key) },
+                    since = { start -> onOpenList { vm.showSinceStatement(key, start) } }, statement = { onOpen(key, 0) },
+                ),
+            ) { if (isFront) turned = !turned else onFront(key) }
+        }
         Column(Modifier.padding(horizontal = Gutter), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             if (cards.size > 1) PageDots(cards.size, at)
-            Panel(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
-                SettingSwitchRow("Count in totals", if (c.countInSpending) "Included in totals and charts" else "Left out of totals and charts", c.countInSpending) { onFront(c.cardKey); vm.setCardCounted(c.cardKey, it) }
-            }
-            if (cards.size > 1) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SoftButton("Next card", { next.intValue++ }, Modifier.weight(1f))
-                SoftButton("See all cards", onAll, Modifier.weight(1f))
-            }
-            Text(if (cards.size > 1) "Swipe the card up or down to change it. Tap it to turn it over." else "Tap the card to turn it over.", style = MaterialTheme.typography.bodySmall, color = Ink.muted, textAlign = TextAlign.Center)
-
-            val limit = c.creditLimitMinor
-            if (c.cardType == CardTypes.CREDIT && limit != null && limit > 0 && s.latestBalanceMinor != null) {
-                val u = Utilisation(limit, s.latestBalanceMinor)
-                Panel(Modifier.fillMaxWidth()) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Limit used", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                        Text("${u.percent}%", style = MaterialTheme.typography.titleLarge)
-                    }
-                    Meter(u.percent / 100f, Modifier.padding(vertical = 6.dp), if (u.percent >= 70) Brush.linearGradient(listOf(Ink.amber, Ink.red)) else Ink.hero, 12.dp)
-                    Text(
-                        "${shownWhole(u.usedMinor)} of ${shownWhole(u.limitMinor)}. " + when { u.percent >= 70 -> "Running high."; u.percent >= 30 -> "Keep an eye on it."; else -> "Plenty of room." },
-                        style = MaterialTheme.typography.bodySmall, color = Ink.muted,
-                    )
-                }
-            } else if (c.cardType == CardTypes.CREDIT && limit == null) {
-                Panel(Modifier.fillMaxWidth(), onClick = { onOpen(c.cardKey, 2) }) {
-                    Text("Add the credit limit", style = MaterialTheme.typography.titleSmall)
-                    Text("Then you'll see how much of it is used.", style = MaterialTheme.typography.bodySmall, color = Ink.muted)
-                }
-            }
-
             val due = s.due
             val markedPaid = due != null && PaidMarks.has(marks, c.cardKey, due.statement.dueDateEpochDay)
-            val word = due?.let { DueWord.of(it.status, markedPaid) }
-            val open = word == DueWord.OPEN
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (c.cardType == CardTypes.ACCOUNT) {
-                    StatTile("Money in", shownWhole(s.monthInMinor), period, Modifier.weight(1f)) { onSpends(c.cardKey) }
-                    StatTile("Money out", shownWhole(s.monthOutMinor), period, Modifier.weight(1f)) { onSpends(c.cardKey) }
-                    StatTile("Spent", shownWhole(s.monthSpendAedMinor), times(s.monthSpendCount), Modifier.weight(1f)) { onOpenList { vm.showCardSpends(c.cardKey) } }
-                } else {
-                    StatTile("Spent", shownWhole(s.monthSpendAedMinor), times(s.monthSpendCount), Modifier.weight(1f)) { onOpenList { vm.showCardSpends(c.cardKey) } }
-                    StatTile("Since statement", if (s.sinceStatementStart == null) "—" else shownWhole(s.sinceStatementMinor), if (s.sinceStatementStart == null) "no statement" else times(s.sinceStatementCount), Modifier.weight(1f), onClick = s.sinceStatementStart?.let { start -> { onOpenList { vm.showSinceStatement(c.cardKey, start) } } })
-                    val missing = due?.missing
-                    if (due == null) StatTile("Due", "—", "no statement", Modifier.weight(1f))
-                    // An old statement that is settled says nothing about the one that should have come since.
-                    else if (missing != null && !open) StatTile("Due about ${missing.due.format(shortDay)}", "—", "not received", Modifier.weight(1f), color = Ink.amber) { onOpen(c.cardKey, 0) }
-                    else StatTile(
-                        "Due ${LocalDate.ofEpochDay(due.statement.dueDateEpochDay).format(shortDay)}",
-                        if (word == DueWord.UNKNOWN) "—" else if (!open) "Paid" else shownWhole(due.status.remainingMinor, due.statement.currency),
-                        when (word) { DueWord.MARKED_PAID -> "marked by you"; DueWord.UNKNOWN -> "old statement"; DueWord.OPEN -> dueIn(due.status.daysLeft); else -> "nothing due" }, Modifier.weight(1f),
-                        color = if (open) (if (due.status.daysLeft < 0) Ink.red else Ink.amber) else null, onClick = { onOpen(c.cardKey, 1) },
-                    )
-                }
-            }
+            val open = due != null && DueWord.of(due.status, markedPaid) == DueWord.OPEN
             Row(Modifier.fillMaxWidth()) {
                 if (due != null && (open || (markedPaid && due.missing == null))) RoundAction(Icons.Rounded.Check, if (markedPaid) "Undo paid" else "Mark paid", markedPaid, Modifier.weight(1f)) { vm.markCardPaid(due, !markedPaid) }
                 if (c.cardType == CardTypes.CREDIT) RoundAction(Icons.Outlined.Notifications, if (c.remindersEnabled) "Reminder on" else "Remind me", c.remindersEnabled, Modifier.weight(1f)) { vm.setCardReminder(c, !c.remindersEnabled) }
                 RoundAction(Icons.AutoMirrored.Outlined.ReceiptLong, "Spends", false, Modifier.weight(1f)) { onSpends(c.cardKey) }
                 RoundAction(Icons.Outlined.Palette, "Look", false, Modifier.weight(1f)) { onOpen(c.cardKey, 3) }
                 RoundAction(Icons.Outlined.CreditCard, "Details", false, Modifier.weight(1f)) { onOpen(c.cardKey, 0) }
+            }
+            if (cards.size > 1) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SoftButton("Next card", { next.intValue++ }, Modifier.weight(1f))
+                SoftButton("See all cards", onAll, Modifier.weight(1f))
+            }
+            Text(
+                if (cards.size > 1) "Swipe up or down to change card. Tap it to turn it over." else "Tap the card to turn it over.",
+                style = MaterialTheme.typography.bodySmall, color = Ink.muted, textAlign = TextAlign.Center,
+            )
+            if (c.cardType == CardTypes.CREDIT && c.creditLimitMinor == null) Panel(Modifier.fillMaxWidth(), onClick = { onOpen(c.cardKey, 2) }) {
+                Text("Add the credit limit", style = MaterialTheme.typography.titleSmall)
+                Text("Then you'll see how much of it is used.", style = MaterialTheme.typography.bodySmall, color = Ink.muted)
             }
             if (story.months.any { it.amountMinor > 0 }) Panel(Modifier.fillMaxWidth()) {
                 Text("Last 6 months", style = MaterialTheme.typography.titleMedium)
@@ -296,8 +269,6 @@ private fun Wallet(
     }
 }
 
-private fun times(n: Int) = if (n == 1) "1 time" else "$n times"
-
 private fun dueIn(days: Long) = when { days < 0 -> "${-days} days late"; days == 0L -> "today"; days == 1L -> "tomorrow"; else -> "in $days days" }
 
 @Composable
@@ -313,7 +284,7 @@ private fun RoundAction(icon: ImageVector, label: String, on: Boolean, modifier:
 /** The cards as one stack. Up sends the front card to the back, down brings the last one back to the front, a tap turns the card over. */
 @Composable
 private fun Deck(
-    cards: List<CardSummary>, at: Int, turned: Boolean, next: androidx.compose.runtime.IntState, onTurn: () -> Unit, onFront: (String) -> Unit,
+    cards: List<CardSummary>, at: Int, next: androidx.compose.runtime.IntState, onFront: (String) -> Unit, card: @Composable (CardSummary, Boolean) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current.density
@@ -322,7 +293,8 @@ private fun Deck(
     var settling by remember { mutableStateOf<Job?>(null) }
     var leaving by remember { mutableStateOf(false) }
     val n = cards.size
-    val away = -(DECK_CARD + 20) * density
+    val tall = cardHeight()
+    val away = -(tall.value + 20) * density
     fun goOn() {
         if (n < 2 || leaving) return
         leaving = true
@@ -352,7 +324,7 @@ private fun Deck(
     LaunchedEffect(next.intValue) { if (next.intValue != seen) goOn() }
     val lip = if (n > 1) LIP * minOf(n - 1, 2) else 0
     Box(
-        Modifier.padding(horizontal = Gutter).fillMaxWidth().height((DECK_CARD + lip).dp).draggable(
+        Modifier.padding(horizontal = Gutter).fillMaxWidth().height(tall + lip.dp).draggable(
             rememberDraggableState { d -> if (!leaving) pull += d },
             Orientation.Vertical,
             onDragStarted = { settling?.cancel() },
@@ -380,13 +352,12 @@ private fun Deck(
                         translationY = p - LIP * density * step
                         alpha = if (p < 0f) (1f - p / away).coerceIn(0f, 1f) else (3f - d).coerceIn(0f, 1f)
                     }.then(if (isFront) Modifier else Modifier.clearAndSetSemantics { }),
-                ) { WalletCard(s, turned && isFront) { if (isFront) onTurn() else onFront(s.card.cardKey) } }
+                ) { card(s, isFront) }
             }
         }
     }
 }
 
-private const val DECK_CARD = 214
 /** How much of each card behind shows above the one in front, in dp. */
 private const val LIP = 14
 
@@ -405,7 +376,7 @@ private fun Modifier.dropIn(index: Int, opened: Int): Modifier {
 }
 
 /** A card left out of totals loses its colour. */
-private fun Modifier.greyed(on: Boolean): Modifier = if (!on) this else drawWithContent {
+internal fun Modifier.greyed(on: Boolean): Modifier = if (!on) this else drawWithContent {
     drawIntoCanvas { canvas ->
         canvas.saveLayer(Rect(Offset.Zero, size), Paint().apply { colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.1f) }) })
         drawContent()
@@ -415,37 +386,21 @@ private fun Modifier.greyed(on: Boolean): Modifier = if (!on) this else drawWith
 
 /** One card in its own look; [turned] shows the back with its limit and days. */
 @Composable
-private fun WalletCard(s: CardSummary, turned: Boolean, onClick: () -> Unit) {
+private fun WalletCard(s: CardSummary, turned: Boolean, period: String, markedPaid: Boolean, onToggle: (Boolean) -> Unit, taps: CardTaps, onClick: () -> Unit) {
     val c = s.card
     val art = CardArts.forCard(c)
     val image = rememberCardImage(c)
     val fg = if (image != null) Color.White else art.content
     val soft = if (image != null) Color.White.copy(alpha = 0.9f) else art.contentMuted
     val angle by animateFloatAsState(if (turned) 180f else 0f, tween(450), label = "turn")
-    val shape = RoundedCornerShape(26.dp)
+    val shape = RoundedCornerShape(22.dp)
     Box(
-        Modifier.fillMaxWidth().height(DECK_CARD.dp).graphicsLayer { rotationX = angle; cameraDistance = 14f * density }.raised(shape, 14.dp).clip(shape).greyed(!c.countInSpending)
+        Modifier.fillMaxWidth().height(cardHeight()).graphicsLayer { rotationX = angle; cameraDistance = 14f * density }.raised(shape, 14.dp).clip(shape).greyed(!c.countInSpending)
             .clickable(role = Role.Button, onClickLabel = if (turned) "Turn back" else "Turn over", onClick = onClick),
     ) {
         CardBackground(c, art, image)
-        if (angle <= 90f) Column(Modifier.fillMaxSize().padding(20.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                BankBadge(c.bank, onDarkCard = image != null || art.lightText)
-                Spacer(Modifier.weight(1f))
-                if (c.cardType != CardTypes.ACCOUNT) Chip()
-            }
-            Spacer(Modifier.height(12.dp))
-            Text(CardArts.displayName(c), style = MaterialTheme.typography.titleLarge, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("•••• ${c.last4 ?: "----"}", style = MaterialTheme.typography.titleMedium, color = soft)
-            Spacer(Modifier.weight(1f))
-            Row(verticalAlignment = Alignment.Bottom) {
-                Column(Modifier.weight(1f)) {
-                    val label = if (s.latestBalanceMinor == null) "Spent" else if (c.cardType == CardTypes.ACCOUNT) "Balance" else "Available"
-                    Text(label + if (c.countInSpending) "" else ", not in totals", style = MaterialTheme.typography.labelLarge, color = soft)
-                    Text("${Home.code} ${shownWhole(s.latestBalanceMinor ?: s.monthSpendAedMinor)}", style = MaterialTheme.typography.headlineMedium, color = fg, maxLines = 1, softWrap = false)
-                }
-                NetworkMark(art.network, fg)
-            }
+        if (angle <= 90f) {
+            CardFace(s, period, art, image != null, onToggle, taps, markedPaid, showStatement = true)
         } else Column(Modifier.fillMaxSize().graphicsLayer { rotationX = 180f }) {
             Box(Modifier.padding(top = 22.dp).fillMaxWidth().height(38.dp).background(Color.Black.copy(alpha = 0.72f)))
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -459,13 +414,7 @@ private fun WalletCard(s: CardSummary, turned: Boolean, onClick: () -> Unit) {
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun Chip() {
-    Box(Modifier.size(40.dp, 30.dp).clip(RoundedCornerShape(7.dp)).background(Brush.linearGradient(listOf(Color(0xFFF6D68B), Color(0xFFC79A3E)))), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(18.dp, 30.dp).background(Color(0x33402A00)))
+        CardEdge(shape)
     }
 }
 

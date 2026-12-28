@@ -90,6 +90,8 @@ data class CardSummary(
     val monthTxnCount: Int,
     /** Purchases and refunds of the period: what [monthSpendAedMinor] adds up. */
     val monthSpendCount: Int,
+    /** How many of [monthSpendCount] are refunds. */
+    val monthRefundCount: Int = 0,
     val latestStatement: StatementEntity?,
     /** Payments received in the period: PAYMENT SMS on the card + transfers to it from your account. */
     val monthPaidInMinor: Long = 0,
@@ -346,6 +348,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     monthSpendAedMinor = spendingTotal(t, emptySet()),
                     monthTxnCount = t.size,
                     monthSpendCount = t.count { it.type == TxnType.PURCHASE.name || it.type == TxnType.REFUND.name },
+                    monthRefundCount = t.count { it.type == TxnType.REFUND.name },
                     latestStatement = latest[c.cardKey],
                     monthPaidInMinor = payments[c.cardKey].orEmpty().sumOf { it.amountMinor },
                     monthInMinor = t.filter { it.type == TxnType.TRANSFER_IN.name || it.type == TxnType.REFUND.name }.sumOf { it.amountAedMinor ?: 0L },

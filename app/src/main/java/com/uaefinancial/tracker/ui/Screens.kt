@@ -28,6 +28,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.uaefinancial.tracker.core.DueState
@@ -428,106 +433,145 @@ internal fun ArrangeCards(cards: List<CardEntity>, onReorder: (List<String>) -> 
     }
 }
 
-/** One figure on a card's face. */
-private class Face(val label: String, val value: String, val note: String, val onClick: (() -> Unit)? = null)
-
-/** A card drawn in its own look: bank badge, name, masked number, then four equal boxes with its figures. The list also says what is due. */
+/** Height of a card on screen: the shape of a real card, taller when the phone's text is set larger. */
 @Composable
-fun CardTile(
+internal fun cardHeight(): Dp = (CARD_HEIGHT * LocalDensity.current.fontScale.coerceIn(1f, 1.6f)).dp
+private const val CARD_HEIGHT = 220
+
+/** What a tap on a part of a card does; null = nothing of its own. */
+internal class CardTaps(val spent: (() -> Unit)? = null, val all: (() -> Unit)? = null, val since: ((LocalDate) -> Unit)? = null, val statement: (() -> Unit)? = null)
+
+/** A card in its own look, the same in the list and on its own page. */
+@Composable
+internal fun CardTile(
     s: CardSummary, periodLabel: String, onClick: (() -> Unit)?, onToggle: ((Boolean) -> Unit)?,
-    onSpent: (() -> Unit)? = null, onAll: (() -> Unit)? = null, onSince: ((LocalDate) -> Unit)? = null,
+    taps: CardTaps = CardTaps(), markedPaid: Boolean = false, showStatement: Boolean = true,
 ) {
     val c = s.card
     val art = CardArts.forCard(c)
     val image = rememberCardImage(c)
-    val onPicture = image != null
-    val fg = if (onPicture) Color.White else art.content
-    val fgMuted = if (onPicture) Color.White.copy(alpha = 0.85f) else art.contentMuted
-    val shape = RoundedCornerShape(24.dp)
-    var m = Modifier.fillMaxWidth().alpha(if (c.countInSpending) 1f else 0.6f).clip(shape)
+    val shape = RoundedCornerShape(22.dp)
+    var m = Modifier.fillMaxWidth().height(cardHeight()).clip(shape).greyed(!c.countInSpending)
     if (onClick != null) m = m.clickable(onClick = onClick)
     Box(m) {
-    CardBackground(c, art, image)
-    Column(Modifier.fillMaxWidth().padding(18.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            BankBadge(c.bank, onDarkCard = onPicture || art.lightText)
-            Spacer(Modifier.width(8.dp))
-            Eyebrow(typeLabel(c.cardType) + if (c.owner == com.uaefinancial.tracker.data.CardOwner.FAMILY) " · family" else "", color = fgMuted, modifier = Modifier.weight(1f))
-            if (onToggle != null) {
-                Switch(
-                    checked = c.countInSpending, onCheckedChange = onToggle,
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = fg, checkedTrackColor = fg.copy(alpha = 0.35f),
-                        uncheckedThumbColor = fg.copy(alpha = 0.7f), uncheckedTrackColor = Color.Black.copy(alpha = 0.2f),
-                        uncheckedBorderColor = fg.copy(alpha = 0.4f), checkedBorderColor = Color.Transparent,
-                    ),
-                )
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(CardArts.displayName(c), style = MaterialTheme.typography.titleLarge, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    "•••• " + (c.last4 ?: "----") + if (c.countInSpending) "" else "  not in totals", style = MaterialTheme.typography.bodyMedium, color = fgMuted,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-            }
-            NetworkMark(art.network, fg)
-        }
-        Spacer(Modifier.height(14.dp))
-        fun spends(n: Int) = if (n == 1) "1 spend" else "$n spends"
-        val left = s.latestBalanceMinor?.let { shownAmount(it) } ?: "—"
-        val basis = s.balanceBasis ?: "not known yet"
-        val spent = Face(periodLabel, shownAmount(s.monthSpendAedMinor), spends(s.monthSpendCount), onSpent)
-        val faces = when (c.cardType) {
-            CardTypes.ACCOUNT -> {
-                val net = s.monthInMinor - s.monthOutMinor
-                listOf(
-                    Face("Money in", shownAmount(s.monthInMinor), periodLabel, onAll), Face("Money out", shownAmount(s.monthOutMinor), periodLabel, onAll),
-                    Face("Difference", (if (net >= 0) "+" else "−") + shownAmount(kotlin.math.abs(net)), periodLabel), Face("Balance", left, basis),
-                )
-            }
-            CardTypes.CREDIT -> listOf(
-                spent,
-                s.sinceStatementStart?.let { d -> Face("Since statement", shownAmount(s.sinceStatementMinor), "${spends(s.sinceStatementCount)}, ${d.format(shortDate)}", onSince?.let { { it(d) } }) }
-                    ?: Face("Since statement", "—", "none read yet"),
-                Face("Available", left, basis), Face("Paid in", shownAmount(s.monthPaidInMinor), periodLabel),
-            )
-            else -> listOf(spent, Face("Available", left, basis))
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            faces.chunked(2).forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { row.forEach { FaceBox(it, fg, fgMuted, onPicture, Modifier.weight(1f)) } } }
-        }
-        // On its own page the statements have their own panel under the card.
-        if (onClick != null) s.due?.let { d ->
-            Spacer(Modifier.height(10.dp))
-            val attention = d.missing != null || d.status.state == DueState.UNPAID || d.status.state == DueState.OVERDUE
-            val settled = d.status.state == DueState.PAID || d.status.state == DueState.NOTHING_DUE
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 12.dp, vertical = 8.dp)) {
-                Text(
-                    "Statement ${shown(d.statement.balanceMinor, d.statement.currency)}, due ${fmtEpochDay(d.statement.dueDateEpochDay)}",
-                    style = MaterialTheme.typography.bodySmall, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    if (d.missing != null && settled) "Paid. ${missingText(d.missing)}" else dueStateText(d),
-                    style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = if (attention) Color(0xFFFFB4B4) else Color(0xFFB9F6CA),
-                )
-            }
-        }
-    }
+        CardBackground(c, art, image)
+        CardFace(s, periodLabel, art, image != null, onToggle, taps, markedPaid, showStatement)
+        CardEdge(shape)
     }
 }
 
+/** A thin light line, so that two cards of one colour never run into each other. */
 @Composable
-private fun FaceBox(f: Face, fg: Color, soft: Color, onPicture: Boolean, modifier: Modifier) {
-    val shape = RoundedCornerShape(16.dp)
-    var m = modifier.clip(shape).background(if (onPicture) Color.Black.copy(alpha = 0.45f) else fg.copy(alpha = 0.10f))
-    if (f.onClick != null) m = m.clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = f.onClick)
-    Column(m.padding(horizontal = 12.dp, vertical = 10.dp)) {
-        Text(f.label + if (f.onClick != null) " ›" else "", style = MaterialTheme.typography.bodySmall, color = soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(f.value, style = MaterialTheme.typography.titleMedium, color = fg, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-        Text(f.note, style = MaterialTheme.typography.bodySmall, color = soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+internal fun BoxScope.CardEdge(shape: RoundedCornerShape) = Box(Modifier.matchParentSize().border(1.dp, Color.White.copy(alpha = 0.45f), shape))
+
+/** The figures on a card: who it is, two main ones, up to three small ones, and what is due. */
+@Composable
+internal fun CardFace(s: CardSummary, periodLabel: String, art: CardArt, onPicture: Boolean, onToggle: ((Boolean) -> Unit)?, taps: CardTaps, markedPaid: Boolean, showStatement: Boolean) {
+    val c = s.card
+    val fg = if (onPicture) Color.White else art.content
+    val soft = if (onPicture) Color.White.copy(alpha = 0.92f) else art.contentMuted
+    val small = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp, lineHeight = 15.sp, fontWeight = FontWeight.Normal)
+    val main = MaterialTheme.typography.titleLarge.copy(fontSize = 19.sp, lineHeight = 24.sp, fontWeight = FontWeight.Medium)
+    val value = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium)
+
+    @Composable
+    fun Figure(label: String, amount: String, modifier: Modifier, style: TextStyle, note: String? = null, onTap: (() -> Unit)? = null, below: @Composable () -> Unit = {}) {
+        Column(modifier.then(if (onTap != null) Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onTap) else Modifier)) {
+            Text(label + if (onTap != null) " ›" else "", style = small, color = soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(amount, style = style, color = fg, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+            if (note != null) Text(note, style = small, color = soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            below()
+        }
+    }
+
+    if (onPicture) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.32f)))
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.SpaceBetween) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            BankBadge(c.bank, onDarkCard = onPicture || art.lightText)
+            Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                Text(CardArts.displayName(c), style = MaterialTheme.typography.titleSmall, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val parts = listOfNotNull(
+                    typeLabel(c.cardType), c.last4?.takeIf { !c.nickname.isNullOrBlank() }?.let { "·$it" },
+                    if (c.owner == com.uaefinancial.tracker.data.CardOwner.FAMILY) "family" else null, if (c.countInSpending) null else "not in totals",
+                )
+                Text(parts.joinToString(", "), style = small, color = soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (onToggle != null) {
+                Text(com.uaefinancial.tracker.core.CardWords.switchWord(c.countInSpending), style = small, color = soft, maxLines = 1)
+                Switch(
+                    checked = c.countInSpending, onCheckedChange = onToggle, modifier = Modifier.height(30.dp).scale(0.78f),
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = fg, checkedTrackColor = fg.copy(alpha = 0.4f), checkedBorderColor = Color.Transparent,
+                        uncheckedThumbColor = fg, uncheckedTrackColor = Color.Black.copy(alpha = 0.25f), uncheckedBorderColor = fg.copy(alpha = 0.8f),
+                    ),
+                )
+            } else NetworkMark(art.network, fg)
+        }
+
+        val left = s.latestBalanceMinor?.let { shownWhole(it) } ?: "—"
+        val basis = s.balanceBasis ?: "not known yet"
+        val counts = com.uaefinancial.tracker.core.CardWords.counts(s.monthSpendCount - s.monthRefundCount, s.monthRefundCount)
+        val used = c.creditLimitMinor?.takeIf { it > 0 && c.cardType == CardTypes.CREDIT }?.let { l -> s.latestBalanceMinor?.let { Utilisation(l, it).percent } }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (c.cardType == CardTypes.ACCOUNT) {
+                val net = s.monthInMinor - s.monthOutMinor
+                Figure("Balance", "${Home.code} $left", Modifier.weight(1.15f), main, basis)
+                Figure("Difference", (if (net >= 0) "+" else "−") + shownWhole(kotlin.math.abs(net)), Modifier.weight(1f), main, periodLabel)
+            } else {
+                Figure(com.uaefinancial.tracker.core.CardWords.spentIn(periodLabel), "${Home.code} ${shownWhole(s.monthSpendAedMinor)}", Modifier.weight(1.15f), main, counts, taps.spent)
+                Figure("Available", left, Modifier.weight(1f), main, if (used == null) basis else null) {
+                    if (used != null) Box(Modifier.padding(top = 6.dp, end = 4.dp).fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)).background(fg.copy(alpha = 0.28f))) {
+                        Box(Modifier.fillMaxHeight().fillMaxWidth((used / 100f).coerceIn(0.02f, 1f)).background(fg))
+                    }
+                }
+            }
+        }
+
+        if (c.cardType != CardTypes.DEBIT) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (c.cardType == CardTypes.ACCOUNT) {
+                Figure("Money in", shownWhole(s.monthInMinor), Modifier.weight(1f), value, onTap = taps.all)
+                Figure("Money out", shownWhole(s.monthOutMinor), Modifier.weight(1f), value, onTap = taps.all)
+                Figure("Spent", shownWhole(s.monthSpendAedMinor), Modifier.weight(1f), value, onTap = taps.spent)
+            } else {
+                val start = s.sinceStatementStart
+                Figure("Since statement", if (start == null) "—" else shownWhole(s.sinceStatementMinor), Modifier.weight(1.3f), value, onTap = start?.let { d -> taps.since?.let { { it(d) } } })
+                Figure("Paid in", shownWhole(s.monthPaidInMinor), Modifier.weight(0.9f), value)
+                Figure("Limit used", if (used == null) "—" else "$used%", Modifier.weight(0.9f), value)
+            }
+        }
+
+        if (showStatement && c.cardType == CardTypes.CREDIT) StatementStrip(s.due, markedPaid, taps.statement)
+    }
+}
+
+/** One line: the statement and when it is due. An old settled one never hides that the next has not come. */
+@Composable
+private fun StatementStrip(d: CardDue?, markedPaid: Boolean, onTap: (() -> Unit)?) {
+    val word = d?.let { com.uaefinancial.tracker.core.DueWord.of(it.status, markedPaid) }
+    val open = word == com.uaefinancial.tracker.core.DueWord.OPEN
+    val (text, end) = when {
+        d == null -> "No statement read yet" to ""
+        d.missing != null && !open -> missingText(d.missing) to ""
+        else -> {
+            val cur = d.statement.currency
+            val day = LocalDate.ofEpochDay(d.statement.dueDateEpochDay).format(shortDate)
+            val days = d.status.daysLeft
+            (if (open && d.status.paidMinor > 0) "Left to pay ${shownWhole(d.status.remainingMinor, cur)}, due $day" else "Statement ${shownWhole(d.statement.balanceMinor, cur)}, due $day") to when (word) {
+                com.uaefinancial.tracker.core.DueWord.OPEN -> if (days < 0) "${-days} days late" else if (days == 0L) "today" else if (days == 1L) "tomorrow" else "in $days days"
+                com.uaefinancial.tracker.core.DueWord.MARKED_PAID, com.uaefinancial.tracker.core.DueWord.PAID -> "Paid"
+                com.uaefinancial.tracker.core.DueWord.NOTHING_DUE -> "Nothing due"
+                else -> "Old"
+            }
+        }
+    }
+    val style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 16.sp)
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color.Black.copy(alpha = 0.45f))
+            .then(if (onTap != null) Modifier.clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onTap) else Modifier).padding(horizontal = 12.dp, vertical = 7.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(text, style = style, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        if (end.isNotEmpty()) Text(end, style = style, fontWeight = FontWeight.SemiBold, color = if (open) Color(0xFFFFD9A8) else Color(0xFFB9F6CA), maxLines = 1)
     }
 }
 
@@ -797,7 +841,7 @@ fun CardDetailScreen(
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         // ---- the card, then its five pages
         if (tab == 0) item(key = "period") { Column { periodBar() } }
-        item(key = "tile") { CardTile(summary, periodLabel, onClick = null, onToggle = null, onSpent = onShowSpends, onAll = onShowTransactions, onSince = onShowSinceStatement) }
+        item(key = "tile") { CardTile(summary, periodLabel, onClick = null, onToggle = null, taps = CardTaps(onShowSpends, onShowTransactions, onShowSinceStatement), showStatement = false) }
         item(key = "tabs") { Segments(listOf("Now", "Statements", "Profile", "Look", "Manage"), tab, { tab = it }) }
         if (tab == 0) {
         summary.due?.let { d -> item(key = "statements-pair") { StatementPair(d, markedPaid, onMarkPaid, onCheckStatement) } }
