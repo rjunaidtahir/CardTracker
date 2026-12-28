@@ -1,5 +1,5 @@
 {
-  "version": 96,
+  "version": 97,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -1587,7 +1587,8 @@
         "MASLINA RESORT",
         "VOYAGE TORBA",
         "PRINCESS TOURISM",
-        "FLIGHTCONNECTIONS"
+        "FLIGHTCONNECTIONS",
+        "AIR INDIA"
       ]
     },
     {
@@ -1694,7 +1695,8 @@
         "VUE ENTERTAINMENT",
         "STUBHUB",
         "ODEON",
-        "YOUTUBE"
+        "YOUTUBE",
+        "LEGOLAND"
       ]
     },
     {
