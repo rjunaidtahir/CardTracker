@@ -1,5 +1,5 @@
 {
-  "version": 98,
+  "version": 99,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -2588,6 +2588,11 @@
         "label": "Request: HSBC app money request",
         "bank": "hsbc uk",
         "pattern": "^[^.\\r\\n]{1,60}? has requested money from you on your HSBC Mobile Banking app\\.\\s*On approving the request,\\s*[A-Za-z.]{2,4}\\s*[\\d,]*\\.?\\d+ will be debited from your account\\.?\\s*$"
+      },
+      {
+        "label": "Advert: Wio split purchase instalments",
+        "bank": "wio",
+        "pattern": "^[^A-Za-z0-9]{0,8}\\s*Pay back as low as\\s+[A-Z]{3}\\s*[\\d,.]+\\s+monthly\\.\\s*Split your recent purchase of\\s+[A-Z]{3}\\s*[\\d,.]+\\s+over\\s+\\d{1,2}\\s+months\\.\\s*Or go\\s+\\d{1,2}%\\s+interest over\\s+\\d{1,2}\\s+months\\.\\s*Your call\\.?\\s*$"
       }
     ],
     "readingPolicy": {
