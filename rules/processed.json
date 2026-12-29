@@ -1,15 +1,15 @@
 {
-  "lastTimestamp": "2026-12-29T10:44:03",
+  "lastTimestamp": "2026-12-29T21:40:02",
   "lastRun": {
-    "timestamp": "2026-12-29T07:23:00Z",
-    "packVersion": 98,
+    "timestamp": "2026-12-29T19:23:00Z",
+    "packVersion": 99,
     "newRules": 0,
-    "newIgnores": 0,
+    "newIgnores": 1,
     "newWords": 0,
     "sendMore": 0,
     "askGatedEntries": 0,
-    "categoryWords": 9,
-    "commit": "1f00ca1",
-    "note": "Loop run 29 Dec 11-23: pack v98, 9 category words. 78 new rows. ask/askGated stay until 136."
+    "categoryWords": 0,
+    "commit": "8b0b079",
+    "note": "Loop run 29 Dec 23-23: pack v99, 1 ignore (Wio split-purchase advert), Replay audit + Build APK green. 48 new rows. ask/askGated stay until 136."
   }
 }
