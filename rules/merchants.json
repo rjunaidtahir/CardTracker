@@ -1,5 +1,5 @@
 {
-  "lastTimestamp": "12/28/2026 10:17:30",
+  "lastTimestamp": "12/29/2026 10:44:03",
   "examples": [
     {
       "name": "SUNRISE CITY SPMKT OUD",
@@ -2151,6 +2151,42 @@
     },
     {
       "name": "AIR INDIA CHARTERS LTD MUMBAI IND",
+      "category": "Travel"
+    },
+    {
+      "name": "VICTORIAS SECRET DUBAI",
+      "category": "Shopping"
+    },
+    {
+      "name": "HITECH MOBILE PHONES ABU DHABI",
+      "category": "Shopping"
+    },
+    {
+      "name": "WEAR MART BRANCH 3",
+      "category": "Shopping"
+    },
+    {
+      "name": "CHICKING ABU DHABI",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "GUGGENHEIM ABU DHABI",
+      "category": "Entertainment"
+    },
+    {
+      "name": "EXPRESS AUTO WASH",
+      "category": "Fuel & transport"
+    },
+    {
+      "name": "GO FRESH HYPER MARKE",
+      "category": "Groceries"
+    },
+    {
+      "name": "GRAND MAJESTIC HYPER",
+      "category": "Groceries"
+    },
+    {
+      "name": "AIRPORT LOUNGE VISIT",
       "category": "Travel"
     }
   ],

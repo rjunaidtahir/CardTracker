@@ -1,5 +1,5 @@
 {
-  "version": 97,
+  "version": 98,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -1209,7 +1209,9 @@
         "DMART",
         "ABUDHABICOOP",
         "AD COOPS",
-        "TOURIST AL MADEENA"
+        "TOURIST AL MADEENA",
+        "GO FRESH HYPER",
+        "GRAND MAJESTIC"
       ]
     },
     {
@@ -1365,7 +1367,8 @@
         "HAKKIZADE",
         "SBUX",
         "SUGAHOLIC",
-        "ZUMA"
+        "ZUMA",
+        "CHICKING"
       ]
     },
     {
@@ -1391,7 +1394,8 @@
         "TFL TRAVEL",
         "TEE JAY LIMO",
         "YANGO",
-        "PARKONIC"
+        "PARKONIC",
+        "EXPRESS AUTO WASH"
       ]
     },
     {
@@ -1522,7 +1526,10 @@
         "WHSMITH",
         "STOCKMANN",
         "HARVEY NICHOLS",
-        "RIVOLI"
+        "RIVOLI",
+        "VICTORIAS SECRET",
+        "HITECH MOBILE",
+        "WEAR MART"
       ]
     },
     {
@@ -1588,7 +1595,8 @@
         "VOYAGE TORBA",
         "PRINCESS TOURISM",
         "FLIGHTCONNECTIONS",
-        "AIR INDIA"
+        "AIR INDIA",
+        "AIRPORT LOUNGE"
       ]
     },
     {
@@ -1696,7 +1704,8 @@
         "STUBHUB",
         "ODEON",
         "YOUTUBE",
-        "LEGOLAND"
+        "LEGOLAND",
+        "GUGGENHEIM"
       ]
     },
     {
