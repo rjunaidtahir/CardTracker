@@ -1,5 +1,5 @@
 {
-  "version": 100,
+  "version": 101,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -2616,6 +2616,10 @@
         "label": "Notice: FAB card limit decrease done",
         "bank": "fab",
         "pattern": "^Dear Customer,\\s*Your request for a credit card limit decrease with the reference number\\s+[^\\r\\n]{1,40}?\\s+dated\\s+[^\\r\\n]{4,30}?\\s+has been processed\\.?\\s*$"
+      },
+      {
+        "label": "Advert: iMobile new year PIN-less",
+        "pattern": "^Step into a new year of PIN-less payments\\.\\s*Faster payments up to\\s+[^\\d\\s]{1,4}\\s*[\\d,.]+\\s+with UPI biometric authentication\\.?\\s*$"
       }
     ],
     "readingPolicy": {
