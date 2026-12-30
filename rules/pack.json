@@ -1,5 +1,5 @@
 {
-  "version": 99,
+  "version": 100,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -2593,6 +2593,29 @@
         "label": "Advert: Wio split purchase instalments",
         "bank": "wio",
         "pattern": "^[^A-Za-z0-9]{0,8}\\s*Pay back as low as\\s+[A-Z]{3}\\s*[\\d,.]+\\s+monthly\\.\\s*Split your recent purchase of\\s+[A-Z]{3}\\s*[\\d,.]+\\s+over\\s+\\d{1,2}\\s+months\\.\\s*Or go\\s+\\d{1,2}%\\s+interest over\\s+\\d{1,2}\\s+months\\.\\s*Your call\\.?\\s*$"
+      },
+      {
+        "label": "Advert: iMobile PIN-less UPI",
+        "pattern": "^(?:PIN-less payments are here\\.\\s*Pay up to\\s+[^\\d\\s]{1,4}\\s*[\\d,.]+\\s+with biometric authentication on\\s+[^\\r\\n]{1,30}?|(?:Grocery runs, now made quicker|Bill on the table\\? Pay in seconds\\.)\\.?\\s*PIN-less UPI payments up to\\s+[^\\d\\s]{1,4}\\s*[\\d,.]+\\s+on\\s+[^\\r\\n]{1,30}?)\\.?\\s*$"
+      },
+      {
+        "label": "Advert: iMobile fingerprint UPI",
+        "pattern": "^Buying gifts made faster\\s*&\\s*merrier\\.\\s*Use fingerprint\\s*/\\s*Face ID for UPI payments up to\\s+[^\\d\\s]{1,4}\\s*[\\d,.]+\\.?\\s*$"
+      },
+      {
+        "label": "Advert: ADCB Shukran Emax offer",
+        "bank": "adcb",
+        "pattern": "^Time for an upgrade\\?\\s*Get up to\\s+[A-Z]{3}\\s*[\\d,.]+\\s+bonus\\s*&\\s*\\d{1,2}%\\s+back as Shukrans on latest gadgets at Emax with Shukran ADCB Islamic Card\\.\\s*Apply-?\\s*\\S+\\s*$"
+      },
+      {
+        "label": "Notice: HSBC card spend limit reduced",
+        "bank": "hsbc",
+        "pattern": "^As requested, we.ve reduced the spend limit on your HSBC credit card ending\\s+\\d{4}\\s+from\\s+[A-Z]{3}\\s*[\\d,.]+\\s+to\\s+[A-Z]{3}\\s*[\\d,.]+\\.\\s*If you need anything else, call the number on the back of your card\\.?\\s*$"
+      },
+      {
+        "label": "Notice: FAB card limit decrease done",
+        "bank": "fab",
+        "pattern": "^Dear Customer,\\s*Your request for a credit card limit decrease with the reference number\\s+[^\\r\\n]{1,40}?\\s+dated\\s+[^\\r\\n]{4,30}?\\s+has been processed\\.?\\s*$"
       }
     ],
     "readingPolicy": {
