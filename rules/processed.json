@@ -1,15 +1,15 @@
 {
-  "lastTimestamp": "2026-12-29T21:40:02",
+  "lastTimestamp": "2026-12-30T11:19:12",
   "lastRun": {
-    "timestamp": "2026-12-29T19:23:00Z",
-    "packVersion": 99,
+    "timestamp": "2026-12-30T07:23:00Z",
+    "packVersion": 100,
     "newRules": 0,
-    "newIgnores": 1,
+    "newIgnores": 5,
     "newWords": 0,
     "sendMore": 0,
     "askGatedEntries": 0,
     "categoryWords": 0,
-    "commit": "8b0b079",
-    "note": "Loop run 29 Dec 23-23: pack v99, 1 ignore (Wio split-purchase advert), Replay audit + Build APK green. 48 new rows. ask/askGated stay until 136."
+    "commit": "99b3d48",
+    "note": "Loop run 30 Dec 11-23: pack v100, 5 ignores (iMobile PIN-less x2, ADCB Shukran advert, HSBC and FAB limit notices), Replay audit + Build APK green. 73 new rows. ask/askGated stay until 136."
   }
 }
