@@ -328,6 +328,25 @@ class Pairing291DbTest {
         assertEquals("the other account keeps only its own", 1, txns().count { it.cardKey == "CBD ·6677" })
     }
 
+    @Test fun a_card_an_older_build_left_on_hold_for_a_lost_account_clears_at_the_next_re_read() {
+        repo.whichAccountPrompt = false
+        sms(namedBody, at(9)); sms(unnamedBody, at(10))
+        repo.whichAccountPrompt = true
+        sms(namedBody.replace("4455", "6677").replace("20.00", "21.00"), at(11))
+        val held = txns().first { it.amountMinor == 7_500L }
+        // As the older build saved it: the new reading has no account.
+        runBlocking {
+            db.dao().insertReading(SmsReadingEntity(
+                smsId = held.smsId!!, engineVersion = 10, createdAt = at(12),
+                keptSummary = "purchase AED 75.00 · SOME SHOP · CBD 4455",
+                newSummary = "purchase AED 75.00 · SOME SHOP (changes: card or account, card digits)",
+            ))
+        }
+        val before = total()
+        reread(); assertKeptOn4455("re-read after the update")
+        assertEquals(3, txns().size); assertEquals(before, total())
+    }
+
     @Test fun your_answer_for_similar_messages_survives_a_re_read_with_two_accounts() {
         sms(namedBody, at(8)); sms(namedBody.replace("4455", "6677").replace("20.00", "21.00"), at(9))
         sms(unnamedBody, at(10)); sms(unnamedBody.replace("75.00", "76.00"), at(11))

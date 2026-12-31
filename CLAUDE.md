@@ -23,6 +23,8 @@ depends on any one computer. If the owner says something different, the owner wi
 
 ## Building and testing
 - Builds and tests run in GitHub Actions: "Build APK" and "Emulator smoke test" (jobs `smoke`, `screens`, `database`, `update`).
+- A change to how a stored message is read or filed must raise `ENGINE_VERSION` (`SmsParser.kt`). Without it phones do not
+  re-read old messages after the update, and old "On hold" cards stay.
 - After each stage run the tests, push, and confirm the Fils Beta build passed.
 - Every push to an `engine-*` branch publishes a new beta. For a change to documents only, put `[skip ci]` in the commit message.
 - A newer push cancels emulator checks that are still running.

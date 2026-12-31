@@ -12,11 +12,12 @@ import com.uaefinancial.tracker.core.UAE_OFFSET_MINUTES
 object SmsParser {
 
     /**
-     * Bump this whenever a change here, in BankRules.kt or in SmartParser.kt can read a stored message differently.
+     * Bump this whenever a change here, in BankRules.kt or in SmartParser.kt can read a stored message differently, or a
+     * change in Repository.kt can file one differently (11: an entry keeps its account when its message names none).
      * The apps re-read every stored message once when it changes, so fixes reach messages already in Needs review
      * (and a message a newer rule recognises as an OTP is deleted).
      */
-    const val ENGINE_VERSION: Int = 10
+    const val ENGINE_VERSION: Int = 11
 
     /** UAE time: UTC+4 all year. Zones are passed as minutes ahead of UTC. */
     const val UAE_ZONE: Int = UAE_OFFSET_MINUTES
