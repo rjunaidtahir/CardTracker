@@ -140,6 +140,7 @@ fun HomeScreen(
     val lastSyncAt by vm.lastSyncAt.collectAsStateWithLifecycle()
     val syncing by vm.syncing.collectAsStateWithLifecycle()
     val notice by vm.duplicateNotice.collectAsStateWithLifecycle()
+    val twins by vm.twinNotice.collectAsStateWithLifecycle()
     val stepsDone by vm.firstStepsDone.collectAsStateWithLifecycle()
     val stepsHidden by vm.firstStepsHidden.collectAsStateWithLifecycle()
     val names = remember(categories) { categories.associate { it.id to it.name } }
@@ -188,6 +189,13 @@ fun HomeScreen(
                     InkButton("OK", vm::dismissDuplicateNotice)
                     LinkText("Undo", { vm.undoDuplicates() })
                 }
+            }
+        }
+        if (twins > 0) item(key = "twins") {
+            Panel(Modifier.padding(horizontal = Gutter).fillMaxWidth()) {
+                Text(if (twins == 1) "Joined 1 payment that was counted twice" else "Joined $twins payments that were counted twice", style = MaterialTheme.typography.titleSmall)
+                Text("The bank sent two messages for each. They are now one entry, on the account the bank named.", style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(top = 2.dp))
+                Row(modifier = Modifier.padding(top = 10.dp)) { InkButton("OK", vm::dismissTwinNotice) }
             }
         }
         if (o.loaded && lastSyncAt == null && o.txnCount == 0) item(key = "welcome") {

@@ -530,6 +530,20 @@ interface AppDao {
         id: Long, smsId: Long, merchant: String, counterpartyKey: String?, availableLimitMinor: Long?, timestamp: Long, type: String,
     )
 
+    /** 3.0: FAB's two messages for one payment or bill are one entry (AccountTwins). */
+    @Query(
+        "UPDATE transactions SET pairedSmsId = :smsId, type = :type, merchant = :merchant, merchantKey = :merchantKey, cardKey = :cardKey, " +
+            "cardLast4 = :cardLast4, counterpartyKey = :counterpartyKey, availableLimitMinor = :availableLimitMinor, timestamp = :timestamp, " +
+            "categoryId = :categoryId, categoryUserSet = :categoryUserSet, checkNote = NULL WHERE id = :id",
+    )
+    suspend fun joinAccountTwin(
+        id: Long, smsId: Long, type: String, merchant: String, merchantKey: String?, cardKey: String, cardLast4: String?, counterpartyKey: String?,
+        availableLimitMinor: Long?, timestamp: Long, categoryId: Long?, categoryUserSet: Boolean,
+    )
+
+    @Query("SELECT * FROM sms WHERE bank = :bank AND status != 'DISMISSED' AND receivedAt BETWEEN :from AND :to ORDER BY receivedAt ASC")
+    suspend fun smsNear(bank: String, from: Long, to: Long): List<SmsEntity>
+
     /** Debits that could be the other half of a transfer message that doesn't name the account (any account at the bank). */
     @Query(
         "SELECT * FROM transactions WHERE bank = :bank AND type IN ('TRANSFER_OUT', 'PURCHASE') AND amountMinor = :amountMinor " +

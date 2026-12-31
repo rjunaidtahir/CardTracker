@@ -102,6 +102,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("duplicate_cleanup_done", false)
         set(v) { sp.edit { putBoolean("duplicate_cleanup_done", v) } }
 
+    /** 3.0: how many payments counted twice (two messages) re-reads joined, until you tap OK on Home. */
+    var twinNotice: Int
+        get() = sp.getInt("twin_notice", 0)
+        set(v) { sp.edit { putInt("twin_notice", v) } }
+
     /** 3.0: how many purchases the clean-up joined, until you have seen the notice on Home. */
     var duplicateNotice: Int
         get() = sp.getInt("duplicate_notice", 0)

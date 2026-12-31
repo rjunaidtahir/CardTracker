@@ -70,6 +70,13 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
     /** The entry each message had before the current re-read: a message that names no account keeps the one its entry is on. */
     @Volatile private var reparseRow: Map<Long, TransactionEntity> = emptyMap()
 
+    /** 3.0: the two messages of one FAB payment or bill (AccountTwins), found for the whole current re-read, by message. */
+    @Volatile private var reparseTwins: Map<Long, com.uaefinancial.tracker.core.AccountTwins.Twin> = emptyMap()
+
+    /** 3.0: payments the last re-reads joined that were counted twice, for the note on Home. */
+    val twinNotice = kotlinx.coroutines.flow.MutableStateFlow(prefs?.twinNotice ?: 0)
+    fun dismissTwinNotice() { prefs?.twinNotice = 0; twinNotice.value = 0 }
+
     /**
      * 2.9.1: messages that were set to "waiting", "merged" or "Which account?" in the current re-read pass. A re-read rebuilds in time
      * order, so states left from an earlier pass are not used to pair anything ([stateOf]).
@@ -509,6 +516,7 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
         keyChangesByBank.clear()
         readMeta.clear()
         repairIgnored.clear()
+        twinsJoined = 0
         guardOut.clear()
         guardEvents.clear()
         readingChangedPass = 0
@@ -524,8 +532,10 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
             // (Typed entries are untouched; card settings are kept.)
             dao.deleteAllSmsTxns()
             dao.deleteAllStatements()
-            for (s in all) {
-                val o = applyParse(s.id, s.dedupKey, SmsParser.parse(s.sender, s.body, s.receivedAt), s.receivedAt, s.bank)
+            val read = all.map { it to SmsParser.parse(it.sender, it.body, it.receivedAt) }
+            reparseTwins = twinsAmong(read)
+            for ((s, parsed) in read) {
+                val o = applyParse(s.id, s.dedupKey, parsed, s.receivedAt, s.bank)
                 counts[o] = (counts[o] ?: 0) + 1
             }
             rejoinDuplicates()
@@ -548,7 +558,8 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
         } catch (e: GuardRollback) {
             if (!cardSteps) throw e
             cardSteps = false
-        } } } finally { reparsing = false; readMeta.clear(); reparseHadRow = emptySet(); reparseRow = emptyMap() }
+        } } } finally { reparsing = false; readMeta.clear(); reparseHadRow = emptySet(); reparseRow = emptyMap(); reparseTwins = emptyMap() }
+        if (twinsJoined > 0 && !force) { val n = twinNotice.value + twinsJoined; prefs?.twinNotice = n; twinNotice.value = n }
         lastReadingChanged += readingChangedPass
         // 2.9.1: reports of what the guard did go out only once the re-read is saved (a rolled-back pass reports nothing).
         for (g in guardOut) runCatching {
@@ -574,6 +585,27 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
     }
 
     private val pendingOtp = mutableSetOf<Long>()
+
+    /** Payments that had two entries before the current re-read and have one after it. */
+    private var twinsJoined = 0
+
+    private fun twinsAmong(read: List<Pair<SmsEntity, ParseResult>>): Map<Long, com.uaefinancial.tracker.core.AccountTwins.Twin> =
+        com.uaefinancial.tracker.core.AccountTwins.match(read.mapNotNull { (s, p) ->
+            if (p !is ParseResult.Transaction) return@mapNotNull null
+            val lacks = com.uaefinancial.tracker.core.AccountTwins.lacksAccount(p.ruleId) ?: return@mapNotNull null
+            // Each side must be what its rule says: the debit names an account, the other message does not.
+            if (lacks != (p.txn.cardLast4 == null)) return@mapNotNull null
+            com.uaefinancial.tracker.core.AccountTwins.Msg(s.id, s.receivedAt, s.source, p.txn.bank, Money.toMinor(p.txn.amount), p.txn.currency, p.txn.cardLast4)
+        }).flatMap { listOf(it.purpose to it, it.debit to it) }.toMap()
+
+    /** The other message of the same FAB payment or bill, when it is certain. */
+    private suspend fun twinOf(smsId: Long, ruleId: String?): com.uaefinancial.tracker.core.AccountTwins.Twin? {
+        if (reparsing) return reparseTwins[smsId]
+        if (ruleId != FIX_RULE && com.uaefinancial.tracker.core.AccountTwins.lacksAccount(ruleId) == null) return null
+        val me = dao.smsById(smsId) ?: return null
+        val w = 6 * com.uaefinancial.tracker.core.AccountTwins.WINDOW_MS
+        return twinsAmong(dao.smsNear(me.bank ?: return null, me.receivedAt - w, me.receivedAt + w).map { it to SmsParser.parse(it.sender, it.body, it.receivedAt) })[smsId]
+    }
 
     /** Read messages whose money reading a re-read wanted to change (soft or key change), counted by [guardChanges] (2.8 event:reading-changed). */
     @Volatile var lastReadingChanged = 0
@@ -805,6 +837,7 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
                 softNewBank = firstBank != null && firstBank in com.uaefinancial.tracker.parser.ReadingPolicy.softNewBanks,
                 repairRule = if (after.isEmpty()) ids.all { it in repairIgnored } else metas.size == ids.size && metas.all { it.repairRule },
                 untouched = os.isEmpty() && ot.size == 1 && untouched(ot.single(), firstSms),
+                accountTwins = os.isEmpty() && ns.isEmpty() && ids.size == 2 && reparseTwins[ids[0]]?.let { setOf(it.purpose, it.debit) == ids.toSet() } == true,
             )
             val d = ReReadGuard.decide(before, after, ctx)
             ReReadGuard.typeMoveOf(before, after, ctx, d)?.let { typeMoves += it }
@@ -890,6 +923,7 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
         }
         for (g in pending) if (g !in failed) {
             readingChangedPass++
+            if (g.decision.by == ReReadGuard.By.ACCOUNT_TWINS && g.before.size == 2) twinsJoined++
             for (id in g.ids) dao.clearReadings(id)   // the change is applied: a card held earlier for it is no longer needed
             if ("card-or-account" in g.decision.changes || "bank" in g.decision.changes) {
                 val shown = g.sms?.bank?.trim() ?: continue
@@ -1247,6 +1281,13 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
         val walletIncoming = isAggBank(read0.bank)
         val hadRowBefore = reparsing && smsId in reparseHadRow
         var shortcutLast4: String? = null
+        // 3.0: FAB's other message for this money names the account (or this is that message). That beats the account an entry already
+        // has, unless you set another account, amount or currency on this message yourself.
+        val twin = (if (placement == null && !pairOnly) twinOf(smsId, r.ruleId) else null)?.takeIf { w ->
+            t.cardLast4 == null || t.cardLast4 == w.last4
+        }
+        val saysPurpose = twin != null && twin.purpose == smsId
+        if (twin != null && t.cardLast4 == null) t = t.copy(cardLast4 = twin.last4, cardType = CardType.ACCOUNT)
         // A re-read of a message that names no account: the entry stays on the account it already has (the only one at the time, your
         // answer, or its other message). Without this a second account at the bank would take the account off every older entry.
         if (reparsing && placement == null && product == null && r.ruleId != FIX_RULE && r.ruleId != SI_RULE && t.cardLast4 == null &&
@@ -1395,6 +1436,29 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
         }
         val merchantKey = CategoryRules.merchantKey(t.merchant)
 
+        // 3.0: the other message of this payment or bill already has its entry: they become one. The message that says what it was for
+        // gives the name, type, time and category; the one that names the account gives the account and the balance.
+        val twinRow = if (twin == null || key == null) null else dao.txnsForSmsNow(if (saysPurpose) twin.debit else twin.purpose).singleOrNull()
+            ?.takeIf { it.pairedSmsId == null && it.amountMinor == Money.toMinor(t.amount) && it.currency == t.currency && (it.cardKey == key || it.cardKey == null) }
+        if (twinRow != null) {
+            val type = if (saysPurpose) t.type.name else twinRow.type
+            val merchant = if (saysPurpose) t.merchant else twinRow.merchant
+            val mk = CategoryRules.merchantKey(merchant)
+            // Your own category stays; when both messages have one, the one on the bill or payment.
+            val chosen = if (!saysPurpose && twinRow.categoryUserSet) null else dao.overrideFor(dedupKey)
+            dao.joinAccountTwin(
+                id = twinRow.id, smsId = smsId, type = type, merchant = merchant, merchantKey = mk, cardKey = key!!, cardLast4 = t.cardLast4,
+                counterpartyKey = if (saysPurpose) counterpartyKey else twinRow.counterpartyKey,
+                availableLimitMinor = twinRow.availableLimitMinor ?: t.availableLimit?.let { Money.toMinor(it) },
+                timestamp = if (saysPurpose) t.timestamp else twinRow.timestamp,
+                categoryId = if (chosen != null) chosen.categoryId else if (twinRow.categoryUserSet || !saysPurpose) twinRow.categoryId
+                    else resolveCategory(null, mk, merchant, t.type, twinRow.amountMinor),
+                categoryUserSet = chosen != null || twinRow.categoryUserSet,
+            )
+            dao.setSmsResult(smsId, SmsStatus.TRANSACTION, t.bank, r.ruleId, "Same transaction as #${twinRow.id} (merged)")
+            return IngestOutcome.MERGED
+        }
+
         // Two SMS for one transfer (e.g. FAB "Outward Remittance Debit" + "funds transfer processed"): merge.
         // Only a message that names the destination pairs with one that doesn't (never two transfers with each other).
         // 2.8 (lever `pairs`, spec 7.1): a pack rule may declare a pair group too. Built-in (FAB) pairs work exactly as before.
@@ -1403,7 +1467,7 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
         val rule = BankRules.ruleById(r.ruleId) ?: packRule
         val group = rule?.pairGroup
         // A generic "amount debited" SMS (PURCHASE, e.g. an EMI) can be the same money as a transfer SMS.
-        if (rule != null && group != null && key != null && placement == null && (t.type == TxnType.TRANSFER_OUT || t.type == TxnType.PURCHASE)) {
+        if (twin == null && rule != null && group != null && key != null && placement == null && (t.type == TxnType.TRANSFER_OUT || t.type == TxnType.PURCHASE)) {
             val hasTo = rule.namesDestination
             val groupRules = (BankRules.banks.flatMap { it.rules } + (if (pairsOn) SmsParser.packRuleIdsInGroup(group).mapNotNull { SmsParser.packRuleById(it) } else emptyList()))
                 .filter { it.pairGroup == group && it.namesDestination != hasTo }
@@ -1563,7 +1627,11 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
             leverOn(com.uaefinancial.tracker.parser.RulesPack.Lever.CROSS_SOURCE_MERGE)
         ) bindWaitingWallet(newId, smsId, t, amountMinor)
         // 2.9.1: money that was waiting for "Which account?" and is the other half of this row (same transfer) joins it.
-        if (!walletIncoming && placement == null && whichAccountPrompt) bindWaitingQuestion(newId, smsId, t, amountMinor, merchantKey)
+        if (twin == null && !walletIncoming && placement == null && whichAccountPrompt) bindWaitingQuestion(newId, smsId, t, amountMinor, merchantKey)
+        // 3.0: the bill or card payment that was waiting for this debit joins it now.
+        if (twin != null && !saysPurpose && !reparsing) dao.smsById(twin.purpose)?.takeIf { it.status == SmsStatus.FAILED }?.let { w ->
+            applyParse(w.id, w.dedupKey, SmsParser.parse(w.sender, w.body, w.receivedAt), w.receivedAt, w.bank)
+        }
         // 2.8 `needsTwin`: a "now on its way" message that was waiting for this transfer joins it now (nearest one only).
         if (t.type == TxnType.TRANSFER_OUT && leverOn(com.uaefinancial.tracker.parser.RulesPack.Lever.NEEDS_TWIN)) bindWaitingTwin(newId, t.bank, amountMinor, t.currency, t.timestamp)
         if (entity.categoryId == CategoryRules.OTHER && !entity.categoryUserSet && !reparsing) onOtherMerchant?.invoke(entity.merchant, t.type)

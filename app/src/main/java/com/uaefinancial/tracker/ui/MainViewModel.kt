@@ -813,6 +813,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Purchases that were saved twice and are now joined; 0 = nothing to tell. */
     val duplicateNotice: MutableStateFlow<Int> = ctApp.duplicateNotice
     fun dismissDuplicateNotice() { prefs.duplicateNotice = 0; duplicateNotice.value = 0 }
+    val twinNotice: StateFlow<Int> = repo.twinNotice
+    fun dismissTwinNotice() = repo.dismissTwinNotice()
     fun undoDuplicates() = viewModelScope.launch {
         withContext(Dispatchers.IO) { repo.undoDuplicateMerges() }
         dismissDuplicateNotice()

@@ -52,6 +52,7 @@ object ReReadGuard {
         const val SOFT_NEW = "softNew"
         const val MERCHANT = "merchant-named"
         const val REPAIR = "repair"
+        const val ACCOUNT_TWINS = "account-twins"
     }
 
     /** Reason codes (report `held:<reason>`). Plain words, no digits. */
@@ -132,6 +133,8 @@ object ReReadGuard {
         val repairRule: Boolean = false,
         /** 3.0: you never edited, categorised, noted or fixed this entry, and no other message is joined to it. */
         val untouched: Boolean = false,
+        /** 3.0: the group is exactly the two messages of one payment, and one of them names the account ([AccountTwins]). */
+        val accountTwins: Boolean = false,
     )
 
     val placeholderMerchants = ReadingGaps.placeholderMerchants
@@ -200,6 +203,11 @@ object ReReadGuard {
         if (before.isEmpty()) return Decision.Unchanged
         val changes = changedFields(before, after)
         if (!isMaterial(before, after)) return Decision.Unchanged
+        // 3.0: two messages of one payment become one entry on the account one of them names. The money must be the same everywhere.
+        val one = after.singleOrNull()
+        if (ctx.accountTwins && one != null && before.size <= 2 && CardKeys.formOf(one.cardKey) == CardKeys.Form.DIGITS &&
+            before.all { it.kind == one.kind && it.amountMinor == one.amountMinor && it.currency == one.currency && it.bank == one.bank && it.direction == one.direction }
+        ) return Decision.Apply(By.ACCOUNT_TWINS, keepOldTime = false, allowCountedChange = true, changes = changes)
         val repairable = ctx.repairRule && ctx.untouched && ctx.messages == 1 && before.size == 1
         if (after.isEmpty()) return if (repairable) Decision.Remove else Decision.Keep(Reason.READING_REMOVED, review = ctx.repairRule, changes)
         // 3.0: a `repair` rule may correct the money of one entry you never touched, on the same card of the same bank.
@@ -361,6 +369,20 @@ object ReReadGuard {
         expected: List<Row>, cardExists: (String) -> Boolean,
     ): String? {
         if (stored.size > before.size) return "duplicate"
+        if (apply.by == By.ACCOUNT_TWINS) {
+            val n = stored.singleOrNull() ?: return "duplicate"
+            val x = expected.singleOrNull() ?: return "missing"
+            return when {
+                before.any { it.amountMinor != n.amountMinor } -> "amount"
+                before.any { it.currency != n.currency } -> "currency"
+                n.kind != x.kind -> "kind"
+                n.type != x.type || before.any { it.direction != n.direction } -> "type"
+                n.cardKey != x.cardKey -> "key"
+                n.bank != x.bank -> "bank"
+                !cardExists(n.cardKey) -> "orphan"
+                else -> null
+            }
+        }
         if (stored.size < before.size) return "missing"
         val repair = apply.by == By.REPAIR
         val typeOk = repair || apply.by == By.VERIFIED_RULE
