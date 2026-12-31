@@ -530,7 +530,7 @@ interface AppDao {
         id: Long, smsId: Long, merchant: String, counterpartyKey: String?, availableLimitMinor: Long?, timestamp: Long, type: String,
     )
 
-    /** 3.0: FAB's two messages for one payment or bill are one entry (AccountTwins). */
+    /** 3.0: FAB's two messages for one card payment are one entry (AccountTwins). */
     @Query(
         "UPDATE transactions SET pairedSmsId = :smsId, type = :type, merchant = :merchant, merchantKey = :merchantKey, cardKey = :cardKey, " +
             "cardLast4 = :cardLast4, counterpartyKey = :counterpartyKey, availableLimitMinor = :availableLimitMinor, timestamp = :timestamp, " +

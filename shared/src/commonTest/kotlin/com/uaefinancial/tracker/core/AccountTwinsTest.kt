@@ -22,33 +22,32 @@ class AccountTwinsTest {
         assertEquals(emptyList(), AccountTwins.match(listOf(m(1, 0, null), m(2, 1, "4455", amount = 25_001))), "another amount")
         assertEquals(emptyList(), AccountTwins.match(listOf(m(1, 0, null), m(2, 1, "4455", currency = "USD"))), "another currency")
         assertEquals(emptyList(), AccountTwins.match(listOf(m(1, 0, null), m(2, 1, "4455"), m(3, 2, "6677"))), "two accounts")
-        assertEquals(emptyList(), AccountTwins.match(listOf(m(1, 0, null), m(2, 1, null), m(3, 2, "4455"))), "two bills, one debit")
+        assertEquals(emptyList(), AccountTwins.match(listOf(m(1, 0, null), m(2, 1, null), m(3, 2, "4455"))), "two payments, one debit")
         assertEquals(emptyList(), AccountTwins.match(listOf(m(1, 0, null), m(2, 1, "4455", source = "NOTIF"))), "an app notification")
     }
 
-    @Test fun twoEqualBillsPaidFromOneAccountPairInOrder() {
+    @Test fun twoEqualPaymentsFromOneAccountPairInOrder() {
         assertEquals(listOf(Twin(1, 2, "4455"), Twin(3, 4, "4455")), AccountTwins.match(listOf(m(1, 0, null), m(2, 1, "4455"), m(3, 2, null), m(4, 3, "4455"))))
     }
 
-    @Test fun onlyBillsAndCardPaymentsAndTheirDebits() {
-        assertEquals(true, AccountTwins.lacksAccount("fab-bill-payment"))
+    @Test fun onlyCardPaymentsAndTheirDebits() {
         assertEquals(true, AccountTwins.lacksAccount("fab-card-payment"))
         assertEquals(false, AccountTwins.lacksAccount("fab-outward-remittance"))
         assertEquals(false, AccountTwins.lacksAccount("fab-account-debit"))
-        for (id in listOf("fab-standing-instruction", "fab-funds-transfer", "fab-purchase", null)) assertNull(AccountTwins.lacksAccount(id), "$id")
+        for (id in listOf("fab-bill-payment", "fab-standing-instruction", "fab-funds-transfer", "fab-purchase", null)) assertNull(AccountTwins.lacksAccount(id), "$id")
     }
 
     private fun row(type: String, key: String, amount: Long = 25_000) = ReReadGuard.Row("TXN", type, amount, "AED", bank = "FAB", cardKey = key, last4 = key.takeLast(4))
-    private val bill = row("PURCHASE", "FAB ·6677"); private val debit = row("TRANSFER_OUT", "FAB ·4455"); private val joined = row("PURCHASE", "FAB ·4455")
+    private val payment = row("TRANSFER_OUT", "FAB ·6677"); private val debit = row("TRANSFER_OUT", "FAB ·4455"); private val joined = row("TRANSFER_OUT", "FAB ·4455")
     private val ctx = ReReadGuard.Context(messages = 2, accountTwins = true)
 
     @Test fun twoEntriesBecomeOneOnlyForACertainPairOfTheSameMoney() {
-        val d = assertIs<ReReadGuard.Decision.Apply>(ReReadGuard.decide(listOf(bill, debit), listOf(joined), ctx))
-        assertNull(ReReadGuard.verify(listOf(bill, debit), listOf(joined), d, listOf(joined)) { true })
-        assertEquals("duplicate", ReReadGuard.verify(listOf(bill, debit), listOf(joined, debit), d, listOf(joined)) { true })
-        assertEquals("amount", ReReadGuard.verify(listOf(bill, debit), listOf(joined.copy(amountMinor = 1)), d, listOf(joined)) { true })
-        assertIs<ReReadGuard.Decision.Keep>(ReReadGuard.decide(listOf(bill, debit), listOf(joined), ctx.copy(accountTwins = false)))
-        assertIs<ReReadGuard.Decision.Keep>(ReReadGuard.decide(listOf(bill, debit), listOf(joined.copy(amountMinor = 26_000)), ctx))
-        assertIs<ReReadGuard.Decision.Keep>(ReReadGuard.decide(listOf(bill, debit), listOf(row("PURCHASE", "FAB ·????")), ctx))
+        val d = assertIs<ReReadGuard.Decision.Apply>(ReReadGuard.decide(listOf(payment, debit), listOf(joined), ctx))
+        assertNull(ReReadGuard.verify(listOf(payment, debit), listOf(joined), d, listOf(joined)) { true })
+        assertEquals("duplicate", ReReadGuard.verify(listOf(payment, debit), listOf(joined, debit), d, listOf(joined)) { true })
+        assertEquals("amount", ReReadGuard.verify(listOf(payment, debit), listOf(joined.copy(amountMinor = 1)), d, listOf(joined)) { true })
+        assertIs<ReReadGuard.Decision.Keep>(ReReadGuard.decide(listOf(payment, debit), listOf(joined), ctx.copy(accountTwins = false)))
+        assertIs<ReReadGuard.Decision.Keep>(ReReadGuard.decide(listOf(payment, debit), listOf(joined.copy(amountMinor = 26_000)), ctx))
+        assertIs<ReReadGuard.Decision.Keep>(ReReadGuard.decide(listOf(payment, debit), listOf(row("TRANSFER_OUT", "FAB ·????")), ctx))
     }
 }

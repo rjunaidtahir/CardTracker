@@ -3,16 +3,17 @@ package com.uaefinancial.tracker.core
 import com.uaefinancial.tracker.parser.BankRules
 
 /**
- * 3.0: FAB sends two messages for one card payment or bill, about a minute apart: one says what it was for and names no account
+ * 3.0: FAB sends two messages for one card payment, about a minute apart: one says what it was for and names no account
  * ("payment instructions of AED .. to .."), the other names the account ("Outward Remittance Debit Account ..", "An amount of ..
  * has been debited from your FAB account .."). They are one entry on the named account. Pure logic: the app stores the result.
- * Standing instructions are not here: they have their own rules ([StandingGap]).
+ * Bills ("payment instructions of .. to .. for consumer number ..") are not here: FAB sends no second message for them (owner, 31 Dec
+ * 2026), so a debit of the same amount near one is other money. Standing instructions have their own rules ([StandingGap]).
  */
 object AccountTwins {
     /** Usually about a minute; a late SMS may take a little longer. Measured between the times the messages arrived. */
     const val WINDOW_MS = 5 * 60 * 1000L
 
-    private val noAccount = setOf("fab-bill-payment", "fab-card-payment", "fab-card-payment-2")
+    private val noAccount = setOf("fab-card-payment", "fab-card-payment-2")
     private val namesAccount: Set<String> by lazy {
         BankRules.banks.flatMap { it.rules }.filter { it.pairGroup == "fab-transfer" && !it.namesDestination }.map { it.id }.toSet()
     }

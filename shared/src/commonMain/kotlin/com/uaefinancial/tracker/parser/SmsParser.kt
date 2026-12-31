@@ -14,7 +14,7 @@ object SmsParser {
     /**
      * Bump this whenever a change here, in BankRules.kt or in SmartParser.kt can read a stored message differently, or a
      * change in Repository.kt can file one differently (11: an entry keeps its account when its message names none;
-     * 12: FAB's two messages for one bill or card payment are one entry).
+     * 12: FAB's two messages for one card payment are one entry).
      * The apps re-read every stored message once when it changes, so fixes reach messages already in Needs review
      * (and a message a newer rule recognises as an OTP is deleted).
      */

@@ -70,7 +70,7 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
     /** The entry each message had before the current re-read: a message that names no account keeps the one its entry is on. */
     @Volatile private var reparseRow: Map<Long, TransactionEntity> = emptyMap()
 
-    /** 3.0: the two messages of one FAB payment or bill (AccountTwins), found for the whole current re-read, by message. */
+    /** 3.0: the two messages of one FAB card payment (AccountTwins), found for the whole current re-read, by message. */
     @Volatile private var reparseTwins: Map<Long, com.uaefinancial.tracker.core.AccountTwins.Twin> = emptyMap()
 
     /** 3.0: payments the last re-reads joined that were counted twice, for the note on Home. */
@@ -598,7 +598,7 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
             com.uaefinancial.tracker.core.AccountTwins.Msg(s.id, s.receivedAt, s.source, p.txn.bank, Money.toMinor(p.txn.amount), p.txn.currency, p.txn.cardLast4)
         }).flatMap { listOf(it.purpose to it, it.debit to it) }.toMap()
 
-    /** The other message of the same FAB payment or bill, when it is certain. */
+    /** The other message of the same FAB card payment, when it is certain. */
     private suspend fun twinOf(smsId: Long, ruleId: String?): com.uaefinancial.tracker.core.AccountTwins.Twin? {
         if (reparsing) return reparseTwins[smsId]
         if (ruleId != FIX_RULE && com.uaefinancial.tracker.core.AccountTwins.lacksAccount(ruleId) == null) return null
@@ -1436,7 +1436,7 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
         }
         val merchantKey = CategoryRules.merchantKey(t.merchant)
 
-        // 3.0: the other message of this payment or bill already has its entry: they become one. The message that says what it was for
+        // 3.0: the other message of this card payment already has its entry: they become one. The message that says what it was for
         // gives the name, type, time and category; the one that names the account gives the account and the balance.
         val twinRow = if (twin == null || key == null) null else dao.txnsForSmsNow(if (saysPurpose) twin.debit else twin.purpose).singleOrNull()
             ?.takeIf { it.pairedSmsId == null && it.amountMinor == Money.toMinor(t.amount) && it.currency == t.currency && (it.cardKey == key || it.cardKey == null) }
@@ -1444,7 +1444,7 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
             val type = if (saysPurpose) t.type.name else twinRow.type
             val merchant = if (saysPurpose) t.merchant else twinRow.merchant
             val mk = CategoryRules.merchantKey(merchant)
-            // Your own category stays; when both messages have one, the one on the bill or payment.
+            // Your own category stays; when both messages have one, the one on the payment.
             val chosen = if (!saysPurpose && twinRow.categoryUserSet) null else dao.overrideFor(dedupKey)
             dao.joinAccountTwin(
                 id = twinRow.id, smsId = smsId, type = type, merchant = merchant, merchantKey = mk, cardKey = key!!, cardLast4 = t.cardLast4,
@@ -1628,7 +1628,7 @@ class Repository(private val db: AppDatabase, private val prefs: Prefs? = null) 
         ) bindWaitingWallet(newId, smsId, t, amountMinor)
         // 2.9.1: money that was waiting for "Which account?" and is the other half of this row (same transfer) joins it.
         if (twin == null && !walletIncoming && placement == null && whichAccountPrompt) bindWaitingQuestion(newId, smsId, t, amountMinor, merchantKey)
-        // 3.0: the bill or card payment that was waiting for this debit joins it now.
+        // 3.0: the card payment that was waiting for this debit joins it now.
         if (twin != null && !saysPurpose && !reparsing) dao.smsById(twin.purpose)?.takeIf { it.status == SmsStatus.FAILED }?.let { w ->
             applyParse(w.id, w.dedupKey, SmsParser.parse(w.sender, w.body, w.receivedAt), w.receivedAt, w.bank)
         }

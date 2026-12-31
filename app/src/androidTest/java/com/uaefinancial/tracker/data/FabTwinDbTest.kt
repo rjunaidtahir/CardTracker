@@ -17,7 +17,7 @@ import java.time.LocalDateTime
 import java.time.ZoneOffset
 
 /**
- * FAB sends two messages for one card payment or bill, about a minute apart: one says what it was for and names no account, the
+ * FAB sends two messages for one card payment, about a minute apart: one says what it paid and names no account, the
  * other names the account. They are one entry, on that account, when they arrive and after every re-read. Invented values only.
  */
 @RunWith(AndroidJUnit4::class)
@@ -38,8 +38,6 @@ class FabTwinDbTest {
     private fun at(h: Int, min: Int = 0): Long = LocalDateTime.of(2026, 11, 20, h, min).toInstant(ZoneOffset.UTC).toEpochMilli()
     private fun debit(amount: String, acct: String = "4455", balance: String = "9000.00") =
         "Outward Remittance\nDebit\nAccount XXXX$acct\nAED $amount\nDate 20/11/2026\nBalance AED $balance"
-    private fun accountDebit(amount: String, acct: String = "4455") =
-        "An amount of AED $amount has been debited from your FAB account XXXX$acct on 20/11/26 .Your Available Balance is AED 9000.00"
     private fun bill(amount: String, to: String = "ZEDPOWER") =
         "Dear Customer, Your payment instructions of AED $amount to $to for consumer number 000111222 has been processed on 20/11/2026 14:00"
     private fun cardPayment(amount: String) =
@@ -54,11 +52,6 @@ class FabTwinDbTest {
     private fun reread() = runBlocking { repo.reparseAll() }
     /** Two accounts at the bank, so the app cannot fall back on "the only one". */
     private fun twoAccounts() { sms(salary("4455"), at(6)); sms(salary("6677"), at(7)) }
-    /** Moves a stored message in time: an older version kept these two apart, and the rows are still apart. */
-    private fun moveTo(part: String, t: Long) {
-        val id = allSms().single { it.body.contains(part) }.id
-        db.openHelper.writableDatabase.execSQL("UPDATE sms SET receivedAt = ? WHERE id = ?", arrayOf<Any>(t, id))
-    }
 
     private fun assertOne(what: String, type: String, minor: Long, key: String = "FAB ·4455") {
         val rows = out().map { listOf(it.cardKey, it.type, it.amountMinor, it.merchant) }
@@ -71,22 +64,6 @@ class FabTwinDbTest {
     }
 
     // ---- as they arrive, then two re-reads
-
-    @Test fun a_bill_then_its_debit_is_one_spend_on_the_named_account() {
-        twoAccounts(); sms(bill("250.00"), at(14)); sms(debit("250.00"), at(14, 1))
-        assertOne("live", "PURCHASE", 25_000L)
-        assertTrue(out().single().merchant, out().single().merchant.contains("ZEDPOWER", ignoreCase = true))
-        reread(); assertOne("re-read", "PURCHASE", 25_000L)
-        reread(); assertOne("second re-read", "PURCHASE", 25_000L)
-        assertTrue(out().single().merchant.contains("ZEDPOWER", ignoreCase = true))
-    }
-
-    @Test fun a_debit_then_its_bill_is_one_spend_on_the_named_account() {
-        twoAccounts(); sms(accountDebit("250.00"), at(14)); sms(bill("250.00"), at(14, 1))
-        assertOne("live", "PURCHASE", 25_000L)
-        assertTrue(out().single().merchant.contains("ZEDPOWER", ignoreCase = true))
-        reread(); assertOne("re-read", "PURCHASE", 25_000L)
-    }
 
     @Test fun a_card_payment_and_its_debit_are_one_transfer_in_either_order() {
         twoAccounts(); sms(cardPayment("700.00"), at(14)); sms(debit("700.00"), at(14, 1))
@@ -108,64 +85,61 @@ class FabTwinDbTest {
 
     // ---- already counted twice by an older version
 
-    /** The bill or payment was filed on the only account known at the time; its debit was saved as a second entry. */
-    private fun countedTwice(body: String, amount: String) {
-        repo.whichAccountPrompt = false
-        sms(salary("4455"), at(6)); sms(body, at(8)); sms(debit(amount), at(14, 1))
-        repo.whichAccountPrompt = true
-        sms(salary("6677"), at(15))
-        moveTo("payment instructions", at(14))
-    }
-
-    @Test fun a_bill_already_counted_twice_becomes_one_spend_at_the_re_read() {
-        countedTwice(bill("250.00"), "250.00")
-        assertEquals("counted twice before", 2, out().size)
-        reread(); assertOne("re-read", "PURCHASE", 25_000L)
-        reread(); assertOne("second re-read", "PURCHASE", 25_000L)
-    }
-
-    @Test fun a_payment_saved_on_the_wrong_account_moves_to_the_account_its_debit_names() {
+    /** The payment was filed on the only account known at the time (6677); its debit names another (4455) and is a second entry. */
+    private fun countedTwice() {
         repo.whichAccountPrompt = false
         sms(salary("6677"), at(6)); sms(cardPayment("700.00"), at(8)); sms(debit("700.00"), at(14, 1))
         repo.whichAccountPrompt = true
-        moveTo("payment instructions", at(14))
-        assertEquals("two entries on two accounts before", setOf("FAB ·4455", "FAB ·6677"), out().map { it.cardKey }.toSet())
+        val id = allSms().single { it.body.contains("payment instructions") }.id
+        db.openHelper.writableDatabase.execSQL("UPDATE sms SET receivedAt = ? WHERE id = ?", arrayOf<Any>(at(14), id))
+        assertEquals("two entries before", listOf("FAB ·4455", "FAB ·6677"), out().map { it.cardKey }.sortedBy { it })
+    }
+    private fun payment() = out().first { it.merchant != "Outward remittance" }
+
+    @Test fun a_payment_counted_twice_becomes_one_entry_on_the_account_its_debit_names() {
+        countedTwice()
         reread(); assertOne("re-read", "TRANSFER_OUT", 70_000L)
+        assertEquals("Home says how many were joined", 1, repo.twinNotice.value)
+        reread(); assertOne("second re-read", "TRANSFER_OUT", 70_000L)
+        assertEquals("said once", 1, repo.twinNotice.value)
     }
 
-    @Test fun your_category_and_your_own_reading_of_the_bill_stay() {
-        countedTwice(bill("250.00"), "250.00")
-        val b = out().first { it.type == "PURCHASE" }
-        runBlocking {
-            db.dao().upsertOverrides(listOf(TxnOverrideEntity(dedupKey = allSms().single { it.id == b.smsId }.dedupKey, categoryId = CategoryRules.FAMILY)))
-            repo.keepCurrentReading(b.smsId!!)
-        }
-        reread(); assertOne("re-read", "PURCHASE", 25_000L)
+    @Test fun your_category_stays_on_the_joined_entry() {
+        countedTwice()
+        val key = allSms().single { it.id == payment().smsId }.dedupKey
+        runBlocking { db.dao().upsertOverrides(listOf(TxnOverrideEntity(dedupKey = key, categoryId = CategoryRules.FAMILY))) }
+        reread(); assertOne("re-read", "TRANSFER_OUT", 70_000L)
         assertEquals(CategoryRules.FAMILY, out().single().categoryId)
         assertTrue(out().single().categoryUserSet)
     }
 
     // ---- never guessed
 
-    @Test fun two_debits_that_could_both_be_the_bill_join_nothing() {
-        countedTwice(bill("250.00"), "250.00"); sms(debit("250.00", acct = "6677"), at(14, 2))
-        assertEquals(3, out().size)
-        reread(); assertEquals("not clear which account paid", 3, out().size)
+    @Test fun an_account_you_confirmed_yourself_is_not_changed() {
+        countedTwice()
+        runBlocking { repo.keepCurrentReading(payment().smsId!!) }
+        reread()
+        assertEquals("your own reading stays", "FAB ·6677", payment().cardKey)
+        assertEquals(2, out().size)
     }
 
-    @Test fun a_debit_much_later_is_another_payment() {
-        countedTwice(bill("250.00"), "250.00"); moveTo("payment instructions", at(13, 30))
-        reread(); assertEquals(2, out().size)
+    @Test fun two_debits_on_two_accounts_join_nothing_as_certain() {
+        countedTwice(); sms(debit("700.00", acct = "6677"), at(14, 2))
+        val before = out().map { it.cardKey }.toSet()
+        reread()
+        assertEquals("both debits are still there", before, out().map { it.cardKey }.toSet())
+        assertEquals(0, repo.twinNotice.value)
     }
 
-    @Test fun two_equal_bills_with_two_debits_from_one_account_are_two_spends() {
-        twoAccounts()
-        sms(bill("250.00"), at(14)); sms(debit("250.00", balance = "9250.00"), at(14, 1))
-        sms(bill("250.00", to = "ZEDWATER"), at(14, 2)); sms(debit("250.00"), at(14, 3))
-        for (step in listOf("live", "re-read")) {
-            assertEquals("$step: ${out().map { it.merchant to it.type }}", listOf("PURCHASE", "PURCHASE"), out().map { it.type })
-            assertEquals(step, setOf("FAB ·4455"), out().map { it.cardKey }.toSet())
-            if (step == "live") reread()
+    @Test fun a_bill_has_no_second_message_so_a_debit_of_the_same_amount_stays_its_own_entry() {
+        repo.whichAccountPrompt = false
+        sms(salary("4455"), at(6)); sms(bill("250.00"), at(14)); sms(debit("250.00"), at(14, 1))
+        repo.whichAccountPrompt = true
+        for (step in listOf("live", "re-read", "second re-read")) {
+            if (step != "live") reread()
+            assertEquals(step, setOf("PURCHASE" to 25_000L, "TRANSFER_OUT" to 25_000L), out().map { it.type to it.amountMinor }.toSet())
+            assertEquals("$step: both on the account they had", listOf("FAB ·4455", "FAB ·4455"), out().map { it.cardKey })
+            assertTrue(step, held().isEmpty())
         }
     }
 }
