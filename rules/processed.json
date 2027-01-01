@@ -1,15 +1,15 @@
 {
-  "lastTimestamp": "2026-12-31T18:36:16",
+  "lastTimestamp": "2027-01-01T11:16:27",
   "lastRun": {
-    "timestamp": "2026-12-30T19:23:00Z",
-    "packVersion": 101,
+    "timestamp": "2027-01-01T07:23:00Z",
+    "packVersion": 102,
     "newRules": 0,
-    "newIgnores": 1,
+    "newIgnores": 0,
     "newWords": 0,
     "sendMore": 0,
     "askGatedEntries": 0,
-    "categoryWords": 0,
-    "commit": "57aeffc",
-    "note": "Loop run 30 Dec 23-23: pack v101, 1 ignore (iMobile new year PIN-less advert), Replay audit + Build APK green. 122 new rows. ask/askGated stay until 136."
+    "categoryWords": 7,
+    "commit": "24d5730",
+    "note": "Loop run 1 Jan 11-23: pack v102, 7 shop-name category words. 29 new rows. ask/askGated stay until 136."
   }
 }
