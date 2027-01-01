@@ -1,5 +1,5 @@
 {
-  "version": 101,
+  "version": 102,
   "minEngine": 5,
   "sendMore": {
     "banks": [
@@ -1211,7 +1211,11 @@
         "AD COOPS",
         "TOURIST AL MADEENA",
         "GO FRESH HYPER",
-        "GRAND MAJESTIC"
+        "GRAND MAJESTIC",
+        "HAJI SPICES",
+        "MEGA MART",
+        "NAWAES CENTRAL",
+        "MEHRA AL MADEENA"
       ]
     },
     {
@@ -1368,7 +1372,9 @@
         "SBUX",
         "SUGAHOLIC",
         "ZUMA",
-        "CHICKING"
+        "CHICKING",
+        "MAKKAH PUBLIC",
+        "SILVER SEA SHELL"
       ]
     },
     {
@@ -1620,7 +1626,8 @@
         "SAAED FOR TRAFFIC",
         "DUBAI DIGITAL AUTHORITY",
         "DIGITAL SHARJAH",
-        "GOVT OF SHARJAH"
+        "GOVT OF SHARJAH",
+        "AJMAN DIGITAL"
       ]
     },
     {

@@ -1,5 +1,5 @@
 {
-  "lastTimestamp": "12/29/2026 10:44:03",
+  "lastTimestamp": "01/01/2027 03:29:28",
   "examples": [
     {
       "name": "SUNRISE CITY SPMKT OUD",
@@ -2188,6 +2188,34 @@
     {
       "name": "AIRPORT LOUNGE VISIT",
       "category": "Travel"
+    },
+    {
+      "name": "MAKKAH PUBLIC KITCHE",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "SILVER SEA SHELL CAF",
+      "category": "Dining & delivery"
+    },
+    {
+      "name": "HAJI SPICES N FLOUR",
+      "category": "Groceries"
+    },
+    {
+      "name": "MEGA MART -SHJ CNTR3",
+      "category": "Groceries"
+    },
+    {
+      "name": "NAWAES CENTRAL SUPER",
+      "category": "Groceries"
+    },
+    {
+      "name": "MEHRA AL MADEENA GRO",
+      "category": "Groceries"
+    },
+    {
+      "name": "AJMAN DIGITAL DEPARTME",
+      "category": "Government & fees"
     }
   ],
   "skipped": [
